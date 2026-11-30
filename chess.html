@@ -861,6 +861,55 @@ html.recolor, html.recolor * { transition: background-color .35s ease, color .35
 .bsw { display: block; width: 100%; height: 34px; border-radius: 6px; }
 .ncsw { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb .r .afr { margin-right: 6px; }
+/* ---------- easier-to-find buttons (2026-11-30) ---------- */
+header a#back { background: var(--panel); color: var(--ink); padding: 8px 12px; border-radius: 999px; min-width: 0; flex: none; }
+#playMenu h2 { margin-top: 18px; }
+.bgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bgrid .bot { position: relative; flex-direction: column; justify-content: center; gap: 4px; padding: 10px 4px 8px; border-radius: 12px; text-align: center; }
+.bgrid .bot .av { width: 44px; height: 44px; border-radius: 12px; }
+.bgrid .bot .av svg { width: 34px; height: 34px; }
+.bgrid .bot b { font-size: 15px; line-height: 1.1; }
+.bgrid .bot .elo { font-size: 12px; font-weight: 900; color: var(--soft); }
+.bgrid .bot .crown { position: absolute; top: 4px; right: 7px; color: var(--gold, #e8a21a); font-size: 15px; }
+.botinfo { margin: 8px 2px 2px; font-size: 13px; color: var(--soft); line-height: 1.4; min-height: 18px; }
+.botinfo b { color: var(--ink); }
+.botinfo .rec { display: block; font-weight: 800; margin-top: 2px; }
+.botinfo .rec i { color: var(--gold, #e8a21a); font-style: normal; }
+.ltiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 6px; }
+.ltile { position: relative; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); text-align: left; }
+.ltile:active { background: var(--panel2); }
+.ltile .lic { width: 38px; height: 38px; border-radius: 10px; flex: none; display: grid; place-items: center; background: var(--tc); color: #fff; }
+.ltile .lic svg { width: 22px; height: 22px; }
+.ltile .lt { flex: 1; min-width: 0; }
+.ltile b { display: block; font-size: 14.5px; line-height: 1.2; }
+.ltile small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--soft); font-size: 12px; font-weight: 700; line-height: 1.3; margin-top: 2px; }
+.ltile .go { display: none; }
+.ltile.hasnew .go { display: block; position: absolute; top: -6px; right: -4px; font-size: 11px; font-weight: 900; padding: 3px 8px; border-radius: 999px; background: var(--gold, #e8a21a); color: #1b1200; }
+.ltile.frbtn.hasnew .go { background: var(--bad); color: #fff; }
+/* in-game buttons: bigger, brighter, colour-coded icons */
+.tools { gap: 6px; }
+.tools .tool { min-height: 60px; justify-content: center; gap: 4px; padding: 8px 2px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); font-size: 12.5px; font-weight: 800; }
+.tools .tool svg { width: 24px; height: 24px; }
+#hintBtn svg, #pzHint svg, #trHint svg { color: #e8a21a; }
+#resignBtn svg { color: var(--bad); }
+.tools .tool.on { background: var(--panel2); border-color: var(--accent); }
+#pzNext { background: var(--accent); border-color: var(--accent); color: #fff; }
+.overbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.overbar #rematchBtn { grid-column: 1 / -1; }
+.overbar .btn.alt { white-space: nowrap; font-size: 15px; padding-inline: 6px; }
+@media (max-width: 767px) {
+  /* game + puzzle buttons live in a bar along the bottom, where your thumb is */
+  body[data-screen="game"] #tools, body[data-screen="puzzle"] #pzTools, body[data-screen="trainSec"] #trTools { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; margin: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); max-width: 520px; margin-inline: auto; }
+  body[data-screen="game"] .app, body[data-screen="puzzle"] .app, body[data-screen="trainSec"] .app { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 768px) {
+  /* side panel: two neat rows of labelled buttons instead of one squashed row */
+  .panel > .tools { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+  .panel > .tools .tool { flex-direction: row; min-height: 46px; gap: 8px; font-size: 13.5px; }
+  .panel > .tools .tool svg { width: 20px; height: 20px; }
+  .tool:hover:not(:disabled) { background: var(--panel2); }
+  .ltile:hover, .bgrid .bot:hover { background: var(--panel2); }
+}
 </style>
 <script src="arcade.js"></script>
 </head>
@@ -897,20 +946,22 @@ html.recolor, html.recolor * { transition: background-color .35s ease, color .35
     <div class="rate" id="rateCard"></div>
     <button class="cont" id="contBtn" hidden><div><b>Continue game</b><small id="contInfo"></small></div><span class="go">Play</span></button>
     <div class="tcacc" id="tcAcc"></div>
+    <h2>Choose your opponent</h2>
+    <div class="bots bgrid" id="bots"></div>
+    <div class="botinfo" id="botInfo"></div>
     <h2>Play as</h2>
     <div class="seg" role="group" aria-label="Your color" id="colorSeg"></div>
     <button class="opt" id="tbOpt" role="switch"><div class="tx"><b>Takebacks</b><small id="tbNote"></small></div><span class="sw"></span></button>
     <button class="playbig" id="playBtn"></button>
-    <div class="lrows">
-    <button class="bigbtn friend" id="friendBtn"><div><b>Play a friend</b><small id="friendSub">Two players, one phone. Pass it back and forth.</small></div><span class="go">Play</span></button>
-    <button class="bigbtn qbtn" id="qBtn"><div><b>Daily quests</b><small id="qSub">Earn tickets for avatars and frames</small></div><span class="go" id="qGo">🎟</span></button>
-    <button class="bigbtn frbtn" id="frBtn"><div><b>Friends</b><small id="frSub">Add friends with a code, see who's online and challenge them.</small></div><span class="go" id="frGo">Open</span></button>
-    <button class="bigbtn online" id="onlineBtn"><div><b>Play a friend online</b><small id="onlineSub">Different houses? Send them a code and play live.</small></div><span class="go">Play</span></button>
-    <button class="histbtn" id="histBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span><b>Game history</b><small id="histInfo">Replay and share your past games</small></span><i>›</i></button>
-    <button class="histbtn" id="achBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span><b>Achievements</b><small id="achInfo"></small></span><i>›</i></button>
+    <h2>More ways to play</h2>
+    <div class="ltiles">
+      <button class="ltile" id="friendBtn" style="--tc:var(--friend, #7b5cd6)"><i class="lic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></i><span class="lt"><b>Pass &amp; play</b><small id="friendSub">Two players, one phone.</small></span><span class="go"></span></button>
+      <button class="ltile" id="onlineBtn" style="--tc:var(--online, #2a8fd6)"><i class="lic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></i><span class="lt"><b>Play online</b><small id="onlineSub">Send a friend a code.</small></span><span class="go"></span></button>
+      <button class="ltile" id="frBtn" style="--tc:#3fae6a"><i class="lic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6"/></svg></i><span class="lt"><b>Friends</b><small id="frSub">See who's online.</small></span><span class="go" id="frGo"></span></button>
+      <button class="ltile" id="qBtn" style="--tc:#e8a21a"><i class="lic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg></i><span class="lt"><b>Daily quests</b><small id="qSub">Earn tickets.</small></span><span class="go" id="qGo"></span></button>
+      <button class="ltile" id="histBtn" style="--tc:#8a8f98"><i class="lic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></i><span class="lt"><b>History</b><small id="histInfo">Replay past games</small></span><span class="go"></span></button>
+      <button class="ltile" id="achBtn" style="--tc:#c9822a"><i class="lic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></i><span class="lt"><b>Achievements</b><small id="achInfo"></small></span><span class="go"></span></button>
     </div>
-    <h2>Choose your opponent</h2>
-    <div class="bots" id="bots"></div>
     </div>
     <div id="puzMenu" hidden></div>
     <div id="lbMenu" hidden></div>
@@ -1010,7 +1061,7 @@ html.recolor, html.recolor * { transition: background-color .35s ease, color .35
     <div class="emotes" id="emoteBar" hidden></div>
     <div id="overBar" hidden>
       <div class="anal" id="anal"></div>
-      <div class="overbar"><button class="btn alt" id="botsBtn">Change bot</button><button class="btn alt" id="shareBtn">Share</button><button class="btn" id="rematchBtn">Rematch</button></div>
+      <div class="overbar"><button class="btn" id="rematchBtn">Rematch</button><button class="btn alt" id="reviewBtn">Review</button><button class="btn alt" id="botsBtn">Change bot</button><button class="btn alt" id="shareBtn">Share</button></div>
     </div>
     </div>
   </section>
@@ -2368,6 +2419,7 @@ $('hintBtn').onclick = () => {
 };
 
 $('anal').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) goTo(+b.dataset.go); if (e.target.closest('[data-mine]') && G.minePz) startMine(G.minePz[0]); });
+$('reviewBtn').onclick = () => { setGameTab('anal'); goTo(0); render(); };
 $('botsBtn').onclick = () => { if (G && G.hist && !G.shared) openHistory(); else showMenu(); };
 $('back').onclick = e => { if (!$('game').hidden) { e.preventDefault(); cancelBrain(); stopAnalysis(); premove = null; thinking = false; if (G && G.hist && !G.shared) openHistory(); else showMenu(); } else if (pzBack()) e.preventDefault(); };
 
@@ -2772,8 +2824,9 @@ function showMenu(keepOverlays) {
   $('tbNote').textContent = SV.tb ? 'On: undo your moves, but wins give half the rating points.' : 'Off: full rating points. Turn on to undo moves.';
   $('bots').innerHTML = BOTS.map(b => {
     const r = SV.rec[b.id];
-    return `<button class="bot${b.id === selBot() ? ' sel' : ''}" data-b="${b.id}">${avatar(b)}<div class="tx"><b>${b.name}</b><span class="elo">${b.elo}</span><small>${b.blurb}</small></div><div class="rec">${r && r.w ? '<span class="crown">BEATEN</span>' : ''}${r ? `${r.w}-${r.l}-${r.d}` : ''}</div></button>`;
+    return `<button class="bot${b.id === selBot() ? ' sel' : ''}" data-b="${b.id}" aria-label="${b.name} ${b.elo}">${r && r.w ? '<span class="crown" title="Beaten">♛</span>' : ''}${avatar(b)}<b>${b.name}</b><span class="elo">${b.elo}</span></button>`;
   }).join('');
+  renderBotInfo();
 }
 $('tbOpt').onclick = () => { SV.tb = !SV.tb; save(); showMenu(); };
 $('colorSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; SV.color = b.dataset.c; save(); showMenu(); };
@@ -5229,7 +5282,8 @@ $('tcAcc').addEventListener('change', e => {
 });
 function selBot() { return SV.botSel && BOTS.some(b => b.id === SV.botSel) ? SV.botSel : (SV.game && SV.game.bot) || BOTS[0].id; } // hoisted: the bot list draws before this code runs
 function renderPlayBtn() { const b = botById(selBot()); $('playBtn').innerHTML = `Play vs ${esc(b.name)} <small>${b.elo}${curTC()[0] ? ' · ' + tcName(curTC()) : ''}</small>`; }
-function markSelBot() { $('bots').querySelectorAll('.bot').forEach(x => x.classList.toggle('sel', x.dataset.b === selBot())); }
+function markSelBot() { $('bots').querySelectorAll('.bot').forEach(x => x.classList.toggle('sel', x.dataset.b === selBot())); renderBotInfo(); }
+function renderBotInfo() { const el = $('botInfo'); if (!el) return; const b = botById(selBot()), r = SV.rec[b.id]; el.innerHTML = `<b>${b.name}</b> ${b.blurb}${r ? ` <span class="rec">You: ${r.w}W ${r.l}L ${r.d}D${r.w ? ' · <i>Beaten</i>' : ''}</span>` : ''}`; }
 $('playBtn').onclick = () => startVsBot(selBot());
 // a clock for a new bot game, from the lobby's time control
 function newClock() { const [m, i] = curTC(); return m ? { base: m * 60000, inc: i * 1000, t: [m * 60000, m * 60000], last: null } : null; }
