@@ -910,6 +910,20 @@ header a#back { background: var(--panel); color: var(--ink); padding: 8px 12px; 
   .tool:hover:not(:disabled) { background: var(--panel2); }
   .ltile:hover, .bgrid .bot:hover { background: var(--panel2); }
 }
+/* ---------- board only (crop) ---------- */
+#boExit { display: none; }
+body:not([data-screen=game]):not([data-screen=puzzle]):not([data-screen=anaSec]):not([data-screen=trainSec]) :is(#cropBtn, .rail [data-nav=crop]) { display: none !important; }
+body.boardonly { --board: min(100vw, 100dvh); overflow: hidden; }
+body.boardonly :is(.rail, .app > header, .tabbar, .app > section > .panel, .pl, .pzbar, .toast) { display: none !important; }
+body.boardonly .app-shell { display: block !important; height: 100dvh; }
+body.boardonly .app { max-width: none !important; width: 100% !important; padding: 0 !important; height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; }
+body.boardonly .app > section:not([hidden]) { display: flex !important; align-items: center; justify-content: center; height: 100dvh; padding: 0 !important; }
+body.boardonly .stage { display: flex !important; align-items: center; justify-content: center; padding: 0 !important; margin: 0 !important; width: 100%; height: 100dvh; }
+body.boardonly :is(.stage-in, .stage .wrap) { width: var(--board) !important; max-width: none !important; margin: 0 !important; }
+body.boardonly #boExit { display: grid; place-items: center; position: fixed; top: 6px; right: 6px; z-index: 60; width: 34px; height: 34px; border-radius: 9px; background: rgba(0,0,0,.6); color: #fff; opacity: 0; transition: opacity .15s; }
+body.boardonly #boExit svg { width: 18px; height: 18px; }
+body.boardonly:hover #boExit, body.boardonly #boExit:focus-visible { opacity: 1; }
+@media (hover: none) { body.boardonly #boExit { opacity: .75; } }
 </style>
 <script src="arcade.js"></script>
 </head>
@@ -924,6 +938,7 @@ header a#back { background: var(--panel); color: var(--ink); padding: 8px 12px; 
   <button class="rbtn" data-nav="hist" title="History"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>History</span></button>
   <button class="rbtn" data-nav="ach" title="Achievements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Achievements</span></button>
   <div class="rail-foot">
+    <button class="rbtn" data-nav="crop" title="Board only (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg><span>Board only</span></button>
     <button class="rbtn" data-nav="home" title="Arcade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Arcade</span></button>
     <button class="rbtn" data-nav="settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <button class="rbtn" data-nav="colors" title="Colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2a5.6 5.6 0 0 0 5.4-5.6C22 6 17.5 2 12 2z"/></svg><span>Colors</span></button>
@@ -935,7 +950,7 @@ header a#back { background: var(--panel); color: var(--ink); padding: 8px 12px; 
   <header>
     <a href="./" id="back">‹ Arcade</a>
     <h1>Chess</h1>
-    <div class="hdr-r"><button class="ib" id="setupBtn" aria-label="Switch to your next color setup" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg></button><button class="ib" id="colorBtn" aria-label="Customize colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1.3" fill="currentColor"/><circle cx="10.5" cy="7" r="1.3" fill="currentColor"/><circle cx="15" cy="7.5" r="1.3" fill="currentColor"/></svg></button><button class="ib" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="ib" id="themeBtn" hidden aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button></div>
+    <div class="hdr-r"><button class="ib" id="cropBtn" aria-label="Board only" title="Board only (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></button><button class="ib" id="setupBtn" aria-label="Switch to your next color setup" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg></button><button class="ib" id="colorBtn" aria-label="Customize colors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1.3" fill="currentColor"/><circle cx="10.5" cy="7" r="1.3" fill="currentColor"/><circle cx="15" cy="7.5" r="1.3" fill="currentColor"/></svg></button><button class="ib" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="ib" id="themeBtn" hidden aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button></div>
   </header>
 
   <section class="menu" id="menu">
@@ -1067,6 +1082,7 @@ header a#back { background: var(--panel); color: var(--ink); padding: 8px 12px; 
   </section>
 </div>
 </div>
+<button id="boExit" aria-label="Show everything" title="Show everything (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
 <nav class="tabbar" id="tabbar" aria-label="Chess sections"><button data-nav="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M10 4v3l-3 5h10l-3-5V4"/><path d="M6 20h12l-1-8H7z"/></svg><span>Play</span></button><button data-nav="puz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3h7z"/></svg><span>Puzzles</span></button><button data-nav="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7l10-4 10 4-10 4z"/><path d="M6 9v5c0 2 3 3 6 3s6-1 6-3V9"/><path d="M22 7v6"/></svg><span>Learn</span></button><button data-nav="lb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7"/></svg><span>Ranks</span></button><button data-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button></nav>
 
 <script>
@@ -2102,6 +2118,8 @@ document.addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input, textarea') || document.querySelector('.ov:not(.closing)')) return;
   const k = e.key.toLowerCase();
   if (k === 'z' && !e.metaKey && !e.ctrlKey) { document.body.classList.toggle('focus'); return; }
+  if (k === 'b' && !e.metaKey && !e.ctrlKey && !e.altKey) { setBoardOnly(!document.body.classList.contains('boardonly')); return; }
+  if (e.key === 'Escape' && document.body.classList.contains('boardonly')) { setBoardOnly(false); return; }
   if (k === 'x' && !e.metaKey && !e.ctrlKey) {
     if (!$('game').hidden && G) { flipped = !flipped; render(); }
     else if (!$('anaSec').hidden && AS) { AS.flip = !AS.flip; anBoard.draw(); }
@@ -5177,6 +5195,7 @@ setTimeout(checkAch, 800); // award anything already earned
 function syncShell() {
   const vis = SCREENS.find(id => !$(id).hidden) || 'menu';
   document.body.dataset.screen = vis;
+  if (!['game', 'puzzle', 'anaSec', 'trainSec'].includes(vis) && document.body.classList.contains('boardonly')) setBoardOnly(false);
   const cur = { game: 'play', puzzle: 'puz', anaSec: 'puz', archSec: 'puz', trainSec: 'learn', histSec: 'hist', achSec: 'ach' }[vis] || (SV.mode === 'puz' ? 'puz' : SV.mode === 'learn' ? 'learn' : SV.mode === 'lb' ? 'lb' : 'play');
   document.querySelectorAll('[data-nav]').forEach(b => { b.classList.toggle('on', b.dataset.nav === cur); if (['play', 'puz', 'learn', 'lb', 'hist', 'ach'].includes(b.dataset.nav)) b.setAttribute('aria-current', b.dataset.nav === cur ? 'page' : 'false'); });
   if (vis === 'menu') { drawMenuBoard(); if (typeof renderPlayBtn === 'function') renderPlayBtn(); }
@@ -5191,10 +5210,29 @@ function goSection(m) {
   if (m === 'ach') { openAch(); return; }
   SV.mode = m; save(); showMenu();
 }
+// =====================================================================
+// BOARD ONLY: hide everything but the board (crop button, B key; Esc or the corner button to go back).
+// In the Windows app the window also turns square (window.pocketDesktop comes from the app's preload).
+// =====================================================================
+function setBoardOnly(on) {
+  const body = document.body, can = ['game', 'puzzle', 'anaSec', 'trainSec'].includes(body.dataset.screen);
+  if (on && !can) { toast('Open a game or puzzle first'); on = false; }
+  on = !!on;
+  if (on === body.classList.contains('boardonly')) return on;
+  body.classList.toggle('boardonly', on);
+  window.dispatchEvent(new Event('resize'));
+  try { if (window.pocketDesktop) window.pocketDesktop.boardOnly(on); } catch (e) { }
+  if (on && !SV.boTip) { SV.boTip = 1; save(); toast(window.pocketDesktop ? 'Board only · drag the window smaller · Esc to go back' : 'Board only · press Esc to go back'); }
+  return on;
+}
+window.setBoardOnly = setBoardOnly;
+$('cropBtn').onclick = () => setBoardOnly(true);
+$('boExit').onclick = () => setBoardOnly(false);
 function onNav(e) {
   const b = e.target.closest('[data-nav]'); if (!b) return;
   const k = b.dataset.nav;
   if (k === 'home') { location.href = './'; return; }
+  if (k === 'crop') { setBoardOnly(true); return; }
   if (k === 'settings') { openSettings(); return; }
   if (k === 'colors') { openColors(); return; }
   if (k === 'theme') { $('themeBtn').click(); return; }

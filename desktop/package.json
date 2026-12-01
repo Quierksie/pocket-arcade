@@ -1,7 +1,7 @@
 {
   "name": "pocket-arcade-desktop",
   "productName": "Pocket Arcade",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Pocket Arcade as a Windows app: resizable window, pin on top",
   "author": "Quierksie",
   "main": "main.js",
@@ -18,6 +18,7 @@
     "productName": "Pocket Arcade",
     "files": [
       "main.js",
+      "preload.js",
       "icon.png",
       "icon.ico"
     ],

@@ -4,6 +4,9 @@ A small app that opens Pocket Arcade in its own window.
 
 - Drag the edges to resize it. It remembers its size, position and the last page you were on.
 - **📌 Pin on top** in the menu bar (or **Ctrl+T**) keeps it above your other windows.
+- **✂ Crop** (or **Ctrl+K**): drag a box around what you want to keep and the window shrinks to just that. Resizing zooms the cropped part instead of moving things around. **Esc** or **✂ Uncrop** goes back.
+- **Board only** (Ctrl+B, the crop button in Chess, or the B key): just the chessboard in a square window. Esc goes back.
+- While cropped the menu bar hides; press **Alt** to show it.
 - **Window** menu: Phone size / Tablet size / Big, full screen (F11), zoom.
 - **Go** menu: Chess (Ctrl+1), Arcade home (Ctrl+2), reload (F5).
 
