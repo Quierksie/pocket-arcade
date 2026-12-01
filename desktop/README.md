@@ -1,0 +1,13 @@
+# Pocket Arcade for Windows
+
+A small app that opens Pocket Arcade in its own window.
+
+- Drag the edges to resize it. It remembers its size, position and the last page you were on.
+- **📌 Pin on top** in the menu bar (or **Ctrl+T**) keeps it above your other windows.
+- **Window** menu: Phone size / Tablet size / Big, full screen (F11), zoom.
+- **Go** menu: Chess (Ctrl+1), Arcade home (Ctrl+2), reload (F5).
+
+It loads the live site, so game updates show up without downloading a new app.
+
+Build: GitHub Actions builds `PocketArcade.exe` whenever a tag like `desktop-v1.0.0` is pushed (see `.github/workflows/desktop.yml`) and attaches it to a release.
+Local: `npm install`, then `npm start` to try it, `npm run dist` to build.

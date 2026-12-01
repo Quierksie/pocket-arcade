@@ -1,0 +1,23 @@
+{
+  "name": "pocket-arcade-desktop",
+  "productName": "Pocket Arcade",
+  "version": "1.0.0",
+  "description": "Pocket Arcade as a Windows app: resizable window, pin on top",
+  "author": "Quierksie",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.quierksie.pocketarcade",
+    "productName": "Pocket Arcade",
+    "files": ["main.js", "icon.png"],
+    "win": { "target": "portable", "icon": "icon.png" },
+    "portable": { "artifactName": "PocketArcade.exe" }
+  }
+}
