@@ -29,7 +29,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: PocketArcade-windows
-          path: desktop/dist/PocketArcade.exe
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/latest.yml
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -38,6 +40,10 @@ jobs:
           name: Pocket Arcade for Windows ${{ steps.ver.outputs.v }}
           make_latest: true
           body: |
-            Download **PocketArcade.exe** below and double-click it. No install needed.
+            **New here?** Download **PocketArcade-Setup-${{ steps.ver.outputs.v }}.exe** below and run it. It installs Pocket Arcade with a desktop and Start menu shortcut.
+            Already installed? Nothing to do: the app updates itself.
             If Windows shows "Windows protected your PC", click **More info**, then **Run anyway** (the app isn't code-signed).
-          files: desktop/dist/PocketArcade.exe
+          files: |
+            desktop/dist/PocketArcade-Setup-*.exe
+            desktop/dist/PocketArcade-Setup-*.exe.blockmap
+            desktop/dist/latest.yml

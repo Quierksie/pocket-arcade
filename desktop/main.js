@@ -1,7 +1,9 @@
 // Pocket Arcade desktop app: opens the live site in its own window.
 // Resizable, remembers its size/position/last page, can be pinned on top of other windows,
 // and can be cropped down to just the part you want (✂ Crop) or to just the board (Board only).
-const { app, BrowserWindow, WebContentsView, Menu, shell, screen, ipcMain } = require('electron');
+const { app, BrowserWindow, WebContentsView, Menu, shell, screen, ipcMain, dialog } = require('electron');
+let autoUpdater = null;
+try { ({ autoUpdater } = require('electron-updater')); } catch {}
 const fs = require('fs');
 const path = require('path');
 
@@ -17,6 +19,7 @@ let win = null, view = null, wc = null;
 let mode = null;     // null | 'board' (page shows only the board, window kept square) | 'crop'
 let pre = null;      // window bounds before board/crop, restored afterwards
 let crop = null;     // { x, y, w, h, bw, bh, zoom } in window pixels of the original layout
+let updReady = null; // version number of a downloaded update waiting for a restart
 const stateFile = () => path.join(app.getPath('userData'), 'window.json');
 function loadState() { try { st = JSON.parse(fs.readFileSync(stateFile(), 'utf8')) || {}; } catch { st = {}; } }
 function saveState() {
@@ -148,6 +151,31 @@ function boardOnly(on) {
 const toggleBoardOnly = () => wc.executeJavaScript("window.setBoardOnly ? (setBoardOnly(!document.body.classList.contains('boardonly')), 1) : 0")
   .then(ok => { if (!ok) wc.executeJavaScript("alert('Board only works in Chess. Open a game or puzzle first.')"); }).catch(() => {});
 
+// ---------- updates: the installed app checks GitHub releases, downloads in the background,
+// and installs on restart (or when you next close it) ----------
+const canUpdate = () => !!autoUpdater && app.isPackaged && process.platform === 'win32';
+function setupUpdates() {
+  if (!canUpdate()) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-downloaded', info => { updReady = info.version; buildMenu(); });
+  autoUpdater.on('error', () => {});
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  setTimeout(check, 3000);
+  setInterval(check, 4 * 3600 * 1000);
+}
+function checkNow() {
+  const say = (message, detail) => dialog.showMessageBox(win, { type: 'info', title: 'Pocket Arcade', message, detail, buttons: ['OK'] });
+  if (updReady) return restartToUpdate();
+  if (!canUpdate()) return say('Updates work in the installed app', 'Version ' + app.getVersion());
+  autoUpdater.checkForUpdates().then(r => {
+    const v = r && r.updateInfo && r.updateInfo.version;
+    if (r && r.isUpdateAvailable) say(`Downloading version ${v}…`, 'A "⬆ Restart to update" button appears in the menu bar when it\'s ready.');
+    else say("You're up to date", 'Version ' + app.getVersion());
+  }).catch(e => say("Couldn't check for updates", 'Check your internet and try again.'));
+}
+function restartToUpdate() { if (updReady && canUpdate()) { saveState(); setImmediate(() => autoUpdater.quitAndInstall(true, true)); } }
+
 // ---------- pin, title, sizes, menu ----------
 function setPin(on) { win.setAlwaysOnTop(on, 'floating'); buildMenu(); refreshTitle(); saveState(); }
 const togglePin = () => setPin(!win.isAlwaysOnTop());
@@ -181,6 +209,7 @@ function buildMenu() {
   const go = p => () => wc.loadURL(SITE + p);
   const k = a => ({ accelerator: a, registerAccelerator: false });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(updReady ? [{ label: '⬆ Restart to update', click: restartToUpdate }] : []),
     { label: pinned ? '📌 Unpin' : '📌 Pin on top', click: togglePin },
     { label: mode === 'crop' ? '✂ Uncrop' : '✂ Crop', click: toggleCrop },
     { label: 'Go', submenu: [
@@ -203,6 +232,9 @@ function buildMenu() {
       { label: 'Zoom in', ...k('CmdOrCtrl+='), click: () => zoomBy(0.5) },
       { label: 'Zoom out', ...k('CmdOrCtrl+-'), click: () => zoomBy(-0.5) },
       { label: 'Normal zoom', ...k('CmdOrCtrl+0'), click: () => { if (mode !== 'crop') wc.setZoomLevel(0); } },
+      { type: 'separator' },
+      { label: updReady ? `Restart to update to ${updReady}` : 'Check for updates', click: checkNow },
+      { label: 'Version ' + app.getVersion(), enabled: false },
     ] },
   ]));
 }
@@ -251,6 +283,6 @@ if (process.env.PA_TEST) global.__pa = () => ({ win, view, wc, mode, crop, pre }
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(createWindow);
+  app.whenReady().then(() => { createWindow(); setupUpdates(); });
   app.on('window-all-closed', () => app.quit());
 }

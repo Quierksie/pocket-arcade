@@ -11,6 +11,7 @@ A small app that opens Pocket Arcade in its own window.
 - **Go** menu: Chess (Ctrl+1), Arcade home (Ctrl+2), reload (F5).
 
 It loads the live site, so game updates show up without downloading a new app.
+The app itself is installed with `PocketArcade-Setup-<version>.exe` and updates itself: it checks GitHub releases on start (and every 4 hours), downloads in the background, shows **⬆ Restart to update** and installs on restart or when you next close it. **Window → Check for updates** checks now.
 
 Build: GitHub Actions builds `PocketArcade.exe` and publishes a release whenever anything in `desktop/` changes (bump `version` in package.json for a new release) (see `.github/workflows/desktop.yml`) and attaches it to a release.
 Local: `npm install`, then `npm start` to try it, `npm run dist` to build.
