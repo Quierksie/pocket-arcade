@@ -76,7 +76,7 @@ function createWindow() {
   win = new BrowserWindow({
     ...b, minWidth: 320, minHeight: 480,
     title: 'Pocket Arcade', backgroundColor: '#120e0b',
-    icon: path.join(__dirname, 'icon.png'),
+    icon: path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false },
   });
   if (st.max) win.maximize();

@@ -1,7 +1,7 @@
 {
   "name": "pocket-arcade-desktop",
   "productName": "Pocket Arcade",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Pocket Arcade as a Windows app: resizable window, pin on top",
   "author": "Quierksie",
   "main": "main.js",
@@ -16,8 +16,17 @@
   "build": {
     "appId": "io.github.quierksie.pocketarcade",
     "productName": "Pocket Arcade",
-    "files": ["main.js", "icon.png"],
-    "win": { "target": "portable", "icon": "icon.png" },
-    "portable": { "artifactName": "PocketArcade.exe" }
+    "files": [
+      "main.js",
+      "icon.png",
+      "icon.ico"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "icon.ico"
+    },
+    "portable": {
+      "artifactName": "PocketArcade.exe"
+    }
   }
 }
