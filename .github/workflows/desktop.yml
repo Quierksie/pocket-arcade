@@ -1,7 +1,10 @@
 name: Build Windows app
+# Builds PocketArcade.exe and publishes it as a GitHub release whenever the desktop app changes.
+# Bump "version" in desktop/package.json to make a new release.
 on:
   push:
-    tags: ['desktop-v*']
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,18 +19,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       - run: npm run dist
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - id: ver
+        shell: bash
+        run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: PocketArcade-windows
           path: desktop/dist/PocketArcade.exe
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          name: Pocket Arcade for Windows ${{ github.ref_name }}
-          body: Download PocketArcade.exe below and double-click it. If Windows shows "Windows protected your PC", click More info, then Run anyway.
+          tag_name: desktop-v${{ steps.ver.outputs.v }}
+          target_commitish: ${{ github.sha }}
+          name: Pocket Arcade for Windows ${{ steps.ver.outputs.v }}
+          make_latest: true
+          body: |
+            Download **PocketArcade.exe** below and double-click it. No install needed.
+            If Windows shows "Windows protected your PC", click **More info**, then **Run anyway** (the app isn't code-signed).
           files: desktop/dist/PocketArcade.exe
