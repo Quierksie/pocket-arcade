@@ -924,6 +924,39 @@ body.boardonly #boExit { display: grid; place-items: center; position: fixed; to
 body.boardonly #boExit svg { width: 18px; height: 18px; }
 body.boardonly:hover #boExit, body.boardonly #boExit:focus-visible { opacity: 1; }
 @media (hover: none) { body.boardonly #boExit { opacity: .75; } }
+/* ---------- smooth dragging ---------- */
+.ghost { left: 0 !important; top: 0 !important; will-change: transform; transition: none !important; }
+body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+/* ---------- evaluation bar ---------- */
+.evbar { position: absolute; z-index: 2; overflow: hidden; border-radius: 5px; background: #3b3835; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); --ev: 50%; }
+.evbar[hidden] { display: none; }
+.evbar .evfill { position: absolute; background: #f2f1ee; transition: height .45s ease, width .45s ease; }
+.evbar .evtx { position: absolute; font-size: 10.5px; font-weight: 900; line-height: 1; letter-spacing: -.2px; z-index: 1; pointer-events: none; }
+.evbar[data-side="w"] .evtx { color: #3b3835; }
+.evbar[data-side="b"] .evtx { color: #f2f1ee; }
+.evbar.busy .evtx { opacity: .55; }
+/* wide screens: tall bar to the left of the board, white fills from the bottom (top when flipped) */
+@media (min-width: 768px) {
+  :root { --board: min(calc(100dvh - 144px), calc(100vw - var(--nav-width) - var(--panel-w) - 84px)); }
+  .evbar { right: calc(100% + 8px); top: 0; bottom: 0; width: 22px; }
+  .evbar .evfill { left: 0; right: 0; bottom: 0; height: var(--ev); }
+  .evbar.flip .evfill { bottom: auto; top: 0; }
+  .evbar .evtx { left: 0; right: 0; text-align: center; }
+  .evbar[data-side="w"] .evtx { bottom: 5px; } .evbar[data-side="b"] .evtx { top: 5px; }
+  .evbar.flip[data-side="w"] .evtx { bottom: auto; top: 5px; } .evbar.flip[data-side="b"] .evtx { top: auto; bottom: 5px; }
+}
+/* phones: thin bar just above the board, white fills from the left (right when flipped) */
+@media (max-width: 767px) {
+  .wrap.hasev { margin-top: 20px; }
+  .evbar { left: 0; right: 0; bottom: calc(100% + 4px); height: 15px; }
+  .evbar .evfill { top: 0; bottom: 0; left: 0; width: var(--ev); }
+  .evbar.flip .evfill { left: auto; right: 0; }
+  .evbar .evtx { top: 2px; }
+  .evbar[data-side="w"] .evtx { left: 6px; } .evbar[data-side="b"] .evtx { right: 6px; }
+  .evbar.flip[data-side="w"] .evtx { left: auto; right: 6px; } .evbar.flip[data-side="b"] .evtx { right: auto; left: 6px; }
+}
+body.boardonly .evbar { display: none !important; }
+body.boardonly .wrap.hasev { margin-top: 0 !important; }
 </style>
 <script src="arcade.js"></script>
 </head>
@@ -1048,7 +1081,7 @@ body.boardonly:hover #boExit, body.boardonly #boExit:focus-visible { opacity: 1;
   <section id="game" hidden>
     <div class="stage"><div class="stage-in">
     <div class="pl" id="topPl"></div>
-    <div class="wrap"><div class="board" id="board" role="grid" aria-label="Chess board"></div></div>
+    <div class="wrap"><div class="evbar" id="evBar" hidden aria-label="Evaluation"><i class="evfill"></i><span class="evtx"></span></div><div class="board" id="board" role="grid" aria-label="Chess board"></div></div>
     <div class="pl" id="botPl"></div>
     </div></div>
     <div class="panel">
@@ -1787,13 +1820,15 @@ function material(color) {
   return s;
 }
 function render() {
+  liveSync();
   const shown = G.over ? view : scrub != null ? scrub : G.moves.length;
   const B = E.board, lastU = G.moves[shown - 1];
   const last = lastU ? [sqOf(lastU.slice(0, 2)), sqOf(lastU.slice(2, 4))] : [];
   const chk = E.inCheck() ? E.king[E.side === 1 ? 0 : 1] : -1;
   const tset = new Set([...targets.map(m => E.to(m)), ...ptargets]);
-  const info = G.over && shown ? moveInfo(shown - 1) : null;
-  const bad = info && ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(info.k);
+  const rateLive = !G.over && liveOn() && SV.liveRate !== false;
+  const info = (G.over || rateLive) && shown ? moveInfo(shown - 1) : null;
+  const bad = G.over && info && ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(info.k);
   const bestSq = bad && info.best ? [sqOf(info.best.slice(0, 2)), sqOf(info.best.slice(2, 4))] : [];
   const bdgSq = info ? sqOf(G.moves[shown - 1].slice(2, 4)) : -1;
   let h = '';
@@ -1815,6 +1850,7 @@ function render() {
     h += `<div class="${c}" data-sq="${sq}">${inner}</div>`;
   }
   $('board').innerHTML = h;
+  renderEvalBar(shown);
   if (typeof gameAnno !== 'undefined') { gameAnno.sync(G.moves.length + ':' + (scrub == null ? '' : scrub) + ':' + E.fen()); gameAnno.draw(); }
   $('board').parentElement.classList.toggle('scrub', scrub != null && !G.over);
   if (anim) {
@@ -1850,7 +1886,7 @@ function render() {
   }
   // move list
   let mh = '';
-  const tag = i => { if (!G.over) return ''; const f = moveInfo(i); return f && ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(f.k) ? `<span class="tag" style="background:${CLS[f.k].c}">${CLS[f.k].s}</span>` : ''; };
+  const tag = i => { if (!G.over && !rateLive) return ''; const f = moveInfo(i); return f && ['brilliant', 'great', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'].includes(f.k) ? `<span class="tag" style="background:${CLS[f.k].c}">${CLS[f.k].s}</span>` : ''; };
   const mc = i => G.over ? ` class="rv${i === shown - 1 ? ' cur' : ''}" data-ply="${i + 1}"` : ` data-ply="${i + 1}"` + (scrub != null ? (i === shown - 1 ? ' class="cur"' : '') : i === sans.length - 1 ? ' class="last"' : '');
   // figurine notation: the piece letter becomes a little piece icon (Nf3 -> knight icon + f3)
   const fig = (san, i) => { const t = 'NBRQK'.indexOf(san[0]); return t < 0 ? san : `<i class="mi">${pieceSVG((t + 2) * (i % 2 ? -1 : 1), '')}</i>${san.slice(1)}`; };
@@ -1928,6 +1964,21 @@ function tryMove(to, animate) {
   play(opts[0], animate);
   return true;
 }
+// dragged piece: positioned with a GPU transform (no page layout per move) and updated from
+// pointerrawupdate where the browser has it, so it follows the mouse at full speed
+var RAW = 'onpointerrawupdate' in window;
+function ghostMake(p, size, x, y) {
+  const g = document.createElement('div'); g.className = 'ghost'; g.style.width = g.style.height = size + 'px';
+  g.innerHTML = pieceSVG(p, ''); g.firstChild.style.width = g.firstChild.style.height = '100%';
+  document.body.append(g); ghostAt(g, x, y); document.body.classList.add('dragging');
+  return g;
+}
+function ghostAt(g, x, y) { if (g) g.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(1.08)`; }
+function ghostDrop(g) { if (g) g.remove(); document.body.classList.remove('dragging'); }
+function ghostFollow(el, getDrag) {
+  if (!RAW) return;
+  el.addEventListener('pointerrawupdate', e => { const d = getDrag(); if (d && d.on && d.g && e.pointerId === d.id) ghostAt(d.g, e.clientX, e.clientY); });
+}
 $('board').addEventListener('pointerdown', e => {
   if (scrub != null) { liveSnap(); return; } // looking at an old move: go back to the live position
   const pre = canPre();
@@ -1951,14 +2002,11 @@ $('board').addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
   if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) {
     drag.on = true;
-    const size = $('board').getBoundingClientRect().width / 8;
-    const g = document.createElement('div'); g.className = 'ghost'; g.style.width = g.style.height = size + 'px';
-    g.innerHTML = pieceSVG(E.board[drag.sq], ''); g.firstChild.style.width = g.firstChild.style.height = '100%';
-    document.body.append(g); drag.g = g;
+    drag.g = ghostMake(E.board[drag.sq], $('board').getBoundingClientRect().width / 8, e.clientX, e.clientY);
     const pc = $('board').querySelector(`[data-sq="${drag.sq}"] .pc`); if (pc) pc.classList.add('lift');
   }
   if (drag.on) {
-    drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px';
+    ghostAt(drag.g, e.clientX, e.clientY);
     const over = sqFromPoint(e.clientX, e.clientY);
     if (over !== drag.hov) { const b = $('board'); b.querySelectorAll('.sq.hov').forEach(x => x.classList.remove('hov')); if (over >= 0) { const q = b.querySelector(`[data-sq="${over}"]`); if (q) q.classList.add('hov'); } drag.hov = over; }
   }
@@ -1966,7 +2014,7 @@ $('board').addEventListener('pointermove', e => {
 function endDrag(e) {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
-  if (d.g) d.g.remove();
+  ghostDrop(d.g);
   if (d.on) {
     const to = sqFromPoint(e.clientX, e.clientY);
     if (to >= 0 && to !== d.sq) {
@@ -1977,7 +2025,8 @@ function endDrag(e) {
   } else if (d.again) { selectSq(-1); render(); }
 }
 $('board').addEventListener('pointerup', endDrag);
-$('board').addEventListener('pointercancel', e => { if (drag && drag.g) drag.g.remove(); drag = null; render(); });
+$('board').addEventListener('pointercancel', e => { if (drag) ghostDrop(drag.g); drag = null; render(); });
+ghostFollow($('board'), () => drag);
 
 function promoPick(opts, animate) {
   choosePromo(E.side, t => play(opts.find(m => E.promo(m) === t), animate), () => { selectSq(-1); render(); }, $('board'), E.to(opts[0]), flipped);
@@ -2154,11 +2203,14 @@ const CLS = {
 const winPct = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-2000, Math.min(2000, cp)))) - 1);
 function stopAnalysis() { if (analyst) { analyst.terminate(); analyst = null; } }
 function startAnalysis() {
-  stopAnalysis();
-  AN = { res: [], info: [], done: false, moves: G.moves.slice() };
+  stopAnalysis(); stopLive();
+  // positions already checked during the game (same settings) are kept, so the review is ready sooner
+  const prev = AN && AN.live && AN.g === G && G.moves.slice(0, AN.moves.length).join(' ') === AN.moves.join(' ') ? AN.res.slice(0, AN.moves.length + 1) : [];
+  AN = { res: prev, info: [], done: false, moves: G.moves.slice() };
+  if (prev.length > G.moves.length && Array.from(prev, Boolean).every(Boolean)) { AN.done = true; try { harvestMine(); } catch (err) { } return; }
   if (!G.moves.length) { AN.done = true; return; }
   const src = ENGINE.toString() + '\nconst E = ENGINE();\nonmessage = e => { const d = e.data; E.load(d.fen);\n' +
-    'for (let i = 0; i <= d.moves.length; i++) { if (i) E.make(E.fromUci(d.moves[i - 1])); const L = E.legalMoves(), n = L.length; let r;\n' +
+    'for (let i = 0; i <= d.moves.length; i++) { if (i) E.make(E.fromUci(d.moves[i - 1])); if (d.have && d.have[i]) continue; const L = E.legalMoves(), n = L.length; let r;\n' +
     'if (!n) r = { score: E.inCheck() ? -100000 : 0, best: null, n };\n' +
     'else if (E.status()) r = { score: 0, best: null, n };\n' +
     'else if (n === 1) r = { score: null, best: E.uci(L[0]), bs: E.san(L[0]), n };\n' +
@@ -2168,8 +2220,70 @@ function startAnalysis() {
     analyst = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     const a = AN;
     analyst.onmessage = e => { if (AN !== a) return; const d = e.data; if (d.done) { AN.done = true; stopAnalysis(); try { harvestMine(); } catch (err) { } } else AN.res[d.i] = d.r; if (G && G.over && !$('game').hidden) render(); };
-    analyst.postMessage({ fen: E.START, moves: AN.moves, opts: { time: 200, depth: 8, noise: 0, random: 0 } });
+    analyst.postMessage({ fen: E.START, moves: AN.moves, have: AN.res.map(Boolean), opts: { time: 200, depth: 8, noise: 0, random: 0 } });
   } catch (e) { AN.failed = true; }
+}
+// ---------- live analysis during a game: eval bar + move ratings as you play ----------
+// Same engine settings as the post-game review, one position at a time, newest first.
+function liveOn() { return !!G && !G.over && !G.online && (SV.evalBar !== false || SV.liveRate !== false); }
+var liveW = null, liveBusy = null;
+function stopLive() { if (liveW) { liveW.terminate(); liveW = null; } liveBusy = null; }
+function liveWorker() {
+  if (liveW) return liveW;
+  const src = ENGINE.toString() + '\nconst E = ENGINE();\nonmessage = e => { const d = e.data; E.load(E.START); for (const u of d.moves) E.make(E.fromUci(u));\n' +
+    'const L = E.legalMoves(), n = L.length; let r;\n' +
+    'if (!n) r = { score: E.inCheck() ? -100000 : 0, best: null, n };\n' +
+    'else if (E.status()) r = { score: 0, best: null, n };\n' +
+    'else if (n === 1) r = { score: null, best: E.uci(L[0]), bs: E.san(L[0]), n };\n' +
+    'else { const t = E.think(d.opts); const t2 = E.think({ time: 130, depth: 8, noise: 0, random: 0, exclude: t.move, full: true }); r = { score: t.score || 0, s2: t2.move ? (t2.score || 0) : null, best: t.move ? E.uci(t.move) : null, bs: t.move ? E.san(t.move) : "", n }; }\n' +
+    'postMessage({ r }); };';
+  try { liveW = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); } catch (e) { liveW = null; }
+  return liveW;
+}
+// keep AN in step with the game (handles new games, takebacks and online resyncs)
+function liveSync() {
+  if (!liveOn()) return;
+  if (!AN || !AN.live || AN.g !== G) { stopLive(); AN = { res: [], info: [], done: false, moves: [], live: true, g: G }; }
+  const a = AN.moves, b = G.moves;
+  let c = 0; while (c < a.length && c < b.length && a[c] === b[c]) c++;
+  if (c < a.length) { AN.res.length = Math.min(AN.res.length, c + 1); AN.info = []; if (liveBusy && liveBusy.i > c) stopLive(); }
+  if (c < a.length || a.length !== b.length) AN.moves = b.slice();
+  liveKick();
+}
+function liveKick() {
+  if (liveBusy || !AN || !AN.live) return;
+  let i = -1; for (let k = AN.moves.length; k >= Math.max(0, AN.moves.length - 6); k--) if (!AN.res[k]) { i = k; break; }
+  if (i < 0) return;
+  const w = liveWorker(); if (!w) return;
+  const a = AN, key = a.moves.slice(0, i).join(' ');
+  liveBusy = { i };
+  w.onmessage = e => {
+    liveBusy = null;
+    if (AN === a && a.live && a.moves.slice(0, i).join(' ') === key) a.res[i] = e.data.r;
+    if (G && !$('game').hidden && AN === a) render();
+    if (AN === a) liveKick();
+  };
+  w.postMessage({ moves: key ? key.split(' ') : [], opts: { time: 200, depth: 8, noise: 0, random: 0 } });
+}
+// eval bar: white's winning chances for the position on the board
+var evLast = 50;
+function renderEvalBar(shown) {
+  const bar = $('evBar'); if (!bar) return;
+  const show = SV.evalBar !== false && G && (G.over ? !!AN : liveOn());
+  bar.hidden = !show; bar.parentElement.classList.toggle('hasev', show);
+  if (!show) return;
+  const s = posScore(shown), busy = s == null;
+  let txt = bar.dataset.t || '0.0';
+  if (!busy) {
+    const w = shown % 2 === 0 ? s : -s;
+    evLast = Math.abs(w) > 90000 ? (w > 0 ? 100 : 0) : Math.max(3, Math.min(97, winPct(w)));
+    txt = Math.abs(w) > 90000 ? (Math.ceil((100000 - Math.abs(w)) / 2) ? 'M' + Math.ceil((100000 - Math.abs(w)) / 2) : (w > 0 ? '1-0' : '0-1')) : Math.abs(w / 100).toFixed(1);
+    bar.dataset.t = txt; bar.dataset.side = w >= 0 ? 'w' : 'b';
+  }
+  bar.classList.toggle('busy', busy); bar.classList.toggle('flip', !!flipped);
+  bar.style.setProperty('--ev', evLast + '%');
+  bar.querySelector('.evtx').textContent = txt;
+  bar.title = 'Evaluation: ' + (bar.dataset.side === 'b' ? '-' : '+') + txt;
 }
 // score of position i from the side to move's point of view
 function posScore(i) { const r = AN && AN.res[i]; if (!r) return null; if (r.score != null) return r.score; const nx = posScore(i + 1); return nx == null ? null : -nx; }
@@ -2439,7 +2553,7 @@ $('hintBtn').onclick = () => {
 $('anal').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) goTo(+b.dataset.go); if (e.target.closest('[data-mine]') && G.minePz) startMine(G.minePz[0]); });
 $('reviewBtn').onclick = () => { setGameTab('anal'); goTo(0); render(); };
 $('botsBtn').onclick = () => { if (G && G.hist && !G.shared) openHistory(); else showMenu(); };
-$('back').onclick = e => { if (!$('game').hidden) { e.preventDefault(); cancelBrain(); stopAnalysis(); premove = null; thinking = false; if (G && G.hist && !G.shared) openHistory(); else showMenu(); } else if (pzBack()) e.preventDefault(); };
+$('back').onclick = e => { if (!$('game').hidden) { e.preventDefault(); cancelBrain(); stopAnalysis(); stopLive(); premove = null; thinking = false; if (G && G.hist && !G.shared) openHistory(); else showMenu(); } else if (pzBack()) e.preventDefault(); };
 
 // ---------- live move scrubber ----------
 let scrub = null; // ply being looked at during a live game (null = live)
@@ -2816,7 +2930,7 @@ function showResult() {
 }
 // ---------- menu ----------
 function showMenu(keepOverlays) {
-  stopAnalysis(); premove = null; stopClock(); if (keepOverlays !== true) onlineDetach();
+  stopAnalysis(); stopLive(); premove = null; stopClock(); if (keepOverlays !== true) onlineDetach();
   $('game').hidden = true; $('menu').hidden = false; $('back').textContent = '‹ Arcade';
   SCREENS.forEach(x => { if (x !== 'menu') $(x).hidden = true; }); // every other screen (puzzles, history, trainer...)
   if (keepOverlays !== true) document.querySelectorAll('.ov').forEach(o => o.remove());
@@ -3093,25 +3207,23 @@ function makeBoard(el, ctl) {
     const d = B.drag; if (!d || e.pointerId !== d.id) return;
     if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) {
       d.on = true;
-      const size = el.getBoundingClientRect().width / 8;
-      const g = document.createElement('div'); g.className = 'ghost'; g.style.width = g.style.height = size + 'px';
-      g.innerHTML = pieceSVG(X().board[d.sq], ''); g.firstChild.style.width = g.firstChild.style.height = '100%';
-      document.body.append(g); d.g = g;
+      d.g = ghostMake(X().board[d.sq], el.getBoundingClientRect().width / 8, e.clientX, e.clientY);
       const pc = el.querySelector(`[data-sq="${d.sq}"] .pc`); if (pc) pc.classList.add('lift');
     }
     if (d.on) {
-      d.g.style.left = e.clientX + 'px'; d.g.style.top = e.clientY + 'px';
+      ghostAt(d.g, e.clientX, e.clientY);
       const over = sqAt(e.clientX, e.clientY);
       if (over !== d.hov) { el.querySelectorAll('.sq.hov').forEach(x => x.classList.remove('hov')); if (over >= 0) { const q = el.querySelector(`[data-sq="${over}"]`); if (q) q.classList.add('hov'); } d.hov = over; }
     }
   });
   el.addEventListener('pointerup', e => {
     const d = B.drag; if (!d || e.pointerId !== d.id) return;
-    B.drag = null; if (d.g) d.g.remove();
+    B.drag = null; ghostDrop(d.g);
     if (d.on) { const to = sqAt(e.clientX, e.clientY); if (to >= 0 && to !== d.sq && attempt(to)) return; B.draw(); }
     else if (d.again) { B.select(-1); B.draw(); }
   });
-  el.addEventListener('pointercancel', () => { if (B.drag && B.drag.g) B.drag.g.remove(); B.drag = null; B.draw(); });
+  el.addEventListener('pointercancel', () => { if (B.drag) ghostDrop(B.drag.g); B.drag = null; B.draw(); });
+  ghostFollow(el, () => B.drag);
   B.draw = () => {
     const E2 = X(), bd = E2.board, f = ctl.flipped(), hl = ctl.hl ? ctl.hl() : {};
     const chk = E2.inCheck() ? E2.king[E2.side === 1 ? 0 : 1] : -1;
@@ -5265,12 +5377,17 @@ function openSettings() {
       <small class="note">${ARROW_MODES[am][1]} Add Shift, Ctrl/Cmd or both for other colors. On a phone, use the Arrows button.</small>
       <div class="lbl2">Theme</div>
       <div class="seg"><button data-th="dark" aria-pressed="${dark}">Dark</button><button data-th="light" aria-pressed="${!dark}">Light</button></div>
+      <div class="lbl2">During games</div>
+      <button class="opt" role="switch" data-sw="evalBar" aria-checked="${SV.evalBar !== false}"><div class="tx"><b>Evaluation bar</b><small>Who's winning, next to the board</small></div><span class="sw"></span></button>
+      <button class="opt" role="switch" data-sw="liveRate" aria-checked="${SV.liveRate !== false}"><div class="tx"><b>Rate moves as you play</b><small>Book, best, mistake, blunder... on each move</small></div><span class="sw"></span></button>
+      <small class="note">Both stay hidden in online games until the game ends.</small>
       <button class="rowbtn" data-a="colors">${ICON_COLORS}<span>Colors, pictures and saved setups</span><i>›</i></button>
       <div class="row" style="margin-top:14px"><button class="btn" data-a="done">Done</button></div></div>`;
   };
   draw(); document.body.append(o);
   o.onclick = e => {
     const am = e.target.closest('[data-am]'); if (am) { SV.arrows = am.dataset.am; save(); draw(); return; }
+    const sw = e.target.closest('[data-sw]'); if (sw) { const k = sw.dataset.sw; SV[k] = SV[k] === false; save(); draw(); if (G && !$('game').hidden) { if (!liveOn() && AN && AN.live) stopLive(); render(); } return; }
     const th = e.target.closest('[data-th]'); if (th) { const want = th.dataset.th; if ((document.documentElement.dataset.theme === 'light') !== (want === 'light')) $('themeBtn').click(); draw(); return; }
     const a = e.target.closest('[data-a]');
     if (a && a.dataset.a === 'colors') { o.remove(); openColors(); return; }
