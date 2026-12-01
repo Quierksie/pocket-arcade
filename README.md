@@ -1,6 +1,6 @@
 # Pocket Arcade
 
-Free browser games built for your phone.
+Free browser games built for your phone or desktop!
 
 **Play:** https://quierksie.github.io/pocket-arcade/
 
