@@ -28,7 +28,7 @@ jobs:
         run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: PocketArcade-windows
+          name: Arcade-windows
           path: |
             desktop/dist/*.exe
             desktop/dist/latest.yml
@@ -37,13 +37,13 @@ jobs:
         with:
           tag_name: desktop-v${{ steps.ver.outputs.v }}
           target_commitish: ${{ github.sha }}
-          name: Pocket Arcade for Windows ${{ steps.ver.outputs.v }}
+          name: Arcade for Windows ${{ steps.ver.outputs.v }}
           make_latest: true
           body: |
-            **New here?** Download **PocketArcade-Setup-${{ steps.ver.outputs.v }}.exe** below and run it. It installs Pocket Arcade with a desktop and Start menu shortcut.
+            **New here?** Download **Arcade-Setup-${{ steps.ver.outputs.v }}.exe** below and run it. It installs Arcade with a desktop and Start menu shortcut.
             Already installed? Nothing to do: the app updates itself.
             If Windows shows "Windows protected your PC", click **More info**, then **Run anyway** (the app isn't code-signed).
           files: |
-            desktop/dist/PocketArcade-Setup-*.exe
-            desktop/dist/PocketArcade-Setup-*.exe.blockmap
+            desktop/dist/Arcade-Setup-*.exe
+            desktop/dist/Arcade-Setup-*.exe.blockmap
             desktop/dist/latest.yml

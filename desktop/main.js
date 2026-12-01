@@ -12,7 +12,11 @@ const SIZES = { phone: [430, 860], tablet: [820, 900], big: [1280, 820] };
 const ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 
 // look like normal Chrome so sites treat the app like a browser
-app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|pocket-arcade-desktop|Pocket Arcade)\/\S+/g, '');
+app.setName('Arcade');
+// keep saves, sign-in and window settings where versions before the rename stored them
+app.setPath('userData', path.join(app.getPath('appData'), 'Pocket Arcade'));
+if (process.platform === 'win32') app.setAppUserModelId('io.github.quierksie.pocketarcade'); // taskbar / notifications use this name
+app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|pocket-arcade-desktop|Pocket Arcade|Arcade)\/\S+/g, '');
 
 let st = {};
 let win = null, view = null, wc = null;
@@ -165,7 +169,7 @@ function setupUpdates() {
   setInterval(check, 4 * 3600 * 1000);
 }
 function checkNow() {
-  const say = (message, detail) => dialog.showMessageBox(win, { type: 'info', title: 'Pocket Arcade', message, detail, buttons: ['OK'] });
+  const say = (message, detail) => dialog.showMessageBox(win, { type: 'info', title: 'Arcade', message, detail, buttons: ['OK'] });
   if (updReady) return restartToUpdate();
   if (!canUpdate()) return say('Updates work in the installed app', 'Version ' + app.getVersion());
   autoUpdater.checkForUpdates().then(r => {
@@ -179,11 +183,7 @@ function restartToUpdate() { if (updReady && canUpdate()) { saveState(); setImme
 // ---------- pin, title, sizes, menu ----------
 function setPin(on) { win.setAlwaysOnTop(on, 'floating'); buildMenu(); refreshTitle(); saveState(); }
 const togglePin = () => setPin(!win.isAlwaysOnTop());
-function refreshTitle() {
-  if (!win || win.isDestroyed()) return;
-  const t = wc.getTitle() || 'Pocket Arcade';
-  win.setTitle((win.isAlwaysOnTop() ? '📌 ' : '') + (mode === 'crop' ? '✂ ' + t + ' · Esc to uncrop' : mode === 'board' ? t + ' · Esc to go back' : t));
-}
+function refreshTitle() { if (win && !win.isDestroyed()) win.setTitle('Arcade'); } // always the same name
 function resizeTo(k) {
   if (mode) leaveCompact();
   if (win.isMaximized()) win.unmaximize();
@@ -242,7 +242,7 @@ function buildMenu() {
 function createWindow() {
   loadState();
   const b = visible(st.bounds) ? st.bounds : { width: SIZES.phone[0], height: SIZES.phone[1] };
-  win = new BrowserWindow({ ...b, minWidth: 320, minHeight: 480, title: 'Pocket Arcade', backgroundColor: '#120e0b', icon: ICON });
+  win = new BrowserWindow({ ...b, minWidth: 320, minHeight: 480, title: 'Arcade', backgroundColor: '#120e0b', icon: ICON });
   view = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'preload.js') } });
   view.setBackgroundColor('#120e0b');
   win.contentView.addChildView(view);
@@ -254,6 +254,7 @@ function createWindow() {
   win.on('resize', layout);
   win.on('maximize', layout); win.on('unmaximize', layout);
   win.on('enter-full-screen', layout); win.on('leave-full-screen', layout);
+  win.on('page-title-updated', e => e.preventDefault());
   wc.on('page-title-updated', refreshTitle);
   wc.on('before-input-event', onKey);
   ipcMain.on('board-only', (e, on) => { if (e.sender === wc) boardOnly(on); });
@@ -270,7 +271,7 @@ function createWindow() {
   // no internet and nothing cached yet: show a friendly retry page
   wc.on('did-fail-load', (_e, code, _d, url, isMain) => {
     if (!isMain || code === -3) return;
-    wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<body style="background:#120e0b;color:#eee;font:16px system-ui;display:grid;place-items:center;height:90vh;text-align:center"><div><h2>Can't reach Pocket Arcade</h2><p>Check your internet, then try again.</p><button onclick="location.href='${url}'" style="font:inherit;padding:10px 22px;border-radius:10px;border:0;background:#7fb53c;color:#fff;cursor:pointer">Try again</button></div>`));
+    wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<body style="background:#120e0b;color:#eee;font:16px system-ui;display:grid;place-items:center;height:90vh;text-align:center"><div><h2>Can't reach Arcade</h2><p>Check your internet, then try again.</p><button onclick="location.href='${url}'" style="font:inherit;padding:10px 22px;border-radius:10px;border:0;background:#7fb53c;color:#fff;cursor:pointer">Try again</button></div>`));
   });
   ['resize', 'move'].forEach(ev => win.on(ev, () => { clearTimeout(win._t); win._t = setTimeout(saveState, 400); }));
   win.on('close', saveState);
