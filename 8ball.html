@@ -110,6 +110,58 @@ h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: v
 .spinpick canvas { width: 200px; height: 200px; touch-action: none; cursor: crosshair; }
 .winball { display: grid; place-items: center; margin: 4px 0 2px; }
 .winball canvas { width: 70px; height: 70px; }
+/* ===== in-game UI, game-style ===== */
+.hud { grid-template-columns: 1fr auto 1fr; gap: 10px; padding: 14px 12px 8px; }
+.pl { position: relative; gap: 10px; padding: 8px 12px; border-radius: 18px; opacity: .78;
+  background: linear-gradient(180deg, #2e241d, #1d1612); border: 1px solid #3f3229; box-shadow: 0 6px 16px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
+.pl.turn { opacity: 1; border-color: transparent; box-shadow: 0 0 0 2px var(--accent), 0 0 22px rgba(233,185,73,.35), 0 6px 16px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); animation: turnGlow 1.6s ease-in-out infinite; }
+@keyframes turnGlow { 50% { box-shadow: 0 0 0 2px var(--accent), 0 0 30px rgba(233,185,73,.5), 0 6px 16px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); } }
+.pl .av { width: 40px; height: 40px; font-size: 17px; border: 2px solid rgba(255,255,255,.18); box-shadow: 0 3px 8px rgba(0,0,0,.4), inset 0 -4px 0 rgba(0,0,0,.22), inset 0 2px 0 rgba(255,255,255,.25); }
+.pl.turn .av { border-color: var(--accent); }
+.pl b { font-size: 15px; letter-spacing: .2px; }
+.pl .grp { gap: 1px; margin-top: 4px; min-height: 18px; }
+.pl .grp img { width: 17px; height: 17px; display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.pl .grp img.gone { opacity: .2; filter: grayscale(1); }
+.pl .grp small { background: rgba(255,255,255,.07); border-radius: 999px; padding: 2px 9px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.pl .tag { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: linear-gradient(#f6d57a, #d9a33a); color: #2a1a00; font-size: 10px; font-weight: 900; letter-spacing: .1em; padding: 2px 9px; border-radius: 999px; box-shadow: 0 2px 6px rgba(0,0,0,.4); white-space: nowrap; }
+.hud .mid { width: 46px; height: 46px; min-width: 0; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #f6e3b4; letter-spacing: .02em;
+  background: radial-gradient(circle at 35% 30%, #3a2e25, #15100c); border: 2px solid #4a3a2e; box-shadow: 0 4px 12px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08); text-align: center; line-height: 1; }
+.hud .mid small { display: block; font-size: 8px; letter-spacing: .08em; color: var(--soft); margin-top: 2px; }
+/* power: a cue sitting in a slot, with a segmented meter beside it */
+.power { width: 54px; gap: 8px; }
+.ptrack { width: 40px; border-radius: 20px; background: linear-gradient(90deg, #0b0806, #231a14 45%, #2d231b 55%, #0b0806); box-shadow: inset 0 0 0 2px #4a3a2e, inset 0 6px 14px rgba(0,0,0,.6), 0 6px 16px rgba(0,0,0,.45); }
+.ptrack::after { content: ''; position: absolute; inset: 6px 4px; border-radius: 16px; background: repeating-linear-gradient(180deg, transparent 0 9px, rgba(255,255,255,.07) 9px 10px); pointer-events: none; }
+.pfill { left: 4px; right: 4px; top: 4px; border-radius: 16px; background: linear-gradient(#ffe27a, #ffb13b 45%, #ff5a3c); opacity: .9; box-shadow: 0 0 14px rgba(255,140,60,.55); max-height: calc(100% - 8px); }
+.pcue { width: 12px; margin-left: -6px; border-radius: 6px; box-shadow: 0 3px 6px rgba(0,0,0,.6), inset -2px 0 0 rgba(0,0,0,.18), inset 2px 0 0 rgba(255,255,255,.25); z-index: 1; }
+.power small { font-size: 10px; letter-spacing: .14em; color: #d8c4a4; }
+.pct { position: absolute; left: 50%; transform: translate(-50%, -100%); top: -6px; background: #ff7a3c; color: #fff; font-weight: 900; font-size: 12px; padding: 3px 7px; border-radius: 8px; opacity: 0; transition: opacity .12s; box-shadow: 0 3px 8px rgba(0,0,0,.4); pointer-events: none; }
+.power.drag .pct { opacity: 1; }
+/* fine aim: a little ridged wheel */
+.fine { width: 30px; border-radius: 15px; box-shadow: inset 0 0 0 2px #4a3a2e, 0 6px 14px rgba(0,0,0,.45);
+  background: linear-gradient(90deg, rgba(0,0,0,.55), rgba(255,255,255,.06) 50%, rgba(0,0,0,.55)), repeating-linear-gradient(180deg, #3e3027 0 4px, #18120e 4px 8px); }
+/* spin: a real cue ball */
+.spin { width: 52px; height: 52px; background: radial-gradient(circle at 50% 50%, #241b15, #120d0a); border: 2px solid #4a3a2e; padding: 2px; box-shadow: 0 6px 14px rgba(0,0,0,.5); }
+.spin canvas { width: 44px; height: 44px; }
+.spin::after { content: 'SPIN'; position: absolute; left: 50%; bottom: -15px; transform: translateX(-50%); font-size: 9px; font-weight: 900; letter-spacing: .14em; color: #d8c4a4; }
+/* message banner */
+.toast { top: 12px; padding: 10px 18px 10px 14px; border-radius: 14px; font-size: 15px; display: flex; align-items: center; gap: 8px; background: linear-gradient(180deg, rgba(40,31,25,.96), rgba(20,15,12,.96)); border: 1px solid #5a4636; box-shadow: 0 10px 24px rgba(0,0,0,.5); transform: translate(-50%, -14px) scale(.96); transition: opacity .2s, transform .25s cubic-bezier(.2,1.4,.4,1); }
+.toast.on { transform: translate(-50%, 0) scale(1); }
+.toast i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; flex: none; background: rgba(255,255,255,.1); }
+.toast.bad { color: #ffd0c8; border-color: #8a3a2e; background: linear-gradient(180deg, rgba(70,24,18,.96), rgba(40,14,10,.96)); }
+.toast.bad i { background: #e2533f; color: #fff; }
+.toast.good { color: #dcf7c8; border-color: #3f6a2e; background: linear-gradient(180deg, rgba(28,52,20,.96), rgba(16,32,12,.96)); }
+.toast.good i { background: #5ab04a; color: #fff; }
+@media (max-width: 600px) {
+  .hud { gap: 6px; padding: 14px 8px 6px; }
+  .pl { gap: 7px; padding: 6px 8px; border-radius: 15px; }
+  .pl .av { width: 30px; height: 30px; font-size: 14px; }
+  .pl b { font-size: 13.5px; }
+  .pl .grp { gap: 0; overflow: hidden; }
+  .pl .grp img { width: 12.5px; height: 12.5px; }
+  .hud .mid { width: 34px; height: 34px; }
+  .hud .mid img { width: 22px !important; height: 22px !important; }
+  .pl .tag { font-size: 9px; padding: 2px 7px; }
+}
 </style>
 </head>
 <body>
@@ -137,7 +189,7 @@ h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: v
     <div class="hud"><div class="pl" id="pl0"></div><div class="mid" id="hudMid"></div><div class="pl" id="pl1"></div></div>
     <div class="stage" id="stage">
       <canvas id="cv"></canvas>
-      <div class="power" id="power" title="Drag down to pull the cue back, let go to shoot"><div class="ptrack" id="ptrack"><div class="pfill" id="pfill"></div><div class="pcue" id="pcue"></div></div><small>POWER</small></div>
+      <div class="power" id="power" title="Drag down to pull the cue back, let go to shoot"><span class="pct" id="pct">0%</span><div class="ptrack" id="ptrack"><div class="pfill" id="pfill"></div><div class="pcue" id="pcue"></div></div><small>POWER</small></div>
       <div class="fine" id="fine" title="Fine aim: drag up or down"></div>
       <button class="spin" id="spinBtn" aria-label="Cue ball spin" title="Spin"><canvas id="spinMini" width="96" height="96"></canvas></button>
       <div class="toast" id="toast"></div>
@@ -213,6 +265,7 @@ const colOf = n => COLORS[n === 8 ? 8 : n > 8 ? n - 8 : n];
 const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 const groupOf = n => n === 8 ? 'eight' : n < 8 ? 'solid' : 'stripe';
 const ident = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.5; // ~normal, sd ~1
 
 function newBall(n, x, y) { return { n, x, y, vx: 0, vy: 0, on: true, m: randRot(), dirty: true, f: 0, side: 0, roll: 0, rc: 0 }; }
 function randRot() { // random orientation so numbers don't all face up
@@ -246,7 +299,9 @@ function rack() {
   for (let k = 0; k < 5; k++) for (let j = 0; j <= k; j++) {
     let n;
     if (k === 2 && j === 1) n = 8; else if (k === 4 && j === 0) n = cornerA; else if (k === 4 && j === 4) n = cornerB; else n = rest.pop();
-    balls.push(newBall(n, FOOT.x + k * dx, FOOT.y + (j - k / 2) * D * 1.002));
+    // real racks are never perfect: tiny gaps and offsets make every break different
+    const jx = (Math.random() - 0.5) * 0.0016, jy = (Math.random() - 0.5) * 0.0016, gap = 1.001 + Math.random() * 0.004;
+    balls.push(newBall(n, FOOT.x + k * dx * gap + jx, FOOT.y + (j - k / 2) * D * gap + jy));
   }
   return balls;
 }
@@ -282,8 +337,12 @@ function step(bs, ev, fx, spinVisual, dt) {
       if (rel > 0) {
         // the cue ball's speed going in, before the hit (for follow / draw)
         const cue = a.n === 0 ? a : b.n === 0 ? b : null, preV = cue ? Math.hypot(cue.vx, cue.vy) : 0, preDx = cue ? cue.vx / (preV || 1) : 0, preDy = cue ? cue.vy / (preV || 1) : 0;
-        const jm = (1 + E_BALL) / 2 * rel;
-        a.vx -= jm * nx; a.vy -= jm * ny; b.vx += jm * nx; b.vy += jm * ny;
+        let jx = nx, jy = ny, eb = E_BALL;
+        if (spinVisual) { // a hair of throw / cling, like real balls
+          const th = gauss() * 0.0045, cs = Math.cos(th), sn = Math.sin(th); jx = nx * cs - ny * sn; jy = nx * sn + ny * cs; eb += gauss() * 0.012;
+        }
+        const jm = (1 + eb) / 2 * rel;
+        a.vx -= jm * jx; a.vy -= jm * jy; b.vx += jm * jx; b.vy += jm * jy;
         if (a.n) a.slide = Math.hypot(a.vx, a.vy) * 5 / 7; if (b.n) b.slide = Math.hypot(b.vx, b.vy) * 5 / 7;
         if (cue && ev) {
           const other = cue === a ? b : a;
@@ -320,7 +379,7 @@ function step(bs, ev, fx, spinVisual, dt) {
           // side spin (english) kicks the ball along the cushion
           if (b.n === 0 && b.side) { vt += b.side * Math.abs(vn) * 0.32 * Math.sign(nx * b.vy - ny * b.vx || 1); b.side *= 0.55; }
           vt *= 0.96;
-          const nvn = -vn * E_CUSH;
+          const nvn = -vn * (spinVisual ? E_CUSH + gauss() * 0.025 : E_CUSH);
           b.vx = tx * vt + nx * nvn; b.vy = ty * vt + ny * nvn;
           if (ev && ev.first != null) ev.rail = true;
           if (ev && b.n === 0) ev.cueRails = (ev.cueRails || 0) + 1;
@@ -1099,7 +1158,8 @@ function shoot(power) {
   strikeAnim = { t: performance.now(), pull: clamp(power, 0, 1) };
   setControls();
   sound('cue', speed / VMAX);
-  setTimeout(() => { strikeAnim = null; strike(G.balls, AIM, speed, SPIN); G.shots++; }, 90);
+  const p = clamp(power, 0, 1), ang = AIM + gauss() * (0.0007 + 0.0032 * p * p), sp = speed * (1 + gauss() * 0.012);
+  setTimeout(() => { strikeAnim = null; strike(G.balls, ang, sp, SPIN); G.shots++; }, 90);
 }
 function afterShot() {
   const ev = G.ev, me = G.players[G.turn], oi = 1 - G.turn, opp = G.players[oi];
@@ -1199,6 +1259,12 @@ function loop(t) {
 // =====================================================================
 // HUD
 // =====================================================================
+const ICONS = {};
+function ballIcon(n) {
+  const k = SV.balls + n; if (ICONS[k]) return ICONS[k];
+  const c = document.createElement('canvas'); c.width = c.height = 40; drawIcon(c, n);
+  return (ICONS[k] = c.toDataURL());
+}
 function renderHud() {
   if (!G) return;
   G.players.forEach((p, i) => {
@@ -1208,17 +1274,17 @@ function renderHud() {
     if (!p.group) grp = `<small>${G.isBreak ? (G.turn === i ? 'Breaking' : '') : 'Open table'}</small>`;
     else {
       const nums = p.group === 'solid' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15];
-      grp = nums.map(n => { const b = G.balls.find(x => x.n === n), c = css(colOf(n)); return `<i class="mb${b && b.on ? '' : ' gone'}" style="background:${p.group === 'stripe' ? `linear-gradient(#f6f3ea 30%, ${c} 30% 70%, #f6f3ea 70%)` : c}"></i>`; }).join('');
-      if (ownLeft(G.balls, p.group) === 0) grp = `<i class="mb" style="background:#161616;box-shadow:inset 0 0 0 3px #161616, inset 0 0 0 6px #eee"></i><small>&nbsp;on the 8</small>`;
+      grp = nums.map(n => { const b = G.balls.find(x => x.n === n); return `<img src="${ballIcon(n)}" class="${b && b.on ? '' : 'gone'}" alt="">`; }).join('');
+      if (ownLeft(G.balls, p.group) === 0) grp = `<img src="${ballIcon(8)}" alt=""><small style="margin-left:4px">On the 8</small>`;
     }
-    el.innerHTML = `<div class="av" style="background:${p.col}">${p.bot ? p.name[0] : esc((p.name || '?')[0].toUpperCase())}</div><div class="tx"><b>${esc(p.name)}</b><div class="grp">${grp}</div></div>`;
+    const turn = !G.over && G.turn === i, tag = turn && G.phase !== 'moving' ? (G.ballInHand ? 'BALL IN HAND' : G.isBreak ? 'BREAK' : 'YOUR SHOT') : '';
+    el.innerHTML = `${tag ? `<span class="tag">${tag}</span>` : ''}<div class="av" style="background:radial-gradient(circle at 35% 30%, ${p.col}, ${p.col} 55%, rgba(0,0,0,.35))">${p.bot ? p.name[0] : esc((p.name || '?')[0].toUpperCase())}</div><div class="tx"><b>${esc(p.name)}</b><div class="grp">${grp}</div></div>`;
   });
-  const me = G.players[G.turn];
-  $('hudMid').textContent = G.over ? 'GAME OVER' : G.phase === 'moving' ? '' : me.bot ? (G.botAim ? 'shooting' : 'thinking…') : G.ballInHand ? 'BALL IN HAND' : G.mode === 'bot' ? 'YOUR SHOT' : 'SHOT';
+  $('hudMid').innerHTML = G.over ? 'END' : `<img src="${ballIcon(8)}" alt="" style="width:30px;height:30px">`;
 }
 let toastT = 0;
 function toast(msg, kind) {
-  const t = $('toast'); t.textContent = msg; t.className = 'toast on ' + (kind || '');
+  const t = $('toast'); t.innerHTML = `<i>${kind === 'bad' ? '!' : kind === 'good' ? '★' : '●'}</i><span>${esc(msg)}</span>`; t.className = 'toast on ' + (kind || '');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
 }
 
@@ -1277,6 +1343,7 @@ cv.addEventListener('wheel', e => { if (!G || G.phase !== 'aim' || curBot()) ret
 function drawPower() {
   const h = $('ptrack').getBoundingClientRect().height;
   $('pfill').style.height = (POWER * 100) + '%';
+  $('pct').textContent = Math.round(POWER * 100) + '%'; $('power').classList.toggle('drag', POWER > 0.01);
   $('pcue').style.transform = `translateY(${POWER * h * 0.82}px)`;
 }
 // fine aim strip
@@ -1295,8 +1362,9 @@ document.addEventListener('keydown', e => {
 function drawSpinMini() {
   const c = $('spinMini'), x = c.getContext('2d'), r = c.width / 2;
   x.clearRect(0, 0, c.width, c.height);
-  const g = x.createRadialGradient(r * .7, r * .6, r * .1, r, r, r); g.addColorStop(0, '#fff'); g.addColorStop(1, '#bdb6a8');
+  const g = x.createRadialGradient(r * .65, r * .55, r * .1, r, r, r); g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#e8e3d8'); g.addColorStop(1, '#a9a293');
   x.fillStyle = g; x.beginPath(); x.arc(r, r, r - 2, 0, 7); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.8)'; x.beginPath(); x.ellipse(r * .68, r * .55, r * .2, r * .13, -0.6, 0, 7); x.fill();
   x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; x.beginPath(); x.moveTo(r, 8); x.lineTo(r, c.height - 8); x.moveTo(8, r); x.lineTo(c.width - 8, r); x.stroke();
   x.fillStyle = '#d4262e'; x.beginPath(); x.arc(r + SPIN.x * r * 0.7, r - SPIN.y * r * 0.7, r * 0.17, 0, 7); x.fill();
 }
@@ -1406,7 +1474,7 @@ $('setBtn').onclick = () => {
     if (!t) return;
     if (t.dataset.g) SV.guide = t.dataset.g;
     if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; }
-    if (t.dataset.bs) { SV.balls = t.dataset.bs; if (G) G.balls.forEach(b => b.dirty = true); drawIcon($('heroBall'), 8); }
+    if (t.dataset.bs) { SV.balls = t.dataset.bs; if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } drawIcon($('heroBall'), 8); }
     if (t.dataset.f) { SV.felt = t.dataset.f; tableCanvas = null; }
     if (t.dataset.s) { SV.sound = t.dataset.s === '1'; $('sndBtn').classList.toggle('off', !SV.sound); }
     save(); draw();
