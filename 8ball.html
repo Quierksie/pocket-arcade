@@ -157,7 +157,8 @@ const KEY = 'pocketArcade.8ball.v1';
 let SV = {};
 try { SV = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { SV = {}; }
 SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
-SV.games = SV.games || 0;
+SV.games = SV.games || 0; SV.style = SV.style || 'soft';
+const STY = () => SV.style;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)); } catch (e) { } };
 
 // =====================================================================
@@ -591,6 +592,8 @@ function tableTransform(c) {
   else c.setTransform(S * d, 0, 0, S * d, VIEW.ox * d, VIEW.oy * d);
 }
 function drawTable() {
+  if (SV.style === 'toon') return drawTableToon();
+  if (SV.style === 'pro') return drawTablePro();
   const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
   const x = c.getContext('2d'), felt = FELTS[SV.felt] || FELTS.green, B = BORDER;
   tableTransform(x);
@@ -636,6 +639,83 @@ function drawTable() {
   for (let k = 1; k < 4; k++) { dot(-mid, W * k / 4); dot(L + mid, W * k / 4); }
   return c;
 }
+function tableBase() { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d'); tableTransform(x); return [c, x]; }
+function cushionPolys() {
+  const out = [];
+  for (const [y, s] of [[0, -1], [W, 1]]) {
+    out.push([[CM, y], [L / 2 - SM, y], [L / 2 - SM + 0.005 * K, y + s * CUSH], [CM - 0.0245 * K, y + s * CUSH]]);
+    out.push([[L / 2 + SM, y], [L - CM, y], [L - CM + 0.0245 * K, y + s * CUSH], [L / 2 + SM - 0.005 * K, y + s * CUSH]]);
+  }
+  for (const [xx, s] of [[0, -1], [L, 1]]) out.push([[xx, CM], [xx, W - CM], [xx + s * CUSH, W - CM + 0.0245 * K], [xx + s * CUSH, CM - 0.0245 * K]]);
+  return out;
+}
+const poly = (x, pts) => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
+// cartoon: flat shapes, outlines, no gradients
+function drawTableToon() {
+  const [c, x] = tableBase(), felt = FELTS[SV.felt] || FELTS.green, B = BORDER, ln = 0.012;
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.1); x.fillStyle = '#7b4f37'; x.fill(); x.lineWidth = ln; x.strokeStyle = '#3d261a'; x.stroke();
+  rrect(x, -B + 0.03, -B + 0.03, L + 2 * B - 0.06, W + 2 * B - 0.06, 0.075); x.lineWidth = 0.008; x.strokeStyle = 'rgba(255,220,190,.22)'; x.stroke();
+  x.fillStyle = felt[1]; x.fillRect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH);
+  for (const p of cushionPolys()) { poly(x, p); x.fillStyle = felt[2]; x.fill(); }
+  x.lineWidth = 0.007; x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineCap = 'round';
+  for (const p of cushionPolys()) { x.beginPath(); x.moveTo(p[0][0], p[0][1]); x.lineTo(p[1][0], p[1][1]); x.stroke(); }
+  x.lineWidth = ln; x.strokeStyle = '#3d261a'; x.strokeRect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH);
+  x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 0.006; x.beginPath(); x.moveTo(L / 4, 0.02); x.lineTo(L / 4, W - 0.02); x.stroke();
+  x.fillStyle = 'rgba(255,255,255,.4)'; for (const p of [FOOT, HEAD]) { x.beginPath(); x.arc(p.x, p.y, 0.01, 0, 7); x.fill(); }
+  for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K; x.fillStyle = '#1d1a22'; x.beginPath(); x.arc(P.x, P.y, pr, 0, 7); x.fill(); x.lineWidth = ln; x.strokeStyle = '#3d261a'; x.stroke(); }
+  x.fillStyle = '#fff2dc'; const mid = CUSH + RAIL * 0.5;
+  const dot = (px, py) => { x.beginPath(); x.arc(px, py, 0.009, 0, 7); x.fill(); };
+  for (let k = 1; k < 8; k++) if (k !== 4) { dot(L * k / 8, -mid); dot(L * k / 8, W + mid); }
+  for (let k = 1; k < 4; k++) { dot(-mid, W * k / 4); dot(L + mid, W * k / 4); }
+  return c;
+}
+// pro: lamp-lit cloth, beveled cushions, dark wood, leather pocket caps
+function drawTablePro() {
+  const [c, x] = tableBase(), felt = FELTS[SV.felt] || FELTS.green, B = BORDER;
+  x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 34 * VIEW.dpr; x.shadowOffsetY = 14 * VIEW.dpr;
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.fillStyle = '#3a1e0f'; x.fill(); x.restore();
+  let g = x.createLinearGradient(0, -B, 0, W + B);
+  g.addColorStop(0, '#6e3a1d'); g.addColorStop(0.5, '#552b14'); g.addColorStop(1, '#3e1f0e');
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.fillStyle = g; x.fill();
+  x.save(); rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.clip();
+  const rnd = (() => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  for (let i = 0; i < 60; i++) { x.strokeStyle = `rgba(${rnd() < .5 ? '255,200,150' : '20,6,0'},${0.04 + rnd() * 0.04})`; x.lineWidth = 0.003 + rnd() * 0.004; x.beginPath(); const yy = -B + rnd() * (W + 2 * B); x.moveTo(-B, yy); x.bezierCurveTo(L * .3, yy + (rnd() - .5) * .02, L * .7, yy + (rnd() - .5) * .02, L + B, yy + (rnd() - .5) * .02); x.stroke(); }
+  x.restore();
+  x.lineWidth = 0.008; x.strokeStyle = 'rgba(255,215,170,.22)'; rrect(x, -B + 0.006, -B + 0.006, L + 2 * B - 0.012, W + 2 * B - 0.012, 0.064); x.stroke();
+  x.fillStyle = '#1a0d06'; x.fillRect(-CUSH - 0.008, -CUSH - 0.008, L + 2 * CUSH + 0.016, W + 2 * CUSH + 0.016);
+  // cloth lit by a lamp over the middle
+  g = x.createRadialGradient(L / 2, W / 2, 0.05, L / 2, W / 2, L * 0.62);
+  g.addColorStop(0, shadeHex(felt[0], 1.12)); g.addColorStop(0.55, felt[1]); g.addColorStop(1, shadeHex(felt[2], 0.72));
+  x.fillStyle = g; x.fillRect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH);
+  // cushions: lit nose fading to a dark back edge
+  for (const p of cushionPolys()) {
+    const [a, b2, c2] = p, gx = x.createLinearGradient(a[0], a[1], (b2[0] + c2[0]) / 2 + (a[0] - b2[0]) * 0, c2[1] + (a[1] - b2[1]) * 0);
+    const mx = (p[0][0] + p[1][0]) / 2, my = (p[0][1] + p[1][1]) / 2, bx = (p[2][0] + p[3][0]) / 2, by = (p[2][1] + p[3][1]) / 2;
+    const gg = x.createLinearGradient(mx, my, bx, by); gg.addColorStop(0, shadeHex(felt[1], 1.08)); gg.addColorStop(1, shadeHex(felt[2], 0.62));
+    poly(x, p); x.fillStyle = gg; x.fill();
+  }
+  x.lineCap = 'round'; x.lineWidth = 0.005; x.strokeStyle = 'rgba(255,255,255,.28)';
+  for (const p of cushionPolys()) { x.beginPath(); x.moveTo(p[0][0], p[0][1]); x.lineTo(p[1][0], p[1][1]); x.stroke(); }
+  x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 0.004; x.beginPath(); x.moveTo(L / 4, 0.01); x.lineTo(L / 4, W - 0.01); x.stroke();
+  x.fillStyle = 'rgba(255,255,255,.3)'; for (const p of [FOOT, HEAD]) { x.beginPath(); x.arc(p.x, p.y, 0.008, 0, 7); x.fill(); }
+  // leather caps + pockets
+  for (const P of POCKETS) {
+    const pr = (P.side ? 0.05 : 0.056) * K, cap = pr + 0.03;
+    const lg = x.createRadialGradient(P.x - cap * 0.3, P.y - cap * 0.4, cap * 0.1, P.x, P.y, cap);
+    lg.addColorStop(0, '#4a3a30'); lg.addColorStop(1, '#16100c');
+    x.fillStyle = lg; x.beginPath(); x.arc(P.x, P.y, cap, 0, 7); x.fill();
+    const pg = x.createRadialGradient(P.x, P.y, 0, P.x, P.y, pr); pg.addColorStop(0, '#000'); pg.addColorStop(0.8, '#050302'); pg.addColorStop(1, '#251810');
+    x.fillStyle = pg; x.beginPath(); x.arc(P.x, P.y, pr, 0, 7); x.fill();
+  }
+  // pearl diamonds
+  x.fillStyle = '#efe6d2';
+  const dia = (px, py) => { x.save(); x.translate(px, py); x.rotate(Math.PI / 4); x.fillRect(-0.0075, -0.0075, 0.015, 0.015); x.restore(); };
+  const mid = CUSH + RAIL * 0.5;
+  for (let k = 1; k < 8; k++) if (k !== 4) { dia(L * k / 8, -mid); dia(L * k / 8, W + mid); }
+  for (let k = 1; k < 4; k++) { dia(-mid, W * k / 4); dia(L + mid, W * k / 4); }
+  return c;
+}
+function shadeHex(h, k) { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
 function rrect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
 
 // ---- shaded, rolling balls: drawn pixel by pixel into a small sprite ----
@@ -644,8 +724,8 @@ const HALF = (() => { const v = [LIGHT[0], LIGHT[1], LIGHT[2] - 1], l = Math.hyp
 function ballSprite(b, rpx, port) {
   const size = Math.ceil(rpx * 2) + 2;
   if (!b.cv || b.cv.width !== size) { b.cv = document.createElement('canvas'); b.cv.width = b.cv.height = size; b.cx2 = b.cv.getContext('2d'); b.img = b.cx2.createImageData(size, size); b.dirty = true; }
-  if (!b.dirty && b.port === port) return b.cv;
-  b.dirty = false; b.port = port;
+  if (!b.dirty && b.port === port && b.sty === SV.style) return b.cv;
+  b.dirty = false; b.port = port; b.sty = SV.style;
   const d = b.img.data, M = b.m, c = size / 2, base = colOf(b.n), stripe = b.n > 8;
   for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
     const o = (py * size + px) * 4, u = (px + 0.5 - c) / rpx, w = (py + 0.5 - c) / rpx, rr = u * u + w * w;
@@ -658,11 +738,27 @@ function ballSprite(b, rpx, port) {
     else if (Math.abs(lz) > 0.82) col = [252, 250, 245];
     else if (stripe) col = Math.abs(ly) < 0.52 ? base : [252, 250, 245];
     else col = base;
-    // soft "toy" shading: wrapped light, a gentle darker edge and one soft highlight blob
-    const diff = (u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2] + 0.6) / 1.6;
-    const hx = u + 0.36, hy = w + 0.42, hd = Math.sqrt(hx * hx + hy * hy);
-    const spec = Math.pow(Math.max(0, 1 - hd / 0.42), 2) * 0.42;
-    const k = 0.78 + 0.26 * diff - 0.14 * rr * rr;
+    let k, spec;
+    const st = SV.style;
+    if (st === 'toon') {
+      // cartoon: flat colour, one shade band, a white shine dot, dark outline
+      const shade = (u * 0.55 + w * 0.7 + 0.15) > 0.62 ? 0.8 : 1;
+      const hx = u + 0.38, hy = w + 0.42, hd = hx * hx / 0.05 + hy * hy / 0.025;
+      spec = hd < 1 ? 0.85 : 0; k = shade;
+      if (rr > 0.8) { k = 0.42; spec = 0; }
+    } else if (st === 'pro') {
+      // glossy pool ball: real diffuse light, a sharp lamp highlight and a soft sheen
+      const diff = Math.max(0, u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2]);
+      const sh = Math.max(0, u * HALF[0] + w * HALF[1] + z * HALF[2]);
+      spec = Math.pow(sh, 60) * 0.8 + Math.pow(sh, 7) * 0.1;
+      k = 0.32 + 0.8 * diff - 0.1 * rr * rr;
+    } else {
+      // soft "toy" shading: wrapped light, a gentle darker edge and one soft highlight blob
+      const diff = (u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2] + 0.6) / 1.6;
+      const hx = u + 0.36, hy = w + 0.42, hd = Math.sqrt(hx * hx + hy * hy);
+      spec = Math.pow(Math.max(0, 1 - hd / 0.42), 2) * 0.42;
+      k = 0.78 + 0.26 * diff - 0.14 * rr * rr;
+    }
     const a = clamp((1 - Math.sqrt(rr)) * rpx + 0.6, 0, 1);
     d[o] = Math.min(255, col[0] * k + 255 * spec); d[o + 1] = Math.min(255, col[1] * k + 255 * spec); d[o + 2] = Math.min(255, col[2] * k + 255 * spec); d[o + 3] = a * 255;
   }
@@ -708,7 +804,8 @@ function frame() {
     const sc = 1 - k * 0.45; ctx.drawImage(sp, x - sp.width / 2 * sc / d, y - sp.height / 2 * sc / d, sp.width * sc / d, sp.height * sc / d); ctx.globalAlpha = 1;
   }
   // shadows
-  for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); const sg = ctx.createRadialGradient(x + rpx * 0.15, y + rpx * 0.25, 0, x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25); sg.addColorStop(0, 'rgba(0,0,0,.30)'); sg.addColorStop(0.6, 'rgba(0,0,0,.16)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25, 0, 7); ctx.fill(); }
+  if (SV.style === 'toon') for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.28, y + rpx * 0.36, rpx, rpx * 0.92, 0, 0, 7); ctx.fill(); }
+  else for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); const sg = ctx.createRadialGradient(x + rpx * 0.15, y + rpx * 0.25, 0, x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25); sg.addColorStop(0, 'rgba(0,0,0,.30)'); sg.addColorStop(0.6, 'rgba(0,0,0,.16)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25, 0, 7); ctx.fill(); }
   // aim guide (under the balls)
   const showAim = G.phase === 'aim' && G.balls[0].on && (!curBot() || G.botAim);
   if (showAim) drawGuide();
@@ -1142,6 +1239,7 @@ $('setBtn').onclick = () => {
   const ov = document.createElement('div'); ov.className = 'ov';
   const draw = () => {
     ov.innerHTML = `<div class="card"><h3>Settings</h3>
+      <div class="lbl">Table style</div><div class="seg"><button data-st="toon" class="${SV.style === 'toon' ? 'on' : ''}">Cartoon</button><button data-st="soft" class="${SV.style === 'soft' ? 'on' : ''}">Soft</button><button data-st="pro" class="${SV.style === 'pro' ? 'on' : ''}">Pro</button></div>
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide === 'std' ? 'on' : ''}">Standard</button><button data-g="long" class="${SV.guide === 'long' ? 'on' : ''}">Long</button></div>
       <div class="lbl">Cloth</div><div class="felts">${Object.entries(FELTS).map(([k, v]) => `<button data-f="${k}" class="${SV.felt === k ? 'on' : ''}" style="background:${v[0]}" aria-label="${k}"></button>`).join('')}</div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
@@ -1152,6 +1250,7 @@ $('setBtn').onclick = () => {
     if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); return; }
     if (!t) return;
     if (t.dataset.g) SV.guide = t.dataset.g;
+    if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; if (G) G.balls.forEach(b => b.dirty = true); drawIcon($('heroBall'), 8); }
     if (t.dataset.f) { SV.felt = t.dataset.f; tableCanvas = null; }
     if (t.dataset.s) { SV.sound = t.dataset.s === '1'; $('sndBtn').classList.toggle('off', !SV.sound); }
     save(); draw();
