@@ -79,6 +79,7 @@ h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: v
 .power.off { opacity: .35; pointer-events: none; }
 .fine { position: absolute; width: 26px; border-radius: 13px; background: repeating-linear-gradient(180deg, #3a2d23 0 3px, #1a140f 3px 7px); box-shadow: inset 0 0 0 2px #4a3a2e; touch-action: none; cursor: ns-resize; z-index: 3; }
 .fine.off { opacity: .35; pointer-events: none; }
+.fine::before { content: ''; position: absolute; inset: -14px -16px; }
 .spin { position: absolute; width: 48px; height: 48px; border-radius: 50%; z-index: 3; box-shadow: 0 3px 10px rgba(0,0,0,.5); }
 .spin canvas { width: 48px; height: 48px; display: block; }
 .toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 5; background: rgba(15,11,8,.92); border: 1px solid #4a3a2e; padding: 9px 16px; border-radius: 12px; font-weight: 900; font-size: 14.5px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
@@ -1161,7 +1162,7 @@ function startTurn() {
     if (t.length) { const near = t.reduce((a, b) => Math.hypot(a.x - c.x, a.y - c.y) < Math.hypot(b.x - c.x, b.y - c.y) ? a : b); AIM = Math.atan2(near.y - c.y, near.x - c.x); }
     if (G.isBreak) AIM = Math.atan2(FOOT.y - c.y, FOOT.x - c.x);
   }
-  SPIN = { x: 0, y: 0 }; drawSpinMini();
+  SPIN = { x: 0, y: 0 }; drawSpinMini(); aimLock = false;
   renderHud(); setControls();
   if (pl.bot) runBot();
 }
@@ -1314,22 +1315,22 @@ function toast(msg, kind) {
 // =====================================================================
 let drag = null;
 const stageXY = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+let aimLock = false; // set after using the fine-aim wheel or power bar, so the mouse doesn't undo it
+const onTable = (sx, sy) => { const b = VIEW.box; return b && sx >= b.left && sx <= b.left + b.w && sy >= b.top && sy <= b.top + b.h; };
 cv.addEventListener('pointerdown', e => {
   if (!G || G.phase !== 'aim' || curBot() || G.over) return;
   const [sx, sy] = stageXY(e), [tx, ty] = TI(sx, sy), c = G.balls[0];
+  if (!onTable(sx, sy)) return;
+  aimLock = false;
   try { cv.setPointerCapture(e.pointerId); } catch (err) { }
   if (G.ballInHand && Math.hypot(tx - c.x, ty - c.y) < R * 2.6) { drag = { kind: 'place', id: e.pointerId }; return; }
-  if (e.pointerType === 'mouse') {
-    // mouse: press, pull back away from the shot, let go
-    drag = { kind: 'pull', id: e.pointerId, sx, sy, moved: false };
-  } else {
-    drag = { kind: 'aim', id: e.pointerId }; AIM = Math.atan2(ty - c.y, tx - c.x);
-  }
+  // click or drag on the table: the cue points where you press (mouse and touch work the same)
+  drag = { kind: 'aim', id: e.pointerId }; if (Math.hypot(tx - c.x, ty - c.y) > R) AIM = Math.atan2(ty - c.y, tx - c.x);
 });
 cv.addEventListener('pointermove', e => {
   if (!G || G.phase !== 'aim' || curBot() || G.over) return;
   const [sx, sy] = stageXY(e), [tx, ty] = TI(sx, sy), c = G.balls[0];
-  if (!drag) { if (e.pointerType === 'mouse') { if (Math.hypot(tx - c.x, ty - c.y) > R * 1.2) AIM = Math.atan2(ty - c.y, tx - c.x); cv.style.cursor = G.ballInHand && Math.hypot(tx - c.x, ty - c.y) < R * 2.6 ? 'grab' : 'crosshair'; } return; }
+  if (!drag) { if (e.pointerType === 'mouse') cv.style.cursor = !onTable(sx, sy) ? 'default' : G.ballInHand && Math.hypot(tx - c.x, ty - c.y) < R * 2.6 ? 'grab' : 'crosshair'; return; }
   if (e.pointerId !== drag.id) return;
   if (drag.kind === 'place') {
     const k = G.isBreak; const x = clamp(tx, R, k ? L / 4 : L - R), y = clamp(ty, R, W - R);
@@ -1356,7 +1357,7 @@ cv.addEventListener('wheel', e => { if (!G || G.phase !== 'aim' || curBot()) ret
 // power bar: drag down, let go to shoot
 (function powerBar() {
   const tr = $('ptrack'); let pd = null;
-  tr.addEventListener('pointerdown', e => { if (!G || G.phase !== 'aim' || curBot()) return; pd = { y: e.clientY, id: e.pointerId }; try { tr.setPointerCapture(e.pointerId); } catch (err) { } });
+  tr.addEventListener('pointerdown', e => { if (!G || G.phase !== 'aim' || curBot()) return; e.preventDefault(); aimLock = true; pd = { y: e.clientY, id: e.pointerId }; try { tr.setPointerCapture(e.pointerId); } catch (err) { } });
   tr.addEventListener('pointermove', e => { if (!pd || e.pointerId !== pd.id) return; const h = tr.getBoundingClientRect().height; POWER = clamp((e.clientY - pd.y) / (h * 0.92), 0, 1); pullShow = POWER; drawPower(); });
   const up = e => { if (!pd || e.pointerId !== pd.id) return; pd = null; const p = POWER; POWER = 0; pullShow = 0; drawPower(); if (p > 0.03) shoot(p); };
   tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', () => { pd = null; POWER = 0; pullShow = 0; drawPower(); });
@@ -1370,7 +1371,7 @@ function drawPower() {
 // fine aim strip
 (function fineAim() {
   const f = $('fine'); let fd = null;
-  f.addEventListener('pointerdown', e => { if (!G || G.phase !== 'aim' || curBot()) return; fd = { y: e.clientY, a: AIM, id: e.pointerId }; try { f.setPointerCapture(e.pointerId); } catch (err) { } });
+  f.addEventListener('pointerdown', e => { if (!G || G.phase !== 'aim' || curBot()) return; e.preventDefault(); aimLock = true; fd = { y: e.clientY, a: AIM, id: e.pointerId }; try { f.setPointerCapture(e.pointerId); } catch (err) { } });
   f.addEventListener('pointermove', e => { if (!fd || e.pointerId !== fd.id) return; AIM = fd.a + (e.clientY - fd.y) * 0.04 * Math.PI / 180; f.style.backgroundPosition = `0 ${e.clientY - fd.y}px`; });
   const up = () => { fd = null; }; f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up);
 })();
@@ -1474,7 +1475,7 @@ $('pvpGo').onclick = () => {
 };
 $('rulesBtn').onclick = () => {
   const ov = document.createElement('div'); ov.className = 'ov';
-  ov.innerHTML = `<div class="card"><h3>How to play</h3><ul class="rules"><li><b>Aim:</b> drag on the table (or move the mouse). Fine-tune with the ridged strip, the mouse wheel or the arrow keys.</li><li><b>Shoot:</b> drag the cue in the <b>Power</b> bar down and let go. With a mouse you can also press on the table, pull back and let go.</li><li><b>Spin:</b> the white ball button. Top spin follows through, bottom spin pulls back, side spin changes how it comes off cushions.</li><li>After the break, the first ball you sink decides if you're <b>solids</b> (1–7) or <b>stripes</b> (9–15).</li><li>Sink one of yours and you go again. Clear your group, then sink the <b>8</b> to win.</li><li><b>Fouls</b> give the other player <b>ball in hand</b> (drag the cue ball anywhere): sinking the cue ball, hitting nothing, hitting the wrong ball first, or no ball touching a cushion after the hit.</li><li>Sink the 8 early, or scratch while sinking it, and you lose.</li></ul><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Got it</button></div></div>`;
+  ov.innerHTML = `<div class="card"><h3>How to play</h3><ul class="rules"><li><b>Aim:</b> tap, click or drag on the table. Fine-tune with the ridged wheel, the mouse wheel or the arrow keys.</li><li><b>Shoot:</b> drag the cue in the <b>Power</b> bar down and let go.</li><li><b>Spin:</b> the white ball button. Top spin follows through, bottom spin pulls back, side spin changes how it comes off cushions.</li><li>After the break, the first ball you sink decides if you're <b>solids</b> (1–7) or <b>stripes</b> (9–15).</li><li>Sink one of yours and you go again. Clear your group, then sink the <b>8</b> to win.</li><li><b>Fouls</b> give the other player <b>ball in hand</b> (drag the cue ball anywhere): sinking the cue ball, hitting nothing, hitting the wrong ball first, or no ball touching a cushion after the hit.</li><li>Sink the 8 early, or scratch while sinking it, and you lose.</li></ul><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Got it</button></div></div>`;
   ov.onclick = e => { if (e.target === ov || e.target.closest('[data-a]')) ov.remove(); };
   document.body.append(ov);
 };

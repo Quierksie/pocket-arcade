@@ -33,7 +33,7 @@ Tap to mine, sell ores, upgrade your gear and drill toward the planet core.
 `8ball.html` — pool for two players on one device (pass & play).
 
 - Real physics: balls slide then roll, bounce off cushions and pocket jaws, and the cue ball takes follow, draw and side spin (the white ball button).
-- Aim by dragging on the table (or moving the mouse), fine-tune with the ridged strip, mouse wheel or arrow keys. Shoot by dragging the Power bar down and letting go; with a mouse you can also press on the table, pull back and let go.
+- Aim by tapping, clicking or dragging on the table; fine-tune with the ridged wheel, mouse wheel or arrow keys (using the wheel or power bar locks the aim). Shoot by dragging the Power bar down and letting go.
 - Full rules: break from behind the line, open table until someone sinks a ball, solids/stripes, fouls (scratch, no hit, wrong ball first, no cushion after contact) give ball in hand, 8 on the break gets re-spotted, sink the 8 early or scratch on it and you lose.
 - Phones get an upright table; settings for table style, ball style, aim hints (Short or Off), cloth colour and sound.
 - Bots (Chalky, Kate, Bank Shot Bo, Vex) are built in the code but hidden from the menu for now.
