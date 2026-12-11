@@ -157,7 +157,7 @@ const KEY = 'pocketArcade.8ball.v1';
 let SV = {};
 try { SV = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { SV = {}; }
 SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
-SV.games = SV.games || 0; SV.style = SV.style || 'soft';
+SV.games = SV.games || 0; if (SV.style !== 'toon') SV.style = 'pro'; // Soft was dropped: Pro or Cartoon
 const STY = () => SV.style;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)); } catch (e) { } };
 
@@ -1239,7 +1239,7 @@ $('setBtn').onclick = () => {
   const ov = document.createElement('div'); ov.className = 'ov';
   const draw = () => {
     ov.innerHTML = `<div class="card"><h3>Settings</h3>
-      <div class="lbl">Table style</div><div class="seg"><button data-st="toon" class="${SV.style === 'toon' ? 'on' : ''}">Cartoon</button><button data-st="soft" class="${SV.style === 'soft' ? 'on' : ''}">Soft</button><button data-st="pro" class="${SV.style === 'pro' ? 'on' : ''}">Pro</button></div>
+      <div class="lbl">Table style</div><div class="seg"><button data-st="pro" class="${SV.style === 'pro' ? 'on' : ''}">Pro</button><button data-st="toon" class="${SV.style === 'toon' ? 'on' : ''}">Cartoon</button></div>
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide === 'std' ? 'on' : ''}">Standard</button><button data-g="long" class="${SV.guide === 'long' ? 'on' : ''}">Long</button></div>
       <div class="lbl">Cloth</div><div class="felts">${Object.entries(FELTS).map(([k, v]) => `<button data-f="${k}" class="${SV.felt === k ? 'on' : ''}" style="background:${v[0]}" aria-label="${k}"></button>`).join('')}</div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
