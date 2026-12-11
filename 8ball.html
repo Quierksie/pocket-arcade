@@ -285,6 +285,35 @@ SV.games = SV.games || 0; if (SV.timer == null) SV.timer = 60; const TABLE_STYLE
   ['pro', 'Pro'], ['neon', 'Neon'], ['space', 'Space'], ['lava', 'Lava'], ['gold', 'Gold'], ['midnight', 'Midnight'], ['vampire', 'Vampire'], ['matrix', 'Matrix'], ['synthwave', 'Synthwave'], ['ocean', 'Ocean'], ['jungle', 'Jungle'], ['carbon', 'Carbon'], ['holiday', 'Holiday']];
 const COZY_TABLES = ['bunny', 'panda', 'kitty', 'bear'];
 const LIGHT_TABLES = ['toon', 'pixel', 'royal', 'ice', 'candy', 'beach', 'sakura', 'sky', 'lemon', 'pastel', 'paper', 'icecream'];
+// ball sets that go with the themed tables. pal = colours for 1-7 (and 9-15), fin = finish, mo = little pattern that rolls with the ball
+const TB = {
+  bunny: { n: 'Mochi Bunny', pal: [[255, 205, 120], [140, 190, 240], [255, 140, 150], [190, 160, 230], [255, 170, 110], [140, 210, 160], [205, 120, 130]], e: [120, 76, 76], cue: [255, 250, 244], wh: [255, 246, 238], fin: 'toon', mo: 'hearts', mc: [255, 255, 255] },
+  panda: { n: 'Sleepy Panda', pal: [[240, 210, 110], [110, 170, 220], [230, 120, 120], [160, 130, 200], [240, 160, 90], [90, 180, 120], [170, 110, 100]], e: [34, 34, 34], cue: [255, 255, 255], wh: [250, 255, 250], fin: 'toon', mo: 'leaf', mc: [120, 200, 110] },
+  kitty: { n: 'Kitty Café', pal: [[255, 210, 130], [140, 200, 245], [255, 120, 160], [200, 150, 235], [255, 165, 120], [140, 215, 175], [215, 110, 140]], e: [110, 52, 72], cue: [255, 248, 250], wh: [255, 242, 246], fin: 'toon', mo: 'paw', mc: [255, 255, 255] },
+  bear: { n: 'Honey Bear', pal: [[255, 196, 60], [90, 140, 200], [220, 90, 70], [150, 100, 170], [240, 140, 50], [100, 160, 80], [140, 80, 40]], e: [70, 38, 14], cue: [255, 243, 210], wh: [255, 240, 205], fin: 'gloss', mo: 'hex', mc: [255, 225, 140] },
+  ice: { n: 'Ice', pal: [[240, 228, 160], [80, 150, 230], [240, 140, 170], [150, 150, 240], [250, 190, 140], [100, 210, 220], [60, 100, 180]], e: [30, 50, 90], cue: [240, 248, 255], wh: [238, 248, 255], fin: 'gloss', mo: 'flakes', mc: [255, 255, 255] },
+  candy: { n: 'Candy', pal: [[255, 220, 90], [110, 190, 255], [255, 100, 140], [200, 130, 255], [255, 160, 90], [120, 230, 160], [230, 80, 120]], e: [120, 40, 90], cue: [255, 250, 252], wh: [255, 244, 250], fin: 'gloss', mo: 'sprinkles' },
+  beach: { n: 'Beach', pal: [[255, 214, 90], [40, 170, 220], [255, 110, 90], [180, 120, 210], [255, 150, 60], [60, 200, 150], [200, 90, 70]], e: [20, 70, 110], cue: [255, 250, 236], wh: [255, 244, 220], fin: 'matte', mo: 'dots', mc: [255, 255, 255] },
+  sakura: { n: 'Sakura', pal: [[250, 220, 140], [150, 180, 230], [245, 130, 160], [190, 150, 220], [250, 170, 140], [150, 200, 150], [200, 100, 130]], e: [86, 44, 64], cue: [255, 248, 250], wh: [255, 240, 245], fin: 'gloss', mo: 'flower', mc: [255, 220, 232] },
+  sky: { n: 'Sky', pal: [[255, 225, 120], [90, 160, 240], [255, 130, 130], [170, 140, 240], [255, 170, 110], [110, 210, 170], [200, 110, 130]], e: [40, 70, 120], cue: [255, 255, 255], wh: [240, 248, 255], fin: 'toon', mo: 'clouds', mc: [255, 255, 255] },
+  lemon: { n: 'Lemonade', pal: [[255, 230, 60], [90, 170, 230], [255, 120, 80], [180, 130, 220], [255, 170, 40], [140, 210, 60], [200, 110, 40]], e: [60, 80, 30], cue: [255, 254, 236], wh: [255, 250, 220], fin: 'gloss', mo: 'dots', mc: [255, 255, 200] },
+  pastel: { n: 'Pastel', pal: [[255, 230, 150], [160, 200, 250], [255, 170, 180], [210, 180, 250], [255, 200, 160], [170, 230, 200], [220, 160, 180]], e: [110, 100, 130], cue: [255, 255, 255], wh: [255, 252, 250], fin: 'toon' },
+  paper: { n: 'Notebook', pal: [[240, 190, 40], [40, 90, 200], [220, 50, 50], [120, 60, 170], [240, 120, 30], [30, 150, 80], [130, 40, 40]], e: [40, 40, 50], cue: [250, 250, 242], wh: [250, 250, 240], fin: 'matte', mo: 'grid', mc: [140, 180, 230] },
+  icecream: { n: 'Ice Cream', pal: [[250, 230, 160], [160, 210, 240], [250, 160, 180], [200, 170, 230], [250, 190, 130], [170, 230, 190], [150, 100, 80]], e: [96, 58, 42], cue: [255, 250, 240], wh: [255, 248, 236], fin: 'gloss', mo: 'sprinkles' },
+  midnight: { n: 'Midnight', pal: [[230, 190, 80], [60, 100, 220], [210, 60, 80], [130, 80, 210], [230, 120, 50], [40, 160, 120], [150, 40, 70]], e: [16, 18, 36], cue: [225, 230, 250], wh: [215, 222, 245], fin: 'gloss', mo: 'stars', mc: [255, 240, 180] },
+  vampire: { n: 'Vampire', pal: [[220, 180, 90], [70, 70, 150], [210, 20, 40], [120, 40, 120], [210, 90, 40], [50, 120, 70], [130, 10, 25]], e: [16, 10, 12], cue: [240, 230, 230], wh: [235, 225, 225], fin: 'gloss', mo: 'bats', mc: [30, 10, 14] },
+  matrix: { n: 'Matrix', pal: [[200, 255, 120], [60, 220, 255], [255, 90, 90], [200, 120, 255], [255, 170, 60], [60, 255, 140], [255, 80, 170]], e: [170, 255, 170], cue: [210, 255, 210], fin: 'glow', mo: 'grid' },
+  synthwave: { n: 'Synthwave', pal: [[255, 220, 90], [80, 200, 255], [255, 70, 140], [190, 90, 255], [255, 140, 60], [60, 255, 200], [255, 100, 220]], e: [235, 210, 255], cue: [190, 235, 255], fin: 'glow', mo: 'grid' },
+  ocean: { n: 'Ocean', pal: [[255, 220, 120], [40, 120, 200], [255, 120, 110], [130, 110, 210], [255, 160, 80], [40, 180, 160], [160, 70, 90]], e: [12, 42, 72], cue: [240, 252, 255], wh: [235, 250, 255], fin: 'gloss', mo: 'bubbles', mc: [220, 245, 255] },
+  jungle: { n: 'Jungle', pal: [[230, 200, 70], [60, 130, 180], [210, 80, 50], [140, 90, 160], [220, 130, 40], [60, 150, 60], [130, 70, 40]], e: [32, 46, 22], cue: [240, 236, 210], wh: [235, 230, 200], fin: 'matte', mo: 'leaf', mc: [70, 130, 50] },
+  carbon: { n: 'Carbon', pal: [[240, 190, 40], [40, 110, 230], [230, 50, 50], [140, 70, 210], [250, 120, 30], [30, 170, 90], [160, 40, 50]], e: [30, 32, 36], cue: [215, 220, 228], wh: [200, 205, 215], fin: 'metal', mo: 'grid', mc: [90, 95, 105] },
+  holiday: { n: 'Holiday', pal: [[255, 215, 80], [60, 120, 200], [220, 40, 50], [150, 80, 170], [240, 130, 40], [30, 140, 70], [150, 30, 40]], e: [26, 72, 42], cue: [255, 255, 255], wh: [255, 252, 245], fin: 'gloss', mo: 'flakes', mc: [255, 255, 255] },
+  lava: { n: 'Lava', pal: [[255, 220, 80], [80, 110, 200], [255, 80, 40], [160, 70, 140], [255, 140, 30], [80, 160, 90], [170, 40, 30]], e: [40, 16, 10], cue: [255, 238, 220], wh: [255, 232, 210], fin: 'gloss', mo: 'cracks', mc: [255, 150, 40] },
+  gold: { n: 'Gold', pal: [[255, 200, 60], [50, 100, 210], [210, 40, 50], [130, 60, 180], [240, 130, 40], [30, 150, 90], [140, 30, 40]], e: [60, 44, 18], cue: [255, 246, 220], wh: [255, 236, 180], fin: 'metal' },
+};
+// table -> the ball set that goes with it (plain tables use the classic sets)
+const MATCH = { toon: 'toon', pixel: 'pixel', pro: 'pro', neon: 'neon', royal: 'retro', space: 'galaxy' };
+const curBalls = () => SV.balls === 'match' ? (MATCH[SV.style] || (TB[SV.style] ? 't:' + SV.style : 'pro')) : SV.balls;
 const BALL_STYLES = [['pro', 'Pro'], ['toon', 'Cartoon'], ['neon', 'Neon'], ['pixel', 'Pixel'], ['retro', 'Retro'], ['chrome', 'Chrome'], ['crystal', 'Crystal'], ['galaxy', 'Galaxy'], ['smiley', 'Smiley']];
 // cue shop: [id, name, rarity, price in arcade tickets]
 const CUE_SHOP = [
@@ -307,7 +336,8 @@ const AR = window.Arcade;
 const cueOwned = id => id === 'classic' || (AR && AR.profile().owned.includes('cue_' + id)) || (SV.cuesKept || []).includes(id);
 if (!SV.cuesKept) { SV.cuesKept = SV.cue && SV.cue !== 'classic' ? [SV.cue] : []; }   // whatever you'd already picked stays yours
 let TRY_CUE = null;   // a cue you're trying out (not bought)
-if (!BALL_STYLES.some(t => t[0] === SV.balls)) SV.balls = BALL_STYLES.some(t => t[0] === SV.style) ? SV.style : 'pro'; // ball look, picked separately
+if (!SV.ballsV) { SV.ballsV = 1; SV.balls = 'match'; }   // one time: balls now follow the table theme (still changeable)
+if (SV.balls !== 'match' && !(SV.balls.startsWith('t:') && TB[SV.balls.slice(2)]) && !BALL_STYLES.some(t => t[0] === SV.balls)) SV.balls = BALL_STYLES.some(t => t[0] === SV.style) ? SV.style : 'pro'; // ball look, picked separately
 const STY = () => SV.style;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)); } catch (e) { } };
 
@@ -531,7 +561,9 @@ function targetsFor(bs, pl) {
   return own.length ? own : bs.filter(b => b.on && b.n === 8);
 }
 // what a shot means under the rules. before = balls before the shot
-function judge(game, before, ev) {
+// on the 8 you have to call a pocket for it
+const needCall = game => !!game && !game.isBreak && !!game.players[game.turn].group && ownLeft(game.balls, game.players[game.turn].group) === 0;
+function judge(game, before, ev, call = game.call8) {
   const me = game.players[game.turn], oi = 1 - game.turn;
   const potted = ev.potted.filter(n => n !== 0), pot8 = potted.includes(8), scratch = ev.potted.includes(0);
   const left = me.group ? ownLeft(before, me.group) : 7;
@@ -546,7 +578,7 @@ function judge(game, before, ev) {
   }
   if (!foul && !game.isBreak && !potted.length && !ev.rail) foul = 'norail';
   if (pot8 && !game.isBreak) {
-    if (onEight && !foul) return { win: game.turn, why: 'Sank the 8' };
+    if (onEight && !foul) { const into = ev.pockets[ev.potted.indexOf(8)]; if (call != null && into === call) return { win: game.turn, why: 'Sank the 8 in the called pocket' }; return { win: oi, why: '8 ball went in the wrong pocket' }; }
     return { win: oi, why: foul === 'scratch' ? 'Scratched on the 8' : onEight ? 'Fouled on the 8' : '8 ball sunk too early' };
   }
   let assign = null;
@@ -597,8 +629,8 @@ function needSpeed(o) {
   return Math.min(VMAX, Math.sqrt(vHit * vHit + 2 * DECEL * o.cd) * 1.1);
 }
 // score a finished simulation from the shooter's point of view
-function scoreSim(game, bs, sim, bot) {
-  const j = judge(game, bs, sim.ev);
+function scoreSim(game, bs, sim, bot, call) {
+  const j = judge(game, bs, sim.ev, call);
   if (j.win != null) return j.win === game.turn ? 5000 : -5000;
   const me = game.players[game.turn], grp = me.group || j.assign;
   let s = 0;
@@ -661,7 +693,7 @@ function botPlan(game, bot, done) {
   for (const m of mults) for (const sy of spins) for (const ln of lines) {
     if (jobs.length >= budget - 8) break;
     if ((m !== 1.25 || sy) && ln !== lines[0] && lines.indexOf(ln) > 3) continue;
-    jobs.push({ place: ln.pl, ang: ln.o.ang, speed: Math.min(VMAX, needSpeed(ln.o) * m), spin: { x: 0, y: sy } });
+    jobs.push({ place: ln.pl, ang: ln.o.ang, speed: Math.min(VMAX, needSpeed(ln.o) * m), spin: { x: 0, y: sy }, call: ln.o.p });
   }
   // safeties: just touch one of ours softly or firmly
   const s0 = starts[0], cx = s0 ? s0.x : bs[0].x, cy = s0 ? s0.y : bs[0].y;
@@ -678,7 +710,7 @@ function botPlan(game, bot, done) {
       let bs2 = bs;
       if (j.place) { bs2 = cloneBalls(bs); bs2[0].x = j.place.x; bs2[0].y = j.place.y; bs2[0].on = true; }
       const sim = simulate(bs2, j.ang, j.speed, j.spin);
-      j.score = scoreSim(game, bs2, sim, bot) + Math.random() * 6;
+      j.score = scoreSim(game, bs2, sim, bot, j.call) + Math.random() * 6;
       if (!best || j.score > best.score) best = j;
     }
     if (i < jobs.length) return setTimeout(slice, 0);
@@ -696,7 +728,7 @@ function botPlan(game, bot, done) {
       const j = rjobs[ri++]; let bs2 = bs;
       if (j.place) { bs2 = cloneBalls(bs); bs2[0].x = j.place.x; bs2[0].y = j.place.y; bs2[0].on = true; }
       const sim = simulate(bs2, j.ang + gs() * bot.ang * Math.PI / 180, clamp(j.speed * (1 + gs() * bot.pow), 0.3, VMAX), j.spin);
-      j.sum += scoreSim(game, bs2, sim, bot); j.cnt++;
+      j.sum += scoreSim(game, bs2, sim, bot, j.call); j.cnt++;
     }
     if (ri < rjobs.length) return setTimeout(rslice, 0);
     best = null; for (const j of jobs) { if (j.cnt) j.score = j.sum / j.cnt; else j.score -= 1e4; if (!best || j.score > best.score) best = j; }
@@ -708,7 +740,7 @@ function botPlan(game, bot, done) {
     if (!best) best = { ang: Math.random() * 6.28, speed: 2, spin: { x: 0, y: 0 }, place: starts[0] };
     // human-like error
     const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.75;
-    done({ ang: best.ang + gauss() * bot.ang * Math.PI / 180, speed: clamp(best.speed * (1 + gauss() * bot.pow), 0.3, VMAX), spin: best.spin, place: best.place });
+    done({ ang: best.ang + gauss() * bot.ang * Math.PI / 180, speed: clamp(best.speed * (1 + gauss() * bot.pow), 0.3, VMAX), spin: best.spin, place: best.place, call: best.call });
   };
   setTimeout(slice, 30);
 }
@@ -1200,6 +1232,57 @@ const HALF = (() => { const v = [LIGHT[0], LIGHT[1], LIGHT[2] - 1], l = Math.hyp
 // ball looks: each returns the colour of one point on the ball
 const RETRO = [[236, 224, 196], [222, 170, 60], [52, 82, 140], [176, 64, 52], [104, 72, 128], [204, 112, 56], [60, 112, 80], [118, 52, 48], [38, 34, 32]];
 const NEON_BODY = [16, 16, 26];
+// tiny repeating pattern on the ball surface (it rolls with the ball); returns true where the motif is
+function motifHit(mo, lx, ly, lz) {
+  const th = Math.atan2(ly, lx), ph = Math.acos(clamp(lz, -1, 1)), cu = (th / (2 * Math.PI) + 0.5) * 10, cv = ph / Math.PI * 5;
+  const iu = Math.floor(cu), iv = Math.floor(cv), h = Math.abs(Math.sin(iu * 12.9898 + iv * 78.233) * 43758.5453) % 1;
+  const X = (cu - iu - 0.5) * Math.sin(ph) * 1.0, Y = cv - iv - 0.5, r = Math.hypot(X, Y), a = Math.atan2(Y, X);
+  switch (mo) {
+    case 'dots': return r < 0.14;
+    case 'bubbles': return Math.abs(r - 0.15) < 0.035 || Math.hypot(X + 0.05, Y + 0.05) < 0.035;
+    case 'hearts': { const x = X / 0.2, y = -Y / 0.2 + 0.3, q = x * x + y * y - 1; return q * q * q - x * x * y * y * y < 0; }
+    case 'stars': return h > 0.35 && r < 0.2 * (0.55 + 0.45 * Math.cos(5 * (a + h))) ;
+    case 'flower': return r < 0.22 * (0.45 + 0.55 * Math.abs(Math.cos(2.5 * a)));
+    case 'paw': return Math.hypot(X, Y - 0.07) < 0.11 || Math.hypot(X - 0.13, Y + 0.06) < 0.05 || Math.hypot(X + 0.13, Y + 0.06) < 0.05 || Math.hypot(X - 0.05, Y + 0.14) < 0.05 || Math.hypot(X + 0.05, Y + 0.14) < 0.05;
+    case 'hex': { const d = Math.max(Math.abs(X) * 0.866 + Math.abs(Y) * 0.5, Math.abs(Y)); return Math.abs(d - 0.36) < 0.045; }
+    case 'flakes': { if (r > 0.24) return false; for (const t of [0, 1.047, 2.094]) if (Math.abs(X * Math.sin(t) - Y * Math.cos(t)) < 0.028) return true; return false; }
+    case 'sprinkles': { for (let k = 0; k < 2; k++) { const hh = (h * (k + 1) * 7.31) % 1, cx = (hh - 0.5) * 0.5, cy = (((hh * 13.7) % 1) - 0.5) * 0.5, an = hh * 6.28, dx = X - cx, dy = Y - cy, pu = dx * Math.cos(an) + dy * Math.sin(an), pv = -dx * Math.sin(an) + dy * Math.cos(an); if (Math.abs(pu) < 0.12 && Math.abs(pv) < 0.04) return 1 + Math.floor(((hh * 91.3) % 1) * 5); } return false; }
+    case 'leaf': { const ca = Math.cos(0.7), sa = Math.sin(0.7), x = X * ca + Y * sa, y = -X * sa + Y * ca; return (x / 0.22) ** 2 + (y / 0.09) ** 2 < 1; }
+    case 'grid': return Math.abs(X / Math.max(0.2, Math.sin(ph))) > 0.44 || Math.abs(Y) > 0.44;
+    case 'clouds': return h > 0.4 && (Math.hypot(X, Y) < 0.11 || Math.hypot(X - 0.12, Y + 0.02) < 0.08 || Math.hypot(X + 0.12, Y + 0.02) < 0.08);
+    case 'bats': { if (h < 0.5) return false; const x = Math.abs(X); return Y < 0.06 && Y > -0.04 - 0.05 * Math.cos(x * 30) * (x > 0.05) && x < 0.2 && Y > -0.1 + x * 0.3; }
+    case 'cracks': return Math.abs(Math.sin(X * 14 + h * 6) * 0.07 - Y) < 0.025;
+  }
+  return false;
+}
+const SPRINK = [[255, 90, 140], [90, 180, 255], [255, 220, 70], [120, 220, 140], [200, 130, 255]];
+function ballPaintT(b, u, w, rr, z, lx, ly, lz, sp, idx, spot, band, cueDot) {
+  const stripe = b.n > 8, base = b.n === 0 ? sp.cue : b.n === 8 ? sp.e : sp.pal[idx - 1], wh = sp.wh || [252, 250, 245];
+  const diff = Math.max(0, u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2]), sh = Math.max(0, u * HALF[0] + w * HALF[1] + z * HALF[2]);
+  let col = b.n === 0 ? base : spot ? wh : stripe ? (band ? base : wh) : base;
+  if (sp.mo && !spot && !cueDot) { const m = motifHit(sp.mo, lx, ly, lz); if (m) {
+    const onWhite = b.n === 0 || (stripe && !band);
+    const mc = m > 1 || sp.mo === 'sprinkles' ? SPRINK[(m || 1) - 1] : onWhite ? (b.n === 0 ? sp.pal[2] : base) : (sp.mc || [255, 255, 255]);
+    const al = sp.fin === 'glow' ? 0.5 : onWhite && b.n === 0 ? 0.55 : 0.75; col = col.map((v, i) => v * (1 - al) + mc[i] * al); } }
+  if (cueDot) col = sp.fin === 'glow' ? [255, 120, 160] : [236, 90, 90];
+  if (sp.fin === 'glow') {
+    const glow = b.n === 0 ? sp.cue : base; let c2 = b.n === 0 ? [36, 40, 56] : NEON_BODY;
+    if (band || (!stripe && b.n)) c2 = glow.map(v => v * (stripe ? 0.42 : 0.3));
+    if (col !== base && !spot && !cueDot && b.n) c2 = col.map(v => v * 0.55);
+    if (spot) c2 = glow; if (cueDot) c2 = [255, 120, 160];
+    const rim = Math.max(0, (Math.sqrt(rr) - 0.7) / 0.3), hx = u + 0.4, hy = w + 0.45, hl = Math.max(0, 1 - Math.sqrt(hx * hx + hy * hy) / 0.3) * 0.5;
+    return c2.map((v, i) => Math.min(255, v * (1 - rim * 0.2) + glow[i] * rim * rim * 1.1 + 255 * hl));
+  }
+  if (sp.fin === 'toon') {
+    let k = (u * 0.55 + w * 0.7 + 0.15) > 0.62 ? 0.82 : 1; const hx = u + 0.38, hy = w + 0.42; let spec = (hx * hx / 0.05 + hy * hy / 0.025) < 1 ? 0.8 : 0;
+    if (rr > 0.8) { k = 0.45; spec = 0; } return col.map(v => Math.min(255, v * k + 255 * spec));
+  }
+  if (sp.fin === 'matte') { const d2 = (u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2] + 0.4) / 1.4, hx = u + 0.35, hy = w + 0.4, spec = Math.max(0, 1 - Math.sqrt(hx * hx + hy * hy) / 0.5) * 0.15; return col.map(v => Math.min(255, v * (0.6 + 0.45 * d2 - 0.12 * rr * rr) + 255 * spec)); }
+  if (sp.fin === 'metal') { const sky = w < -0.05 ? 1 : w < 0.12 ? 0.55 : 0.18, env = sky * (0.55 + 0.45 * (1 - rr)) + (w > 0.12 && w < 0.2 ? 0.5 : 0), spec = Math.pow(sh, 80) * 1.2;
+    return col.map(v => Math.min(255, v * (0.25 + env * 0.85) + 255 * (spec + env * env * 0.2))); }
+  const spec = Math.pow(sh, 60) * 0.8 + Math.pow(sh, 7) * 0.1;
+  return col.map(v => Math.min(255, v * (0.32 + 0.8 * diff - 0.1 * rr * rr) + 255 * spec));
+}
 function ballPaint(b, u, w, rr, z, lx, ly, lz, st) {
   const stripe = b.n > 8, idx = b.n === 8 ? 8 : b.n > 8 ? b.n - 8 : b.n;
   const spot = b.n && Math.abs(lz) > 0.82, band = stripe && Math.abs(ly) < 0.52, cueDot = !b.n && (Math.abs(lx) > 0.97 || Math.abs(ly) > 0.97 || Math.abs(lz) > 0.97);
@@ -1213,6 +1296,7 @@ function ballPaint(b, u, w, rr, z, lx, ly, lz, st) {
     const hx = u + 0.4, hy = w + 0.45, hl = Math.max(0, 1 - Math.sqrt(hx * hx + hy * hy) / 0.3) * 0.5;
     return col.map((v, i) => Math.min(255, v * (1 - rim * 0.2) + glow[i] * rim * rim * 1.1 + 255 * hl));
   }
+  if (st.startsWith('t:')) return ballPaintT(b, u, w, rr, z, lx, ly, lz, TB[st.slice(2)], idx, spot, band, cueDot);
   if (st === 'chrome' || st === 'crystal' || st === 'galaxy' || st === 'smiley') return ballPaintX(b, u, w, rr, z, lx, ly, lz, st, idx, spot, band, cueDot);
   const white = st === 'retro' ? [240, 230, 205] : [252, 250, 245];
   const base = st === 'retro' ? RETRO[idx] : COLORS[idx];
@@ -1304,7 +1388,7 @@ function paintInto(b, img, size, rpx, port, st, hard) {
   }
 }
 function ballSprite(b, rpx, port) {
-  const st = SV.balls, size = Math.ceil(rpx * 2) + 2;
+  const st = curBalls(), size = Math.ceil(rpx * 2) + 2;
   if (!b.cv || b.cv.width !== size) { b.cv = document.createElement('canvas'); b.cv.width = b.cv.height = size; b.cx2 = b.cv.getContext('2d'); b.img = b.cx2.createImageData(size, size); b.dirty = true; }
   if (!b.dirty && b.port === port && b.sty === st) return b.cv;
   b.dirty = false; b.port = port; b.sty = st;
@@ -1330,7 +1414,7 @@ function ballSprite(b, rpx, port) {
       let ax = M[0], ay = M[3]; if (port) [ax, ay] = [-ay, ax];
       const k = Math.sqrt(-sz), x = b.cx2;
       x.save(); x.translate(c + sx * rpx * 0.98, c + sy * rpx * 0.98); x.rotate(Math.atan2(ay, ax) * sgn); x.scale(k, k);
-      x.fillStyle = st === 'neon' ? '#0c0c16' : st === 'retro' ? '#3a2c22' : '#2a2630';
+      x.fillStyle = st === 'neon' || (st.startsWith('t:') && TB[st.slice(2)].fin === 'glow') ? '#0c0c16' : st === 'retro' ? '#3a2c22' : '#2a2630';
       x.font = st === 'retro' ? `700 ${Math.round(rpx * (b.n > 9 ? 0.6 : 0.74))}px Georgia, 'Times New Roman', serif` : `900 ${Math.round(rpx * (b.n > 9 ? 0.6 : 0.72))}px Nunito, system-ui, sans-serif`;
       x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillText(String(b.n), 0, rpx * 0.04); x.restore();
@@ -1347,6 +1431,7 @@ function drawIcon(canvas, n, tilt) {
 
 // ---- frame ----
 let AIM = 0, POWER = 0, SPIN = { x: 0, y: 0 }, pullShow = 0, strikeAnim = null, sinking = [];
+const drawCall = {};
 function frame() {
   const d = VIEW.dpr;
   if (!tableCanvas) tableCanvas = drawTable();
@@ -1365,8 +1450,9 @@ function frame() {
     const sc = 1 - k * 0.45; ctx.drawImage(sp, x - sp.width / 2 * sc / d, y - sp.height / 2 * sc / d, sp.width * sc / d, sp.height * sc / d); ctx.globalAlpha = 1;
   }
   // shadows
-  if (SV.balls === 'neon') { }
-  else if (SV.balls === 'toon' || SV.balls === 'pixel') for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.28, y + rpx * 0.36, rpx, rpx * 0.92, 0, 0, 7); ctx.fill(); }
+  const cb = curBalls(), tsp = cb.startsWith('t:') ? TB[cb.slice(2)] : null;
+  if (cb === 'neon' || (tsp && tsp.fin === 'glow')) { }
+  else if (cb === 'toon' || cb === 'pixel' || (tsp && tsp.fin === 'toon')) for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.28, y + rpx * 0.36, rpx, rpx * 0.92, 0, 0, 7); ctx.fill(); }
   else for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); const sg = ctx.createRadialGradient(x + rpx * 0.15, y + rpx * 0.25, 0, x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25); sg.addColorStop(0, 'rgba(0,0,0,.30)'); sg.addColorStop(0.6, 'rgba(0,0,0,.16)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25, 0, 7); ctx.fill(); }
   // aim guide (under the balls)
   const showAim = G.phase === 'aim' && G.balls[0].on && (!curBot() || G.botAim);
@@ -1375,7 +1461,7 @@ function frame() {
   for (const b of G.balls) {
     if (!b.on) continue;
     const [x, y] = T(b.x, b.y), sp = ballSprite(b, rpx * d, VIEW.port);
-    if (SV.balls === 'neon') { ctx.shadowColor = b.n === 0 ? '#9eeaff' : b.n === 8 ? '#d8d8f0' : css(COLORS[b.n > 8 ? b.n - 8 : b.n]); ctx.shadowBlur = rpx * 0.9; }
+    if (cb === 'neon' || (tsp && tsp.fin === 'glow')) { ctx.shadowColor = tsp ? css(b.n === 0 ? tsp.cue : b.n === 8 ? tsp.e : tsp.pal[(b.n > 8 ? b.n - 8 : b.n) - 1]) : b.n === 0 ? '#9eeaff' : b.n === 8 ? '#d8d8f0' : css(COLORS[b.n > 8 ? b.n - 8 : b.n]); ctx.shadowBlur = rpx * 0.9; }
     ctx.drawImage(sp, x - sp.width / 2 / d, y - sp.height / 2 / d, sp.width / d, sp.height / d);
     ctx.shadowBlur = 0;
   }
@@ -1393,6 +1479,20 @@ function frame() {
     }
     ctx.restore();
     if (G.isBreak) { const [a1, b1] = T(L / 4, 0), [a2, b2] = T(L / 4, W); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(a1, b1); ctx.lineTo(a2, b2); ctx.stroke(); }
+  }
+  // called pocket for the 8
+  if (G.phase !== 'over' && needCall(G) && (G.phase === 'aim' || G.call8 != null)) {
+    const S = VIEW.S, pr = 0.075 * K * S, tt = performance.now() / 1000;
+    POCKETS.forEach((P, p) => {
+      const [x, y] = T(P.x, P.y);
+      if (G.call8 === p) {
+        ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 3; ctx.shadowColor = '#ffd34d'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(x, y, pr * (1.05 + 0.08 * Math.sin(tt * 5)), 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
+        const ic = ballIcon(8); if (!drawCall.img || drawCall.src !== ic) { drawCall.img = new Image(); drawCall.img.src = ic; drawCall.src = ic; }
+        if (drawCall.img.complete) { const sz = pr * 1.1; ctx.drawImage(drawCall.img, x - sz / 2, y - sz / 2, sz, sz); }
+      } else if (G.call8 == null && G.phase === 'aim' && !curBot()) {
+        ctx.strokeStyle = `rgba(255,211,77,${0.45 + 0.35 * Math.sin(tt * 4 + p)})`; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, y, pr, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      }
+    });
   }
   // cue stick
   if ((showAim || strikeAnim) && G.balls[0].on) drawCue();
@@ -1677,7 +1777,7 @@ function newGame(players, breaker, mode) {
 function startTurn() {
   if (G.over) return;
   const pl = G.players[G.turn];
-  G.phase = 'aim'; G.botAim = false;
+  G.phase = 'aim'; G.botAim = false; G.call8 = null;
   if (!G.balls[0].on) { // ball in hand: put the cue ball somewhere sensible
     const c = G.balls[0]; c.on = true; c.vx = c.vy = 0; c.dirty = true;
     let x = HEAD.x, y = HEAD.y;
@@ -1693,6 +1793,7 @@ function startTurn() {
   SPIN = { x: 0, y: 0 }; drawSpinMini(); aimLock = false; G.clock = performance.now(); G.clockUsed = 0;
   renderHud(); setControls();
   if (pl.bot) runBot();
+  else if (needCall(G)) toast('On the 8: tap a pocket to call it', 'good');
 }
 function setControls() {
   const human = G && G.phase === 'aim' && !curBot() && !G.over;
@@ -1702,6 +1803,7 @@ function setControls() {
 function shoot(power) {
   if (!G || G.phase !== 'aim' || G.over) return;
   if (G.ballInHand && !canPlace(G.balls, G.balls[0].x, G.balls[0].y, G.isBreak)) { toast("Can't put the cue ball there", 'bad'); return; }
+  if (needCall(G) && G.call8 == null) { toast('Call a pocket for the 8 first: tap a pocket', 'bad'); POWER = 0; return; }
   const speed = speedFor(clamp(power, 0, 1));
   G.before = cloneBalls(G.balls);
   G.ev = newEv(); G.phase = 'moving'; G.ballInHand = false; G.badPlace = false;
@@ -1762,6 +1864,7 @@ function runBot() {
   $('hudMid').textContent = 'thinking…';
   botPlan(G, bot, plan => {
     if (!G || G.over || curBot() !== bot) return;
+    G.call8 = plan.call != null ? plan.call : null;
     if (plan.place) { const c = G.balls[0]; c.x = plan.place.x; c.y = plan.place.y; c.on = true; c.dirty = true; }
     SPIN = plan.spin || { x: 0, y: 0 };
     // swing the cue round to the shot, pull back, hit
@@ -1828,7 +1931,7 @@ function loop(t) {
 // =====================================================================
 const ICONS = {};
 function ballIcon(n) {
-  const k = SV.balls + n; if (ICONS[k]) return ICONS[k];
+  const k = curBalls() + n; if (ICONS[k]) return ICONS[k];
   const c = document.createElement('canvas'); c.width = c.height = 40; drawIcon(c, n);
   return (ICONS[k] = c.toDataURL());
 }
@@ -1868,6 +1971,7 @@ cv.addEventListener('pointerdown', e => {
   if (!onTable(sx, sy)) return;
   aimLock = false;
   try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+  if (needCall(G)) { let bp = -1, bd = 0.11 * K; POCKETS.forEach((P, p) => { const dd = Math.hypot(tx - P.x, ty - P.y); if (dd < bd) { bd = dd; bp = p; } }); if (bp >= 0) { G.call8 = bp; sound('ball', 0.6); return; } }
   if (G.ballInHand && Math.hypot(tx - c.x, ty - c.y) < R * 2.6) { drag = { kind: 'place', id: e.pointerId }; return; }
   // click or drag on the table: the cue points where you press (mouse and touch work the same)
   // drag rotates the cue around the cue ball (farther out = finer), a tap aims straight at the spot
@@ -2024,7 +2128,7 @@ $('pvpGo').onclick = () => {
 $('custBtn').onclick = () => openCustomize();
 $('rulesBtn').onclick = () => {
   const ov = document.createElement('div'); ov.className = 'ov';
-  ov.innerHTML = `<div class="card"><h3>How to play</h3><ul class="rules"><li><b>Aim:</b> drag anywhere on the table to turn the cue around the cue ball (drag far from it for fine control), or tap a spot to aim straight at it. Fine-tune with the ridged wheel, the mouse wheel or the arrow keys.</li><li><b>Shot timer:</b> take too long and it's a foul (change or turn it off in Settings).</li><li><b>Shoot:</b> drag the cue in the <b>Power</b> bar down and let go.</li><li><b>Spin:</b> the white ball button. Top spin follows through, bottom spin pulls back, side spin changes how it comes off cushions.</li><li>After the break, the first ball you sink decides if you're <b>solids</b> (1–7) or <b>stripes</b> (9–15).</li><li>Sink one of yours and you go again. Clear your group, then sink the <b>8</b> to win.</li><li><b>Fouls</b> give the other player <b>ball in hand</b> (drag the cue ball anywhere): sinking the cue ball, hitting nothing, hitting the wrong ball first, or no ball touching a cushion after the hit.</li><li>Sink the 8 early, or scratch while sinking it, and you lose.</li></ul><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Got it</button></div></div>`;
+  ov.innerHTML = `<div class="card"><h3>How to play</h3><ul class="rules"><li><b>Aim:</b> drag anywhere on the table to turn the cue around the cue ball (drag far from it for fine control), or tap a spot to aim straight at it. Fine-tune with the ridged wheel, the mouse wheel or the arrow keys.</li><li><b>Shot timer:</b> take too long and it's a foul (change or turn it off in Settings).</li><li><b>Shoot:</b> drag the cue in the <b>Power</b> bar down and let go.</li><li><b>Spin:</b> the white ball button. Top spin follows through, bottom spin pulls back, side spin changes how it comes off cushions.</li><li>After the break, the first ball you sink decides if you're <b>solids</b> (1–7) or <b>stripes</b> (9–15).</li><li>Sink one of yours and you go again. Clear your group, then sink the <b>8</b> to win.</li><li><b>Fouls</b> give the other player <b>ball in hand</b> (drag the cue ball anywhere): sinking the cue ball, hitting nothing, hitting the wrong ball first, or no ball touching a cushion after the hit.</li><li>On the 8 you have to <b>call your pocket</b>: tap the pocket first. The 8 in any other pocket loses.</li><li>Sink the 8 early, or scratch while sinking it, and you lose.</li></ul><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Got it</button></div></div>`;
   ov.onclick = e => { if (e.target === ov || e.target.closest('[data-a]')) ov.remove(); };
   document.body.append(ov);
 };
@@ -2046,7 +2150,7 @@ $('setBtn').onclick = () => {
     if (t.dataset.a === 'cust') { ov.remove(); openCustomize(); return; }
     if (t.dataset.g) SV.guide = t.dataset.g;
     if (t.dataset.tm != null) { SV.timer = +t.dataset.tm; if (G) { G.clock = performance.now(); G.clockUsed = 0; renderHud(); } }
-    if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; }
+    if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } if (SV.balls === 'match') drawIcon($('heroBall'), 8); }
     if (t.dataset.bs) { SV.balls = t.dataset.bs; if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } drawIcon($('heroBall'), 8); }
     if (t.dataset.f) { SV.felt = t.dataset.f; tableCanvas = null; }
     if (t.dataset.s) { SV.sound = t.dataset.s === '1'; $('sndBtn').classList.toggle('off', !SV.sound); }
@@ -2060,7 +2164,7 @@ $('setBtn').onclick = () => {
 // =====================================================================
 const PREV = {};
 function previewTable(style) {
-  const k = 't' + style + SV.felt; if (PREV[k]) return PREV[k];
+  const k = 't' + style + SV.felt + SV.balls; if (PREV[k]) return PREV[k];
   const saveV = { ...VIEW }, saveS = SV.style;
   const w = 240, h = 136, TLn = L + 2 * BORDER, TWn = W + 2 * BORDER, S2 = Math.min((w - 8) / TLn, (h - 8) / TWn);
   Object.assign(VIEW, { S: S2, port: false, dpr: 1, w, h, cw: w, ch: h, ox: (w - TLn * S2) / 2 + BORDER * S2, oy: (h - TWn * S2) / 2 + BORDER * S2 });
@@ -2079,10 +2183,10 @@ function previewTable(style) {
   return (PREV[k] = url);
 }
 function previewBalls(style) {
-  const k = 'b' + style; if (PREV[k]) return PREV[k];
-  const save = SV.balls; SV.balls = style;
+  const k = 'b' + style + (style === 'match' ? SV.style : ''); if (PREV[k]) return PREV[k];
+  const save = SV.balls; SV.balls = style; const rs = curBalls();
   const c = document.createElement('canvas'); c.width = 240; c.height = 96; const x = c.getContext('2d');
-  [[1, 46], [11, 120], [8, 194]].forEach(([n, cx]) => { const b = newBall(n, 0, 0); b.m = rotate(rotate(style === 'smiley' ? rotate(ident(), [0, 1, 0], Math.PI) : ident(), [1, 0, 0], -0.45), [0, 1, 0], 0.3); const sp = ballSprite(b, 34, false); x.drawImage(sp, cx - sp.width / 2, 48 - sp.height / 2); });
+  [[1, 46], [11, 120], [8, 194]].forEach(([n, cx]) => { const b = newBall(n, 0, 0); b.m = rotate(rotate(rs === 'smiley' ? rotate(ident(), [0, 1, 0], Math.PI) : ident(), [1, 0, 0], -0.45), [0, 1, 0], 0.3); const sp = ballSprite(b, 34, false); x.drawImage(sp, cx - sp.width / 2, 48 - sp.height / 2); });
   SV.balls = save; return (PREV[k] = c.toDataURL());
 }
 function previewCue(style) {
@@ -2122,7 +2226,8 @@ function openCustomize(tab) {
     let grid = '';
     const tile = ([k, n]) => `<button class="opt2${SV.style === k ? ' on' : ''}" data-k="style" data-v="${k}"><img src="${previewTable(k)}" alt="" loading="lazy"><span>${n}${TABLE_X[k] ? ' <i>own cloth</i>' : ''}</span></button>`;
     if (cur === 'table') grid = `<h4 class="osec">Cozy</h4>` + TABLE_STYLES.filter(t => COZY_TABLES.includes(t[0])).map(tile).join('') + `<h4 class="osec">Light</h4>` + TABLE_STYLES.filter(t => LIGHT_TABLES.includes(t[0])).map(tile).join('') + `<h4 class="osec">Dark</h4>` + TABLE_STYLES.filter(t => !LIGHT_TABLES.includes(t[0]) && !COZY_TABLES.includes(t[0])).map(tile).join('');
-    if (cur === 'balls') grid = BALL_STYLES.map(([k, n]) => `<button class="opt2${SV.balls === k ? ' on' : ''}" data-k="balls" data-v="${k}"><img src="${previewBalls(k)}" alt=""><span>${n}</span></button>`).join('');
+    if (cur === 'balls') { const bt = ([k, n]) => `<button class="opt2${SV.balls === k ? ' on' : ''}" data-k="balls" data-v="${k}"><img src="${previewBalls(k)}" alt="" loading="lazy"><span>${n}</span></button>`;
+      grid = bt(['match', `Match table ✦ <i>${esc((TABLE_STYLES.find(t => t[0] === SV.style) || ['', ''])[1])}</i>`]) + `<h4 class="osec">Classic</h4>` + BALL_STYLES.map(bt).join('') + `<h4 class="osec">Themed</h4>` + Object.keys(TB).map(k => bt(['t:' + k, TB[k].n])).join(''); }
     if (cur === 'cue') {
       const sel = CUE_SHOP.find(c => c[0] === pick) || CUE_SHOP.find(c => c[0] === SV.cue) || CUE_SHOP[0];
       const [id, name, rar, cost] = sel, owned = cueOwned(id), eq = SV.cue === id, can = tickets() >= cost;
@@ -2148,6 +2253,7 @@ function openCustomize(tab) {
     if (t.dataset.k) {
       SV[t.dataset.k] = t.dataset.v; save();
       if (t.dataset.k === 'style' || t.dataset.k === 'felt') tableCanvas = null;
+      if (t.dataset.k === 'style' && SV.balls === 'match') { if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } drawIcon($('heroBall'), 8); }
       if (t.dataset.k === 'felt') for (const key of Object.keys(PREV)) if (key[0] === 't') delete PREV[key];
       if (t.dataset.k === 'balls') { if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } drawIcon($('heroBall'), 8); }
       draw();
@@ -2168,7 +2274,7 @@ new ResizeObserver(() => { if (!$('game').hidden) { layout(); drawPower(); } }).
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 // for tests
-window.__pool = { get G() { return G; }, set AIM(a) { AIM = a; }, get AIM() { return AIM; }, shoot, simulate, judge, rack, potLines, BOTS, POCKETS, AIMPTS, L, W, R, D, step, newEv, cloneBalls, newGame, speedFor, botPlan, canPlace, T, TI, SV: () => SV };
+window.__pool = { needCall, get G() { return G; }, set AIM(a) { AIM = a; }, get AIM() { return AIM; }, shoot, simulate, judge, rack, potLines, BOTS, POCKETS, AIMPTS, L, W, R, D, step, newEv, cloneBalls, newGame, speedFor, botPlan, canPlace, T, TI, SV: () => SV };
 </script>
 </body>
 </html>

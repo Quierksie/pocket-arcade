@@ -30,6 +30,9 @@ Tap to mine, sell ores, upgrade your gear and drill toward the planet core.
 
 ## 8 Ball
 
+- Called pocket: on the 8 you tap a pocket to call it (`G.call8`); the 8 in another pocket loses. Bots call the pocket of the line they're playing.
+- Ball sets: 9 classic + 23 themed sets (`TB`: palette, finish, rolling pattern) that match the themed tables. "Match table" (`SV.balls = 'match'`, default) picks the set that goes with the current table.
+
 - Bots: Chalky (Easy), Kate (Medium), Bank Shot Bo (Hard), Vex (Expert). `botPlan` simulates candidate shots, then (Medium and up) re-checks the best few with the bot's own aiming error so risky shots get avoided. Beating a bot gives bonus tickets (+5/+15/+30/+60 on top of +15).
 
 `8ball.html` — pool for two players on one device (pass & play).
