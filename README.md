@@ -35,7 +35,7 @@ Tap to mine, sell ores, upgrade your gear and drill toward the planet core.
 - Real physics: balls slide then roll, bounce off cushions and pocket jaws, and the cue ball takes follow, draw and side spin (the white ball button).
 - Aim by tapping, clicking or dragging on the table; fine-tune with the ridged wheel, mouse wheel or arrow keys (using the wheel or power bar locks the aim). Shoot by dragging the Power bar down and letting go.
 - Full rules: break from behind the line, open table until someone sinks a ball, solids/stripes, fouls (scratch, no hit, wrong ball first, no cushion after contact) give ball in hand, 8 on the break gets re-spotted, sink the 8 early or scratch on it and you lose.
-- Phones get an upright table; settings for table style, ball style, aim hints (Short or Off), cloth colour and sound.
+- Phones get an upright table. Customize screen (menu or Settings) with previews: 10 tables (Pro, Cartoon, Neon, Pixel, Royal, Space, Lava, Ice, Candy, Gold), 9 ball sets (Pro, Cartoon, Neon, Pixel, Retro, Chrome, Crystal, Galaxy, Smiley), 6 cues and 10 cloth colours. Settings: shot timer, aim hints (Short or Off), sound.
 - Bots (Chalky, Kate, Bank Shot Bo, Vex) are built in the code but hidden from the menu for now.
 
 ## Chess

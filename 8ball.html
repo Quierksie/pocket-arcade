@@ -204,6 +204,17 @@ header .ib, header a { background: linear-gradient(180deg, #24548f, #153a6c); bo
 .seg { background: #0b1f3d; }
 .seg button.on { background: #2c5a95; }
 .bot, .rowbtn, .pvp input { background: linear-gradient(180deg, #1d4680, #143563); border-color: #2f5f9c; }
+.cust { width: min(560px, 100%); }
+.ctabs { margin: 8px 0 12px; }
+.ogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 58dvh; overflow-y: auto; padding: 2px; }
+.ogrid.small { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.opt2 { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 14px; background: rgba(0,0,0,.22); border: 2px solid transparent; font-weight: 800; font-size: 13.5px; }
+.opt2 img { width: 100%; border-radius: 8px; display: block; }
+.opt2.cue img { background: rgba(0,0,0,.25); }
+.opt2 span i { font-style: normal; font-size: 10.5px; color: var(--soft); font-weight: 700; }
+.opt2.on { border-color: var(--accent); background: rgba(255,211,77,.12); box-shadow: 0 0 14px rgba(255,211,77,.25); }
+.opt2.cloth i { width: 46px; height: 46px; border-radius: 50%; display: block; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); }
+.note2 { grid-column: 1 / -1; font-size: 12.5px !important; margin: 4px 0 0 !important; }
 </style>
 </head>
 <body>
@@ -222,6 +233,7 @@ header .ib, header a { background: linear-gradient(180deg, #24548f, #153a6c); bo
       <h2>Play with a friend</h2>
       <div class="pvp"><input id="p1" maxlength="14" placeholder="Player 1" aria-label="Player 1 name"><input id="p2" maxlength="14" placeholder="Player 2" aria-label="Player 2 name"></div>
       <button class="big" id="pvpGo">Play on this device</button>
+      <button class="rowbtn" id="custBtn">Customize table, balls &amp; cue<i>›</i></button>
       <button class="rowbtn" id="rulesBtn">How to play<i>›</i></button>
       <div class="rec" id="recLine"></div>
     </div>
@@ -252,9 +264,11 @@ const KEY = 'pocketArcade.8ball.v1';
 let SV = {};
 try { SV = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { SV = {}; }
 SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
-SV.games = SV.games || 0; if (SV.timer == null) SV.timer = 60; const TABLE_STYLES = [['pro', 'Pro'], ['toon', 'Cartoon'], ['neon', 'Neon'], ['pixel', 'Pixel'], ['royal', 'Royal']];
-const BALL_STYLES = [['pro', 'Pro'], ['toon', 'Cartoon'], ['neon', 'Neon'], ['pixel', 'Pixel'], ['retro', 'Retro']];
+SV.games = SV.games || 0; if (SV.timer == null) SV.timer = 60; const TABLE_STYLES = [['pro', 'Pro'], ['toon', 'Cartoon'], ['neon', 'Neon'], ['pixel', 'Pixel'], ['royal', 'Royal'], ['space', 'Space'], ['lava', 'Lava'], ['ice', 'Ice'], ['candy', 'Candy'], ['gold', 'Gold']];
+const BALL_STYLES = [['pro', 'Pro'], ['toon', 'Cartoon'], ['neon', 'Neon'], ['pixel', 'Pixel'], ['retro', 'Retro'], ['chrome', 'Chrome'], ['crystal', 'Crystal'], ['galaxy', 'Galaxy'], ['smiley', 'Smiley']];
+const CUE_STYLES = [['classic', 'Classic'], ['ebony', 'Ebony & Gold'], ['neon', 'Neon'], ['candy', 'Candy Cane'], ['fire', 'Fire'], ['ice', 'Ice']];
 if (!TABLE_STYLES.some(t => t[0] === SV.style)) SV.style = 'pro'; // table look (Soft was dropped)
+if (!CUE_STYLES.some(t => t[0] === SV.cue)) SV.cue = 'classic';
 if (!BALL_STYLES.some(t => t[0] === SV.balls)) SV.balls = BALL_STYLES.some(t => t[0] === SV.style) ? SV.style : 'pro'; // ball look, picked separately
 const STY = () => SV.style;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)); } catch (e) { } };
@@ -651,7 +665,7 @@ function canPlace(bs, x, y, kitchen) {
 const cv = $('cv'), ctx = cv.getContext('2d');
 let VIEW = { S: 100, ox: 0, oy: 0, port: false, dpr: 1, w: 0, h: 0 };
 let tableCanvas = null;
-const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'] };
+const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'], black: ['#3a3a42', '#2c2c33', '#1f1f25'], pink: ['#e88ab4', '#d6739f', '#bd5f89'], orange: ['#ef8c3c', '#db7a2e', '#c06724'], gray: ['#8a929c', '#77808a', '#646c76'], yellow: ['#e8c54a', '#d4b03a', '#b8952c'] };
 function layout() {
   const st = $('stage').getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1);
   VIEW.dpr = dpr; VIEW.w = st.width; VIEW.h = st.height;
@@ -705,8 +719,9 @@ function drawTable() {
   if (SV.style === 'neon') return drawTableNeon();
   if (SV.style === 'pixel') return drawTablePixel();
   if (SV.style === 'royal') return drawTableRoyal();
+  if (TABLE_X[SV.style]) return TABLE_X[SV.style]();
   if (SV.style === 'pro') return drawTablePro();
-  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+  const c = document.createElement('canvas'); c.width = VIEW.cw || cv.width; c.height = VIEW.ch || cv.height;
   const x = c.getContext('2d'), felt = FELTS[SV.felt] || FELTS.green, B = BORDER;
   tableTransform(x);
   // soft drop shadow
@@ -751,7 +766,7 @@ function drawTable() {
   for (let k = 1; k < 4; k++) { dot(-mid, W * k / 4); dot(L + mid, W * k / 4); }
   return c;
 }
-function tableBase() { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d'); tableTransform(x); return [c, x]; }
+function tableBase() { const c = document.createElement('canvas'); c.width = VIEW.cw || cv.width; c.height = VIEW.ch || cv.height; const x = c.getContext('2d'); tableTransform(x); return [c, x]; }
 function cushionPolys() {
   const out = [];
   for (const [y, s] of [[0, -1], [W, 1]]) {
@@ -857,7 +872,7 @@ function drawTableNeon() {
 }
 // pixel art: the cartoon table drawn tiny and blown up with hard edges
 function drawTablePixel() {
-  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+  const c = document.createElement('canvas'); c.width = VIEW.cw || cv.width; c.height = VIEW.ch || cv.height;
   const p = Math.max(3, Math.round(VIEW.S * VIEW.dpr * 0.011));
   const sm = document.createElement('canvas'); sm.width = Math.ceil(c.width / p); sm.height = Math.ceil(c.height / p);
   const x = sm.getContext('2d'); tableTransform(x);
@@ -919,6 +934,76 @@ function drawTableRoyal() {
   for (let k = 1; k < 4; k++) { dia(-mid, W * k / 4); dia(L + mid, W * k / 4); }
   return c;
 }
+// ---------- bold themed tables: these bring their own cloth ----------
+function themedTable(o) {
+  const [c, x] = tableBase(), B = BORDER, d = VIEW.dpr;
+  x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 30 * d; x.shadowOffsetY = 12 * d;
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, o.round || 0.08); x.fillStyle = o.railDark; x.fill(); x.restore();
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, o.round || 0.08); x.fillStyle = o.rail(x); x.fill();
+  if (o.railArt) { x.save(); rrect(x, -B, -B, L + 2 * B, W + 2 * B, o.round || 0.08); x.clip(); o.railArt(x); x.restore(); }
+  x.lineWidth = 0.009; x.strokeStyle = o.lip || 'rgba(255,255,255,.18)'; rrect(x, -B + 0.007, -B + 0.007, L + 2 * B - 0.014, W + 2 * B - 0.014, (o.round || 0.08) - 0.007); x.stroke();
+  x.fillStyle = o.cushBack; x.fillRect(-CUSH - 0.008, -CUSH - 0.008, L + 2 * CUSH + 0.016, W + 2 * CUSH + 0.016);
+  x.save(); x.beginPath(); x.rect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH); x.clip();
+  const g = x.createRadialGradient(L / 2, W / 2, 0.05, L / 2, W / 2, L * 0.65); g.addColorStop(0, o.felt[0]); g.addColorStop(1, o.felt[1]);
+  x.fillStyle = g; x.fillRect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH);
+  if (o.feltArt) o.feltArt(x);
+  x.restore();
+  for (const p of cushionPolys()) {
+    const mx = (p[0][0] + p[1][0]) / 2, my = (p[0][1] + p[1][1]) / 2, bx = (p[2][0] + p[3][0]) / 2, by = (p[2][1] + p[3][1]) / 2;
+    const gg = x.createLinearGradient(mx, my, bx, by); gg.addColorStop(0, o.cush[0]); gg.addColorStop(1, o.cush[1]); poly(x, p); x.fillStyle = gg; x.fill();
+  }
+  x.save(); x.lineCap = 'round'; x.lineWidth = 0.006; x.strokeStyle = o.nose; if (o.noseGlow) { x.shadowColor = o.noseGlow; x.shadowBlur = 10 * d; }
+  for (const p of cushionPolys()) { x.beginPath(); x.moveTo(p[0][0], p[0][1]); x.lineTo(p[1][0], p[1][1]); x.stroke(); }
+  x.restore();
+  for (const P of POCKETS) {
+    const pr = (P.side ? 0.05 : 0.056) * K;
+    if (o.cap) { x.fillStyle = o.cap(x, P, pr); x.beginPath(); x.arc(P.x, P.y, pr + 0.026, 0, 7); x.fill(); }
+    x.save(); if (o.pocketGlow) { x.shadowColor = o.pocketGlow; x.shadowBlur = 14 * d; }
+    x.fillStyle = o.hole || '#050505'; x.beginPath(); x.arc(P.x, P.y, pr, 0, 7); x.fill(); x.restore();
+  }
+  const mid = CUSH + RAIL * 0.5; x.fillStyle = o.dots;
+  const dot = (px, py) => { x.beginPath(); x.arc(px, py, 0.0085, 0, 7); x.fill(); };
+  for (let k = 1; k < 8; k++) if (k !== 4) { dot(L * k / 8, -mid); dot(L * k / 8, W + mid); }
+  for (let k = 1; k < 4; k++) { dot(-mid, W * k / 4); dot(L + mid, W * k / 4); }
+  return c;
+}
+const seeded = n => { let q = n; return () => (q = (q * 16807) % 2147483647) / 2147483647; };
+const TABLE_X = {
+  space: () => themedTable({
+    railDark: '#0c0e14', rail: x => { const g = x.createLinearGradient(0, -BORDER, 0, W + BORDER); g.addColorStop(0, '#5a6274'); g.addColorStop(0.5, '#2a2f3b'); g.addColorStop(1, '#171a22'); return g; },
+    railArt: x => { x.strokeStyle = 'rgba(150,220,255,.35)'; x.lineWidth = 0.003; for (const y of [-BORDER * 0.5, W + BORDER * 0.5]) { x.beginPath(); x.moveTo(0.05, y); x.lineTo(L - 0.05, y); x.stroke(); } },
+    lip: 'rgba(160,220,255,.35)', cushBack: '#05060c', felt: ['#24164f', '#05071a'],
+    feltArt: x => { const r = seeded(9);
+      for (const [cx, cy, rad, col] of [[L * .3, W * .35, .45, 'rgba(140,60,220,.35)'], [L * .7, W * .65, .5, 'rgba(40,160,220,.28)'], [L * .55, W * .25, .3, 'rgba(230,80,160,.22)']]) { const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH); }
+      for (let i = 0; i < 260; i++) { const a = 0.3 + r() * 0.7; x.fillStyle = `rgba(255,255,255,${a})`; x.beginPath(); x.arc(r() * L, r() * W, 0.0015 + r() * r() * 0.006, 0, 7); x.fill(); } },
+    cush: ['#2a1d5c', '#0a0b20'], nose: 'rgba(150,220,255,.6)', noseGlow: '#5cc8ff', pocketGlow: '#5cc8ff', hole: '#000', dots: '#bfe9ff' }),
+  lava: () => themedTable({
+    railDark: '#0d0807', rail: x => { const g = x.createLinearGradient(0, -BORDER, 0, W + BORDER); g.addColorStop(0, '#2e2421'); g.addColorStop(1, '#141010'); return g; },
+    railArt: x => { const r = seeded(3); x.save(); x.shadowColor = '#ff6a1a'; x.shadowBlur = 10 * VIEW.dpr; x.lineCap = 'round'; x.lineJoin = 'round';
+      for (let i = 0; i < 34; i++) { x.strokeStyle = `rgba(255,${120 + r() * 80 | 0},30,${0.6 + r() * 0.4})`; x.lineWidth = 0.003 + r() * 0.004; let px = -BORDER + r() * (L + 2 * BORDER), py = r() < .5 ? -BORDER + r() * BORDER : W + r() * BORDER; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 4; k++) { px += (r() - .5) * 0.12; py += (r() - .5) * 0.05; x.lineTo(px, py); } x.stroke(); }
+      x.restore(); },
+    lip: 'rgba(255,140,60,.35)', cushBack: '#0a0505', felt: ['#5c1c10', '#1c0604'],
+    feltArt: x => { const g = x.createRadialGradient(L / 2, W / 2, 0, L / 2, W / 2, L * .5); g.addColorStop(0, 'rgba(255,90,20,.18)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, L, W); },
+    cush: ['#4a160c', '#140504'], nose: 'rgba(255,150,60,.8)', noseGlow: '#ff6a1a', pocketGlow: '#ff5a10', hole: '#0a0202', dots: '#ffb060' }),
+  ice: () => themedTable({
+    railDark: '#7fb4d6', rail: x => { const g = x.createLinearGradient(-BORDER, -BORDER, L + BORDER, W + BORDER); g.addColorStop(0, '#f4fbff'); g.addColorStop(0.5, '#cfe9fa'); g.addColorStop(1, '#9fcde9'); return g; },
+    railArt: x => { const r = seeded(21); x.strokeStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 40; i++) { x.lineWidth = 0.002 + r() * 0.003; let px = -BORDER + r() * (L + 2 * BORDER), py = -BORDER + r() * (W + 2 * BORDER); x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 3; k++) { px += (r() - .5) * 0.1; py += (r() - .5) * 0.1; x.lineTo(px, py); } x.stroke(); } },
+    lip: 'rgba(255,255,255,.8)', cushBack: '#6fa8cf', felt: ['#c9ecff', '#7cbfe6'],
+    feltArt: x => { const r = seeded(5); x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 0.003;
+      for (let i = 0; i < 14; i++) { const cx = r() * L, cy = r() * W, s2 = 0.02 + r() * 0.03; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; x.beginPath(); x.moveTo(cx - Math.cos(a) * s2, cy - Math.sin(a) * s2); x.lineTo(cx + Math.cos(a) * s2, cy + Math.sin(a) * s2); x.stroke(); } } },
+    cush: ['#a9daf5', '#5f9fca'], nose: 'rgba(255,255,255,.9)', cap: x => '#e8f6ff', hole: '#123048', dots: '#ffffff' }),
+  candy: () => themedTable({
+    railDark: '#b8457a', rail: () => '#f07ab0', round: 0.11,
+    railArt: x => { x.fillStyle = 'rgba(255,255,255,.85)'; for (let k = -2; k < 40; k++) { const a = -BORDER + k * 0.09; x.beginPath(); x.moveTo(a, -BORDER - 0.2); x.lineTo(a + 0.04, -BORDER - 0.2); x.lineTo(a + 0.04 + 0.4, W + BORDER + 0.2); x.lineTo(a + 0.4, W + BORDER + 0.2); x.fill(); } },
+    lip: 'rgba(255,255,255,.6)', cushBack: '#c04d86', felt: ['#aef0d2', '#6fd2aa'],
+    feltArt: x => { const r = seeded(7), cols = ['#ff7eb6', '#ffd84d', '#7ec8ff', '#b78cff', '#ffffff']; for (let i = 0; i < 70; i++) { x.save(); x.translate(r() * L, r() * W); x.rotate(r() * 6.3); x.fillStyle = cols[i % cols.length]; x.globalAlpha = .55; x.fillRect(-0.008, -0.002, 0.016, 0.004); x.restore(); } },
+    cush: ['#8fe3bf', '#4fb88d'], nose: 'rgba(255,255,255,.7)', cap: x => '#ffffff', hole: '#5a2a5e', dots: '#ffffff' }),
+  gold: () => themedTable({
+    railDark: '#6a4a10', rail: x => { const g = x.createLinearGradient(0, -BORDER, 0, W + BORDER); g.addColorStop(0, '#fff1b0'); g.addColorStop(0.25, '#e2b84a'); g.addColorStop(0.6, '#b98a24'); g.addColorStop(1, '#7a5612'); return g; },
+    lip: 'rgba(255,250,220,.7)', cushBack: '#3a2a08', felt: ['#2c2c33', '#09090b'],
+    feltArt: x => { x.strokeStyle = 'rgba(226,184,74,.22)'; x.lineWidth = 0.004; rrect(x, 0.08, 0.08, L - 0.16, W - 0.16, 0.06); x.stroke(); x.beginPath(); x.arc(L / 2, W / 2, 0.12, 0, 7); x.stroke(); },
+    cush: ['#26262c', '#050506'], nose: 'rgba(226,184,74,.75)', cap: (x, P, pr) => { const g = x.createRadialGradient(P.x - pr * .4, P.y - pr * .5, 0, P.x, P.y, pr + 0.026); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.5, '#d9ad45'); g.addColorStop(1, '#7a5612'); return g; }, hole: '#000', dots: '#1a1408' }),
+};
 function shadeHex(h, k) { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
 function rrect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
 
@@ -941,6 +1026,7 @@ function ballPaint(b, u, w, rr, z, lx, ly, lz, st) {
     const hx = u + 0.4, hy = w + 0.45, hl = Math.max(0, 1 - Math.sqrt(hx * hx + hy * hy) / 0.3) * 0.5;
     return col.map((v, i) => Math.min(255, v * (1 - rim * 0.2) + glow[i] * rim * rim * 1.1 + 255 * hl));
   }
+  if (st === 'chrome' || st === 'crystal' || st === 'galaxy' || st === 'smiley') return ballPaintX(b, u, w, rr, z, lx, ly, lz, st, idx, spot, band, cueDot);
   const white = st === 'retro' ? [240, 230, 205] : [252, 250, 245];
   const base = st === 'retro' ? RETRO[idx] : COLORS[idx];
   let col = b.n === 0 ? (cueDot ? (st === 'retro' ? [170, 70, 60] : [236, 90, 90]) : white) : spot ? white : stripe ? (band ? base : white) : base;
@@ -964,6 +1050,59 @@ function ballPaint(b, u, w, rr, z, lx, ly, lz, st) {
   }
   return [Math.min(255, col[0] * k + 255 * spec), Math.min(255, col[1] * k + 255 * spec), Math.min(255, col[2] * k + 255 * spec)];
 }
+// chrome, crystal, galaxy, smiley: may return a 4th value (opacity 0-1)
+function ballPaintX(b, u, w, rr, z, lx, ly, lz, st, idx, spot, band, cueDot) {
+  const base = COLORS[idx], stripe = b.n > 8;
+  const diff = Math.max(0, u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2]);
+  const sh = Math.max(0, u * HALF[0] + w * HALF[1] + z * HALF[2]);
+  if (st === 'chrome') {
+    // mirror: reflect a bright sky / dark floor, tinted by the ball colour
+    const ry = w * 2 * z * -1 + 0; const sky = w < -0.05 ? 1 : w < 0.12 ? 0.55 : 0.18;
+    const env = sky * (0.55 + 0.45 * (1 - rr)) + (w > 0.12 && w < 0.2 ? 0.5 : 0);
+    let tint = b.n === 0 ? [235, 238, 245] : b.n === 8 ? [70, 70, 80] : base;
+    if (spot) tint = [255, 255, 255]; else if (stripe && !band) tint = [220, 224, 232];
+    if (cueDot) tint = [230, 70, 70];
+    const spec = Math.pow(sh, 80) * 1.2;
+    return tint.map(v => Math.min(255, v * (0.2 + env * 0.95) + 255 * (spec + env * env * 0.25)));
+  }
+  if (st === 'crystal') {
+    // glass: see-through middle, bright edges, sharp glints
+    let tint = b.n === 0 ? [230, 240, 255] : b.n === 8 ? [40, 40, 60] : base;
+    if (stripe && !band) tint = [235, 245, 255];
+    const fres = Math.pow(Math.sqrt(rr), 3), spec = Math.pow(sh, 90) * 1.4 + Math.pow(sh, 12) * 0.15;
+    if (spot) return [255, 255, 255, 1];
+    const col = tint.map(v => Math.min(255, v * (0.75 + 0.35 * diff) + 255 * spec + 120 * fres));
+    col.push(Math.min(1, 0.42 + fres * 0.55 + spec)); return col;
+  }
+  if (st === 'galaxy') {
+    // deep space with a nebula in the ball's colour and stars that roll with it
+    const neb = b.n === 0 ? [170, 190, 255] : b.n === 8 ? [120, 120, 150] : base;
+    const n1 = (Math.sin(lx * 7.1 + ly * 3.3) + Math.sin(ly * 6.3 - lz * 4.7) + Math.sin(lz * 5.9 + lx * 2.1)) / 3;
+    let k = Math.max(0, n1 * 0.9 + 0.25) * (stripe ? (band ? 1.1 : 0.25) : 1);
+    if (b.n === 0) k = 0.7;
+    let col = [8 + neb[0] * k * 0.8, 8 + neb[1] * k * 0.8, 20 + neb[2] * k * 0.8];
+    const sx = Math.round(lx * 22), sy2 = Math.round(ly * 22), sz2 = Math.round(lz * 22);
+    const hsh = Math.abs(Math.sin(sx * 12.9898 + sy2 * 78.233 + sz2 * 37.719) * 43758.5453) % 1;
+    if (hsh > 0.975) col = [255, 255, 255];
+    if (spot) col = [250, 250, 255];
+    const spec = Math.pow(sh, 50) * 0.7;
+    return col.map(v => Math.min(255, v * (0.55 + 0.6 * diff) + 255 * spec));
+  }
+  // smiley: bright toy colours with a little face on one side (the number is on the other)
+  let col = b.n === 0 ? [255, 252, 240] : b.n === 8 ? [45, 42, 55] : base.map(v => Math.min(255, v * 0.85 + 50));
+  if (stripe && !band) col = [255, 250, 238];
+  const featCol = b.n === 8 ? [255, 255, 255] : [40, 30, 40];
+  if (lz < -0.8) col = [255, 255, 255];                             // number side
+  if (lz > 0.55) {                                                   // face side
+    const ex = 0.24, eyeY = -0.18, er = 0.085;
+    if ((lx - ex) ** 2 + (ly - eyeY) ** 2 < er * er || (lx + ex) ** 2 + (ly - eyeY) ** 2 < er * er) col = featCol;
+    const mr = Math.hypot(lx, ly - 0.02); if (ly > 0.08 && mr > 0.27 && mr < 0.35) col = featCol;
+    if ((lx - 0.38) ** 2 + (ly - 0.12) ** 2 < 0.012 || (lx + 0.38) ** 2 + (ly - 0.12) ** 2 < 0.012) col = col === featCol ? col : [255, 150, 170];
+  }
+  if (cueDot && lz < 0.5) col = [236, 90, 90];
+  const k = (u * 0.55 + w * 0.7 + 0.15) > 0.62 ? 0.84 : 1, hx = u + 0.38, hy = w + 0.42, spec = (hx * hx / 0.05 + hy * hy / 0.025) < 1 ? 0.7 : 0;
+  return col.map(v => Math.min(255, v * (rr > 0.84 ? 0.5 : k) + 255 * spec));
+}
 function paintInto(b, img, size, rpx, port, st, hard) {
   const d = img.data, M = b.m, c = size / 2;
   for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
@@ -974,7 +1113,7 @@ function paintInto(b, img, size, rpx, port, st, hard) {
     const lx = M[0] * nx + M[3] * ny + M[6] * z, ly = M[1] * nx + M[4] * ny + M[7] * z, lz = M[2] * nx + M[5] * ny + M[8] * z;
     const col = ballPaint(b, u, w, rr, z, lx, ly, lz, st);
     d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2];
-    d[o + 3] = hard ? 255 : clamp((1 - Math.sqrt(rr)) * rpx + 0.6, 0, 1) * 255;
+    d[o + 3] = (hard ? 255 : clamp((1 - Math.sqrt(rr)) * rpx + 0.6, 0, 1) * 255) * (col.length > 3 ? col[3] : 1);
   }
 }
 function ballSprite(b, rpx, port) {
@@ -997,6 +1136,7 @@ function ballSprite(b, rpx, port) {
   b.cx2.putImageData(b.img, 0, 0);
   if (b.n) { // the number on whichever spot faces up
     for (const sgn of [1, -1]) {
+      if (st === 'smiley' && sgn === 1) continue;   // that side has the face
       let sx = M[2] * sgn, sy = M[5] * sgn; const sz = M[8] * sgn;
       if (sz > -0.35) continue;
       if (port) [sx, sy] = [-sy, sx];
@@ -1145,6 +1285,32 @@ function legalFirst(pl, n) {
   if (ownLeft(G.balls, pl.group) === 0) return n === 8;
   return groupOf(n) === pl.group;
 }
+// ---------- cues ----------
+// bands: [from, to, colour] along the cue (0 = tip, 1 = butt); 'ring' bands are a touch wider
+const CUE_DEFS = {
+  classic: { bands: [[0.03, 0.6, '#f3dcae'], [0.6, 0.72, '#b8723f'], [0.72, 0.995, '#7a3f22'], [0.74, 0.8, '#3b3540']], ferrule: '#fbf7ee', tip: '#5a9be6', shine: .28 },
+  ebony: { bands: [[0.03, 0.995, '#1c1b20'], [0.3, 0.31, '#e2b84a'], [0.6, 0.62, '#e2b84a'], [0.74, 0.8, '#e2b84a'], [0.97, 0.995, '#e2b84a']], ferrule: '#f3e7c2', tip: '#2a63c9', shine: .2 },
+  neon: { bands: [[0.03, 0.995, '#0e1424'], [0.06, 0.08, '#2ef0ff'], [0.35, 0.37, '#ff3ecf'], [0.6, 0.62, '#2ef0ff'], [0.75, 0.9, '#ff3ecf']], ferrule: '#c9f9ff', tip: '#2ef0ff', shine: .15, glow: '#2ef0ff' },
+  candy: { bands: [[0.03, 0.995, '#ffffff']].concat(Array.from({ length: 16 }, (_, i) => [0.05 + i * 0.058, 0.05 + i * 0.058 + 0.028, '#e2262f'])), ferrule: '#ffffff', tip: '#2f8f4f', shine: .25 },
+  fire: { grad: [[0, '#fff1a8'], [0.25, '#ffb12b'], [0.55, '#ff4b1f'], [0.8, '#7a0d06'], [1, '#1c0a08']], bands: [[0.72, 0.74, '#ffcf4d']], ferrule: '#fff6d8', tip: '#ff4b1f', shine: .22, glow: '#ff6a1a' },
+  ice: { grad: [[0, '#ffffff'], [0.5, '#cfeeff'], [1, '#6fb6e6']], bands: [[0.6, 0.62, '#c9d6e0'], [0.74, 0.8, '#9fb2c2'], [0.97, 0.995, '#c9d6e0']], ferrule: '#ffffff', tip: '#5ad1ff', shine: .35 },
+};
+function paintCue(c, tipX, tipY, dx, dy, len, w0, w1, style) {
+  const def = CUE_DEFS[style] || CUE_DEFS.classic, px = -dy, py = dx;
+  const at = t => [tipX - dx * len * t, tipY - dy * len * t], wd = t => w0 + (w1 - w0) * t;
+  const band = (a, b, col, wa, cap) => { const [x1, y1] = at(a), [x2, y2] = at(b); c.lineCap = cap || 'butt'; c.strokeStyle = col; c.lineWidth = (wa != null ? wa : wd((a + b) / 2)) * 2; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+  c.save(); c.lineCap = 'round';
+  if (def.glow) { c.shadowColor = def.glow; c.shadowBlur = w1 * 1.6; }
+  if (def.grad) { const [x1, y1] = at(0.03), [x2, y2] = at(0.995), g = c.createLinearGradient(x1, y1, x2, y2); def.grad.forEach(([o, col]) => g.addColorStop(o, col)); band(0.03, 0.995, g, null, 'round'); }
+  def.bands.forEach(([a, b, col], i) => { if (i === 0 && !def.grad) band(a, b, col, null, 'round'); });
+  c.shadowBlur = 0;
+  def.bands.forEach(([a, b, col], i) => { if (i > 0 || def.grad) band(a, b, col); });
+  band(0.012, 0.03, def.ferrule, w0 * 1.02); band(0, 0.014, def.tip, w0, 'round');
+  c.strokeStyle = `rgba(255,255,255,${def.shine})`; c.lineWidth = Math.max(1, w0 * 0.6);
+  const [s1, s2] = at(0.05), [e1, e2] = at(0.95);
+  c.beginPath(); c.moveTo(s1 + px * w0 * 0.35, s2 + py * w0 * 0.35); c.lineTo(e1 + px * w1 * 0.35, e2 + py * w1 * 0.35); c.stroke();
+  c.restore();
+}
 function drawCue() {
   const c = G.balls[0], [cx, cy] = T(c.x, c.y), [dx, dy] = TD(Math.cos(AIM), Math.sin(AIM)), S = VIEW.S;
   let pull = pullShow;
@@ -1155,18 +1321,7 @@ function drawCue() {
   // soft shadow
   ctx.lineCap = 'round';
   ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = w1 * 2.2; ctx.beginPath(); ctx.moveTo(tipX + 5, tipY + 8); ctx.lineTo(endX + 5, endY + 8); ctx.stroke();
-  // flat colour bands, rounded at both ends
-  const band = (a, b, col, wa, wb) => {
-    const w = t => w0 + (w1 - w0) * t;
-    ctx.strokeStyle = col; ctx.lineWidth = (wa != null ? wa : w((a + b) / 2)) * 2;
-    ctx.beginPath(); ctx.moveTo(tipX - dx * len * a, tipY - dy * len * a); ctx.lineTo(tipX - dx * len * b, tipY - dy * len * b); ctx.stroke();
-  };
-  band(0.03, 0.6, '#f3dcae'); band(0.6, 0.72, '#b8723f'); band(0.72, 0.995, '#7a3f22');
-  band(0.74, 0.8, '#3b3540');
-  band(0.012, 0.03, '#fbf7ee', w0 * 1.02); band(0, 0.012, '#5a9be6', w0);
-  // a soft light stripe along the shaft
-  ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = Math.max(1, w0 * 0.6);
-  ctx.beginPath(); ctx.moveTo(tipX - dx * len * 0.05 + px * w0 * 0.35, tipY - dy * len * 0.05 + py * w0 * 0.35); ctx.lineTo(tipX - dx * len * 0.95 + px * w1 * 0.35, tipY - dy * len * 0.95 + py * w1 * 0.35); ctx.stroke();
+  paintCue(ctx, tipX, tipY, dx, dy, len, w0, w1, SV.cue);
 }
 
 // =====================================================================
@@ -1524,6 +1679,7 @@ $('pvpGo').onclick = () => {
   SV.names = [$('p1').value.trim(), $('p2').value.trim()]; save();
   newGame([{ name: SV.names[0] || 'Player 1', col: '#e9b949' }, { name: SV.names[1] || 'Player 2', col: '#5aa9e6' }], 0, 'pvp');
 };
+$('custBtn').onclick = () => openCustomize();
 $('rulesBtn').onclick = () => {
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="card"><h3>How to play</h3><ul class="rules"><li><b>Aim:</b> drag anywhere on the table to turn the cue around the cue ball (drag far from it for fine control), or tap a spot to aim straight at it. Fine-tune with the ridged wheel, the mouse wheel or the arrow keys.</li><li><b>Shot timer:</b> take too long and it's a foul (change or turn it off in Settings).</li><li><b>Shoot:</b> drag the cue in the <b>Power</b> bar down and let go.</li><li><b>Spin:</b> the white ball button. Top spin follows through, bottom spin pulls back, side spin changes how it comes off cushions.</li><li>After the break, the first ball you sink decides if you're <b>solids</b> (1–7) or <b>stripes</b> (9–15).</li><li>Sink one of yours and you go again. Clear your group, then sink the <b>8</b> to win.</li><li><b>Fouls</b> give the other player <b>ball in hand</b> (drag the cue ball anywhere): sinking the cue ball, hitting nothing, hitting the wrong ball first, or no ball touching a cushion after the hit.</li><li>Sink the 8 early, or scratch while sinking it, and you lose.</li></ul><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Got it</button></div></div>`;
@@ -1535,11 +1691,9 @@ $('setBtn').onclick = () => {
   const ov = document.createElement('div'); ov.className = 'ov';
   const draw = () => {
     ov.innerHTML = `<div class="card"><h3>Settings</h3>
-      <div class="lbl">Table</div><div class="seg seg5">${TABLE_STYLES.map(([k, n]) => `<button data-st="${k}" class="${SV.style === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <div class="lbl">Balls</div><div class="seg seg5">${BALL_STYLES.map(([k, n]) => `<button data-bs="${k}" class="${SV.balls === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <button class="rowbtn" data-a="cust" style="margin-top:12px">Customize table, balls, cue &amp; cloth<i>›</i></button>
       <div class="lbl">Shot timer</div><div class="seg">${[[0, 'Off'], [30, '30s'], [60, '60s']].map(([v, n]) => `<button data-tm="${v}" class="${SV.timer === v ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide !== 'off' ? 'on' : ''}">Short</button><button data-g="off" class="${SV.guide === 'off' ? 'on' : ''}">Off</button></div>
-      <div class="lbl">Cloth</div><div class="felts">${Object.entries(FELTS).map(([k, v]) => `<button data-f="${k}" class="${SV.felt === k ? 'on' : ''}" style="background:${v[0]}" aria-label="${k}"></button>`).join('')}</div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
       <div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
   };
@@ -1547,6 +1701,7 @@ $('setBtn').onclick = () => {
     const t = e.target.closest('button');
     if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); return; }
     if (!t) return;
+    if (t.dataset.a === 'cust') { ov.remove(); openCustomize(); return; }
     if (t.dataset.g) SV.guide = t.dataset.g;
     if (t.dataset.tm != null) { SV.timer = +t.dataset.tm; if (G) { G.clock = performance.now(); G.clockUsed = 0; renderHud(); } }
     if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; }
@@ -1558,6 +1713,73 @@ $('setBtn').onclick = () => {
   draw(); document.body.append(ov);
 };
 
+// =====================================================================
+// CUSTOMIZE: every option shown as a little preview
+// =====================================================================
+const PREV = {};
+function previewTable(style) {
+  const k = 't' + style + SV.felt; if (PREV[k]) return PREV[k];
+  const saveV = { ...VIEW }, saveS = SV.style;
+  const w = 240, h = 136, TLn = L + 2 * BORDER, TWn = W + 2 * BORDER, S2 = Math.min((w - 8) / TLn, (h - 8) / TWn);
+  Object.assign(VIEW, { S: S2, port: false, dpr: 1, w, h, cw: w, ch: h, ox: (w - TLn * S2) / 2 + BORDER * S2, oy: (h - TWn * S2) / 2 + BORDER * S2 });
+  SV.style = style;
+  let url = '';
+  try {
+    const c = drawTable(), x = c.getContext('2d');
+    // a few balls so it reads as a pool table
+    const saveB = SV.balls; x.setTransform(1, 0, 0, 1, 0, 0);
+    for (const [n, bx, by] of [[0, 0.5, 0.5], [1, 1.45, 0.5], [9, 1.52, 0.46], [3, 1.52, 0.54], [8, 1.59, 0.5]]) {
+      const ball = newBall(n, 0, 0), sp = ballSprite(ball, R * S2 * 1.6, false), [sx, sy] = T(bx, by);
+      x.drawImage(sp, sx - sp.width / 2, sy - sp.height / 2);
+    }
+    SV.balls = saveB; url = c.toDataURL();
+  } finally { Object.assign(VIEW, saveV); delete VIEW.cw; delete VIEW.ch; if (saveV.cw) VIEW.cw = saveV.cw; SV.style = saveS; }
+  return (PREV[k] = url);
+}
+function previewBalls(style) {
+  const k = 'b' + style; if (PREV[k]) return PREV[k];
+  const save = SV.balls; SV.balls = style;
+  const c = document.createElement('canvas'); c.width = 240; c.height = 96; const x = c.getContext('2d');
+  [[1, 46], [11, 120], [8, 194]].forEach(([n, cx]) => { const b = newBall(n, 0, 0); b.m = rotate(rotate(style === 'smiley' ? rotate(ident(), [0, 1, 0], Math.PI) : ident(), [1, 0, 0], -0.45), [0, 1, 0], 0.3); const sp = ballSprite(b, 34, false); x.drawImage(sp, cx - sp.width / 2, 48 - sp.height / 2); });
+  SV.balls = save; return (PREV[k] = c.toDataURL());
+}
+function previewCue(style) {
+  const k = 'c' + style; if (PREV[k]) return PREV[k];
+  const c = document.createElement('canvas'); c.width = 240; c.height = 60; const x = c.getContext('2d');
+  const g = x.createRadialGradient(120, 30, 10, 120, 30, 140); g.addColorStop(0, '#3fa86c'); g.addColorStop(1, '#22714a');
+  x.fillStyle = g; x.fillRect(0, 0, 240, 60);
+  x.fillStyle = 'rgba(0,0,0,.22)'; x.beginPath(); x.ellipse(122, 38, 112, 6, 0, 0, 7); x.fill();
+  paintCue(x, 228, 30, 1, 0, 216, 5, 11, style);
+  return (PREV[k] = c.toDataURL());
+}
+function openCustomize(tab) {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  let cur = tab || 'table';
+  const tabs = [['table', 'Table'], ['balls', 'Balls'], ['cue', 'Cue'], ['cloth', 'Cloth']];
+  const draw = () => {
+    let grid = '';
+    if (cur === 'table') grid = TABLE_STYLES.map(([k, n]) => `<button class="opt2${SV.style === k ? ' on' : ''}" data-k="style" data-v="${k}"><img src="${previewTable(k)}" alt=""><span>${n}${['space', 'lava', 'ice', 'candy', 'gold'].includes(k) ? ' <i>own cloth</i>' : ''}</span></button>`).join('');
+    if (cur === 'balls') grid = BALL_STYLES.map(([k, n]) => `<button class="opt2${SV.balls === k ? ' on' : ''}" data-k="balls" data-v="${k}"><img src="${previewBalls(k)}" alt=""><span>${n}</span></button>`).join('');
+    if (cur === 'cue') grid = CUE_STYLES.map(([k, n]) => `<button class="opt2 cue${SV.cue === k ? ' on' : ''}" data-k="cue" data-v="${k}"><img src="${previewCue(k)}" alt=""><span>${n}</span></button>`).join('');
+    if (cur === 'cloth') grid = Object.entries(FELTS).map(([k, v]) => `<button class="opt2 cloth${SV.felt === k ? ' on' : ''}" data-k="felt" data-v="${k}"><i style="background:radial-gradient(circle at 40% 35%, ${v[0]}, ${v[2]})"></i><span>${k[0].toUpperCase() + k.slice(1)}</span></button>`).join('')
+      + (['space', 'lava', 'ice', 'candy', 'gold'].includes(SV.style) ? `<p class="note2">The ${TABLE_STYLES.find(t => t[0] === SV.style)[1]} table has its own cloth, so this shows on the other tables.</p>` : '');
+    ov.innerHTML = `<div class="card cust"><h3>Customize</h3><div class="seg ctabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="ogrid${cur === 'cloth' ? ' small' : ''}">${grid}</div><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
+  };
+  ov.onclick = e => {
+    const t = e.target.closest('button');
+    if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); return; }
+    if (!t) return;
+    if (t.dataset.tab) { cur = t.dataset.tab; draw(); return; }
+    if (t.dataset.k) {
+      SV[t.dataset.k] = t.dataset.v; save();
+      if (t.dataset.k === 'style' || t.dataset.k === 'felt') tableCanvas = null;
+      if (t.dataset.k === 'felt') for (const key of Object.keys(PREV)) if (key[0] === 't') delete PREV[key];
+      if (t.dataset.k === 'balls') { if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } drawIcon($('heroBall'), 8); }
+      draw();
+    }
+  };
+  draw(); document.body.append(ov);
+}
 // =====================================================================
 // START
 // =====================================================================
