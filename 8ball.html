@@ -157,7 +157,8 @@ const KEY = 'pocketArcade.8ball.v1';
 let SV = {};
 try { SV = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { SV = {}; }
 SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
-SV.games = SV.games || 0; if (SV.style !== 'toon') SV.style = 'pro'; // Soft was dropped: Pro or Cartoon
+SV.games = SV.games || 0; if (SV.style !== 'toon') SV.style = 'pro'; // table look: Pro or Cartoon (Soft was dropped)
+if (SV.balls !== 'toon' && SV.balls !== 'pro') SV.balls = SV.style; // ball look, picked separately
 const STY = () => SV.style;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)); } catch (e) { } };
 
@@ -724,8 +725,8 @@ const HALF = (() => { const v = [LIGHT[0], LIGHT[1], LIGHT[2] - 1], l = Math.hyp
 function ballSprite(b, rpx, port) {
   const size = Math.ceil(rpx * 2) + 2;
   if (!b.cv || b.cv.width !== size) { b.cv = document.createElement('canvas'); b.cv.width = b.cv.height = size; b.cx2 = b.cv.getContext('2d'); b.img = b.cx2.createImageData(size, size); b.dirty = true; }
-  if (!b.dirty && b.port === port && b.sty === SV.style) return b.cv;
-  b.dirty = false; b.port = port; b.sty = SV.style;
+  if (!b.dirty && b.port === port && b.sty === SV.balls) return b.cv;
+  b.dirty = false; b.port = port; b.sty = SV.balls;
   const d = b.img.data, M = b.m, c = size / 2, base = colOf(b.n), stripe = b.n > 8;
   for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
     const o = (py * size + px) * 4, u = (px + 0.5 - c) / rpx, w = (py + 0.5 - c) / rpx, rr = u * u + w * w;
@@ -739,7 +740,7 @@ function ballSprite(b, rpx, port) {
     else if (stripe) col = Math.abs(ly) < 0.52 ? base : [252, 250, 245];
     else col = base;
     let k, spec;
-    const st = SV.style;
+    const st = SV.balls;
     if (st === 'toon') {
       // cartoon: flat colour, one shade band, a white shine dot, dark outline
       const shade = (u * 0.55 + w * 0.7 + 0.15) > 0.62 ? 0.8 : 1;
@@ -804,7 +805,7 @@ function frame() {
     const sc = 1 - k * 0.45; ctx.drawImage(sp, x - sp.width / 2 * sc / d, y - sp.height / 2 * sc / d, sp.width * sc / d, sp.height * sc / d); ctx.globalAlpha = 1;
   }
   // shadows
-  if (SV.style === 'toon') for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.28, y + rpx * 0.36, rpx, rpx * 0.92, 0, 0, 7); ctx.fill(); }
+  if (SV.balls === 'toon') for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.28, y + rpx * 0.36, rpx, rpx * 0.92, 0, 0, 7); ctx.fill(); }
   else for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); const sg = ctx.createRadialGradient(x + rpx * 0.15, y + rpx * 0.25, 0, x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25); sg.addColorStop(0, 'rgba(0,0,0,.30)'); sg.addColorStop(0.6, 'rgba(0,0,0,.16)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25, 0, 7); ctx.fill(); }
   // aim guide (under the balls)
   const showAim = G.phase === 'aim' && G.balls[0].on && (!curBot() || G.botAim);
@@ -1239,7 +1240,8 @@ $('setBtn').onclick = () => {
   const ov = document.createElement('div'); ov.className = 'ov';
   const draw = () => {
     ov.innerHTML = `<div class="card"><h3>Settings</h3>
-      <div class="lbl">Table style</div><div class="seg"><button data-st="pro" class="${SV.style === 'pro' ? 'on' : ''}">Pro</button><button data-st="toon" class="${SV.style === 'toon' ? 'on' : ''}">Cartoon</button></div>
+      <div class="lbl">Table</div><div class="seg"><button data-st="pro" class="${SV.style === 'pro' ? 'on' : ''}">Pro</button><button data-st="toon" class="${SV.style === 'toon' ? 'on' : ''}">Cartoon</button></div>
+      <div class="lbl">Balls</div><div class="seg"><button data-bs="pro" class="${SV.balls === 'pro' ? 'on' : ''}">Pro</button><button data-bs="toon" class="${SV.balls === 'toon' ? 'on' : ''}">Cartoon</button></div>
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide === 'std' ? 'on' : ''}">Standard</button><button data-g="long" class="${SV.guide === 'long' ? 'on' : ''}">Long</button></div>
       <div class="lbl">Cloth</div><div class="felts">${Object.entries(FELTS).map(([k, v]) => `<button data-f="${k}" class="${SV.felt === k ? 'on' : ''}" style="background:${v[0]}" aria-label="${k}"></button>`).join('')}</div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
@@ -1250,7 +1252,8 @@ $('setBtn').onclick = () => {
     if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); return; }
     if (!t) return;
     if (t.dataset.g) SV.guide = t.dataset.g;
-    if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; if (G) G.balls.forEach(b => b.dirty = true); drawIcon($('heroBall'), 8); }
+    if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; }
+    if (t.dataset.bs) { SV.balls = t.dataset.bs; if (G) G.balls.forEach(b => b.dirty = true); drawIcon($('heroBall'), 8); }
     if (t.dataset.f) { SV.felt = t.dataset.f; tableCanvas = null; }
     if (t.dataset.s) { SV.sound = t.dataset.s === '1'; $('sndBtn').classList.toggle('off', !SV.sound); }
     save(); draw();
