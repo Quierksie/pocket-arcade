@@ -1057,7 +1057,14 @@ function frame() {
     const [x, y] = T(G.balls[0].x, G.balls[0].y);
     ctx.strokeStyle = G.badPlace ? 'rgba(255,90,70,.9)' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.arc(x, y, rpx * 1.9, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.font = `${Math.round(rpx * 1.5)}px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✋', x + rpx * 1.7, y - rpx * 1.7);
+    // four little arrows: "drag me anywhere"
+    const pulse = 1 + Math.sin(performance.now() / 260) * 0.08, ar = rpx * 2.55 * pulse, sz = Math.max(4, rpx * 0.5);
+    ctx.save(); ctx.fillStyle = G.badPlace ? 'rgba(255,110,90,.95)' : 'rgba(255,255,255,.92)'; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4;
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2, cx = x + Math.cos(a) * ar, cy = y + Math.sin(a) * ar, ux = Math.cos(a), uy = Math.sin(a);
+      ctx.beginPath(); ctx.moveTo(cx + ux * sz, cy + uy * sz); ctx.lineTo(cx - uy * sz * 0.85, cy + ux * sz * 0.85); ctx.lineTo(cx + uy * sz * 0.85, cy - ux * sz * 0.85); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
     if (G.isBreak) { const [a1, b1] = T(L / 4, 0), [a2, b2] = T(L / 4, W); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(a1, b1); ctx.lineTo(a2, b2); ctx.stroke(); }
   }
   // cue stick
