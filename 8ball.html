@@ -974,18 +974,27 @@ function rayGuide(bs, sx, sy, ang) {
   if (hit && best < tw) return { t: best, ball: hit, x: sx + dx * best, y: sy + dy * best };
   return { t: tw, x: sx + dx * tw, y: sy + dy * tw, nrm };
 }
-// how far a ball's centre can travel from (sx,sy) along (dx,dy) before it touches another ball or a cushion
+// how far a guide line should run from (sx,sy) along (dx,dy): it ends right at the edge of the first
+// ball it runs into (or at the cushion), never passing through anything
 function rayClip(sx, sy, dx, dy, maxLen, skip) {
-  let best = maxLen;
+  let best = maxLen + R, hitBall = null;
   for (const b of G.balls) {
     if (!b.on || skip.includes(b)) continue;
     const fx = b.x - sx, fy = b.y - sy, t = fx * dx + fy * dy; if (t <= 0) continue;
     const q = fx * fx + fy * fy - t * t; if (q >= D * D) continue;
-    const tt = t - Math.sqrt(D * D - q); if (tt < best) best = Math.max(0, tt);
+    // where a ball travelling this way would touch it...
+    const contact = t - Math.sqrt(D * D - q);
+    if (contact < best) { best = contact; hitBall = b; }
   }
-  if (dx > 0) best = Math.min(best, (L - R - sx) / dx); else if (dx < 0) best = Math.min(best, (R - sx) / dx);
-  if (dy > 0) best = Math.min(best, (W - R - sy) / dy); else if (dy < 0) best = Math.min(best, (R - sy) / dy);
-  return Math.max(0, best);
+  if (hitBall) {
+    // ...and the line itself ends on that ball's edge (or just beside it on a thin hit)
+    const fx = hitBall.x - sx, fy = hitBall.y - sy, t = fx * dx + fy * dy, q = fx * fx + fy * fy - t * t;
+    best = q < R * R ? t - Math.sqrt(R * R - q) : best + R * (1 - Math.sqrt(q) / D);
+  }
+  // cushion noses
+  if (dx > 0) best = Math.min(best, (L - sx) / dx); else if (dx < 0) best = Math.min(best, -sx / dx);
+  if (dy > 0) best = Math.min(best, (W - sy) / dy); else if (dy < 0) best = Math.min(best, -sy / dy);
+  return Math.max(0, Math.min(best, maxLen + R));
 }
 function drawGuide() {
   const c = G.balls[0], g = rayGuide(G.balls, c.x, c.y, AIM), rpx = R * VIEW.S;
