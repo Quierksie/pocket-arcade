@@ -98,6 +98,7 @@ h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: v
 .btn.alt { background: var(--panel2); color: var(--ink); box-shadow: 0 3px 0 #120d0a; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--bg); padding: 4px; border-radius: 12px; margin-top: 6px; }
 .seg button { padding: 9px 4px; border-radius: 9px; font-weight: 800; font-size: 13.5px; color: var(--soft); }
+.seg5 { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
 .seg button.on { background: var(--panel2); color: var(--ink); box-shadow: 0 1px 0 rgba(255,255,255,.06) inset; }
 .lbl { font-size: 12px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); margin-top: 14px; }
 .felts { display: flex; gap: 8px; margin-top: 8px; }
@@ -157,8 +158,10 @@ const KEY = 'pocketArcade.8ball.v1';
 let SV = {};
 try { SV = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { SV = {}; }
 SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
-SV.games = SV.games || 0; if (SV.style !== 'toon') SV.style = 'pro'; // table look: Pro or Cartoon (Soft was dropped)
-if (SV.balls !== 'toon' && SV.balls !== 'pro') SV.balls = SV.style; // ball look, picked separately
+SV.games = SV.games || 0; const TABLE_STYLES = [['pro', 'Pro'], ['toon', 'Cartoon'], ['neon', 'Neon'], ['pixel', 'Pixel'], ['royal', 'Royal']];
+const BALL_STYLES = [['pro', 'Pro'], ['toon', 'Cartoon'], ['neon', 'Neon'], ['pixel', 'Pixel'], ['retro', 'Retro']];
+if (!TABLE_STYLES.some(t => t[0] === SV.style)) SV.style = 'pro'; // table look (Soft was dropped)
+if (!BALL_STYLES.some(t => t[0] === SV.balls)) SV.balls = BALL_STYLES.some(t => t[0] === SV.style) ? SV.style : 'pro'; // ball look, picked separately
 const STY = () => SV.style;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)); } catch (e) { } };
 
@@ -594,6 +597,9 @@ function tableTransform(c) {
 }
 function drawTable() {
   if (SV.style === 'toon') return drawTableToon();
+  if (SV.style === 'neon') return drawTableNeon();
+  if (SV.style === 'pixel') return drawTablePixel();
+  if (SV.style === 'royal') return drawTableRoyal();
   if (SV.style === 'pro') return drawTablePro();
   const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
   const x = c.getContext('2d'), felt = FELTS[SV.felt] || FELTS.green, B = BORDER;
@@ -652,8 +658,9 @@ function cushionPolys() {
 }
 const poly = (x, pts) => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
 // cartoon: flat shapes, outlines, no gradients
-function drawTableToon() {
-  const [c, x] = tableBase(), felt = FELTS[SV.felt] || FELTS.green, B = BORDER, ln = 0.012;
+function drawTableToon() { const [c, x] = tableBase(); toonShapes(x, 0.012); return c; }
+function toonShapes(x, ln) {
+  const felt = FELTS[SV.felt] || FELTS.green, B = BORDER;
   rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.1); x.fillStyle = '#7b4f37'; x.fill(); x.lineWidth = ln; x.strokeStyle = '#3d261a'; x.stroke();
   rrect(x, -B + 0.03, -B + 0.03, L + 2 * B - 0.06, W + 2 * B - 0.06, 0.075); x.lineWidth = 0.008; x.strokeStyle = 'rgba(255,220,190,.22)'; x.stroke();
   x.fillStyle = felt[1]; x.fillRect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH);
@@ -668,7 +675,6 @@ function drawTableToon() {
   const dot = (px, py) => { x.beginPath(); x.arc(px, py, 0.009, 0, 7); x.fill(); };
   for (let k = 1; k < 8; k++) if (k !== 4) { dot(L * k / 8, -mid); dot(L * k / 8, W + mid); }
   for (let k = 1; k < 4; k++) { dot(-mid, W * k / 4); dot(L + mid, W * k / 4); }
-  return c;
 }
 // pro: lamp-lit cloth, beveled cushions, dark wood, leather pocket caps
 function drawTablePro() {
@@ -716,53 +722,173 @@ function drawTablePro() {
   for (let k = 1; k < 4; k++) { dia(-mid, W * k / 4); dia(L + mid, W * k / 4); }
   return c;
 }
+// neon arcade: near-black rail with glowing edges, dark cloth with a faint grid
+function drawTableNeon() {
+  const [c, x] = tableBase(), felt = FELTS[SV.felt] || FELTS.green, B = BORDER, d = VIEW.dpr;
+  const glowLine = (col, w, blur, path) => { x.save(); x.shadowColor = col; x.shadowBlur = blur * d; x.strokeStyle = col; x.lineWidth = w; path(); x.stroke(); x.restore(); };
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.08); x.fillStyle = '#0c0a14'; x.fill();
+  glowLine('#2ef0ff', 0.008, 14, () => rrect(x, -B + 0.006, -B + 0.006, L + 2 * B - 0.012, W + 2 * B - 0.012, 0.075));
+  x.fillStyle = shadeHex(felt[2], 0.32); x.fillRect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH);
+  let g = x.createRadialGradient(L / 2, W / 2, 0.05, L / 2, W / 2, L * 0.6);
+  g.addColorStop(0, shadeHex(felt[0], 0.55)); g.addColorStop(1, shadeHex(felt[2], 0.28));
+  x.fillStyle = g; x.fillRect(0, 0, L, W);
+  x.strokeStyle = 'rgba(255,62,207,.10)'; x.lineWidth = 0.003;
+  for (let gx = L / 16; gx < L; gx += L / 16) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, W); x.stroke(); }
+  for (let gy = W / 8; gy < W; gy += W / 8) { x.beginPath(); x.moveTo(0, gy); x.lineTo(L, gy); x.stroke(); }
+  for (const p of cushionPolys()) { poly(x, p); x.fillStyle = '#14101f'; x.fill(); }
+  for (const p of cushionPolys()) glowLine('#ff3ecf', 0.006, 10, () => { x.beginPath(); x.moveTo(p[0][0], p[0][1]); x.lineTo(p[1][0], p[1][1]); });
+  glowLine('rgba(46,240,255,.5)', 0.004, 6, () => { x.beginPath(); x.moveTo(L / 4, 0.02); x.lineTo(L / 4, W - 0.02); });
+  for (const P of POCKETS) {
+    const pr = (P.side ? 0.05 : 0.056) * K;
+    x.fillStyle = '#000'; x.beginPath(); x.arc(P.x, P.y, pr, 0, 7); x.fill();
+    glowLine('#ff3ecf', 0.006, 12, () => { x.beginPath(); x.arc(P.x, P.y, pr, 0, 7); });
+  }
+  const mid = CUSH + RAIL * 0.5; x.save(); x.shadowColor = '#2ef0ff'; x.shadowBlur = 8 * d; x.fillStyle = '#9ff8ff';
+  const dot = (px, py) => { x.beginPath(); x.arc(px, py, 0.008, 0, 7); x.fill(); };
+  for (let k = 1; k < 8; k++) if (k !== 4) { dot(L * k / 8, -mid); dot(L * k / 8, W + mid); }
+  for (let k = 1; k < 4; k++) { dot(-mid, W * k / 4); dot(L + mid, W * k / 4); }
+  x.restore();
+  return c;
+}
+// pixel art: the cartoon table drawn tiny and blown up with hard edges
+function drawTablePixel() {
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+  const p = Math.max(3, Math.round(VIEW.S * VIEW.dpr * 0.011));
+  const sm = document.createElement('canvas'); sm.width = Math.ceil(c.width / p); sm.height = Math.ceil(c.height / p);
+  const x = sm.getContext('2d'); tableTransform(x);
+  const m = x.getTransform(); x.setTransform(m.a / p, m.b / p, m.c / p, m.d / p, m.e / p, m.f / p);
+  toonShapes(x, 0.016);
+  // two-tone cloth checker for that 8-bit feel
+  const id = x.getImageData(0, 0, sm.width, sm.height), dd = id.data, felt = FELTS[SV.felt] || FELTS.green, fc = parseInt(felt[1].slice(1), 16);
+  const fr = fc >> 16, fg = (fc >> 8) & 255, fb = fc & 255;
+  for (let yy = 0; yy < sm.height; yy++) for (let xx = 0; xx < sm.width; xx++) {
+    const o = (yy * sm.width + xx) * 4;
+    if (Math.abs(dd[o] - fr) < 6 && Math.abs(dd[o + 1] - fg) < 6 && Math.abs(dd[o + 2] - fb) < 6 && (xx + yy) % 2 === 0) { dd[o] *= 0.94; dd[o + 1] *= 0.94; dd[o + 2] *= 0.94; }
+  }
+  x.putImageData(id, 0, 0);
+  const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false; cx.drawImage(sm, 0, 0, sm.width * p, sm.height * p);
+  return c;
+}
+// royal: white marble rail, gold trim and pocket caps
+function drawTableRoyal() {
+  const [c, x] = tableBase(), felt = FELTS[SV.felt] || FELTS.green, B = BORDER;
+  x.save(); x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 30 * VIEW.dpr; x.shadowOffsetY = 12 * VIEW.dpr;
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.fillStyle = '#e9e4da'; x.fill(); x.restore();
+  let g = x.createLinearGradient(-B, -B, L + B, W + B); g.addColorStop(0, '#f6f3ec'); g.addColorStop(1, '#dcd5c8');
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.fillStyle = g; x.fill();
+  // marble veins
+  x.save(); rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.clip();
+  const rnd = (() => { let q = 5; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();
+  for (let i = 0; i < 26; i++) {
+    x.strokeStyle = `rgba(120,110,100,${0.08 + rnd() * 0.12})`; x.lineWidth = 0.002 + rnd() * 0.004;
+    let px = -B + rnd() * (L + 2 * B), py = -B + rnd() * (W + 2 * B); x.beginPath(); x.moveTo(px, py);
+    for (let k = 0; k < 5; k++) { px += (rnd() - .3) * 0.25; py += (rnd() - .5) * 0.12; x.lineTo(px, py); } x.stroke();
+  }
+  x.restore();
+  const gold = () => { const gg = x.createLinearGradient(0, -B, 0, W + B); gg.addColorStop(0, '#f3d77a'); gg.addColorStop(0.5, '#c9a24a'); gg.addColorStop(1, '#a37d2c'); return gg; };
+  x.strokeStyle = gold(); x.lineWidth = 0.01; rrect(x, -B + 0.008, -B + 0.008, L + 2 * B - 0.016, W + 2 * B - 0.016, 0.064); x.stroke();
+  x.fillStyle = '#b8913c'; x.fillRect(-CUSH - 0.01, -CUSH - 0.01, L + 2 * CUSH + 0.02, W + 2 * CUSH + 0.02);
+  g = x.createRadialGradient(L / 2, W / 2, 0.05, L / 2, W / 2, L * 0.62);
+  g.addColorStop(0, shadeHex(felt[0], 1.05)); g.addColorStop(1, shadeHex(felt[2], 0.8));
+  x.fillStyle = g; x.fillRect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH);
+  for (const p of cushionPolys()) {
+    const mx = (p[0][0] + p[1][0]) / 2, my = (p[0][1] + p[1][1]) / 2, bx = (p[2][0] + p[3][0]) / 2, by = (p[2][1] + p[3][1]) / 2;
+    const gg = x.createLinearGradient(mx, my, bx, by); gg.addColorStop(0, shadeHex(felt[1], 1.05)); gg.addColorStop(1, shadeHex(felt[2], 0.7));
+    poly(x, p); x.fillStyle = gg; x.fill();
+  }
+  x.lineCap = 'round'; x.lineWidth = 0.005; x.strokeStyle = 'rgba(255,255,255,.3)';
+  for (const p of cushionPolys()) { x.beginPath(); x.moveTo(p[0][0], p[0][1]); x.lineTo(p[1][0], p[1][1]); x.stroke(); }
+  x.strokeStyle = 'rgba(255,255,255,.1)'; x.lineWidth = 0.004; x.beginPath(); x.moveTo(L / 4, 0.01); x.lineTo(L / 4, W - 0.01); x.stroke();
+  for (const P of POCKETS) {
+    const pr = (P.side ? 0.05 : 0.056) * K, cap = pr + 0.028;
+    const lg = x.createRadialGradient(P.x - cap * 0.35, P.y - cap * 0.45, cap * 0.1, P.x, P.y, cap);
+    lg.addColorStop(0, '#fff0b8'); lg.addColorStop(0.45, '#d4ad52'); lg.addColorStop(1, '#8a6420');
+    x.fillStyle = lg; x.beginPath(); x.arc(P.x, P.y, cap, 0, 7); x.fill();
+    const pg = x.createRadialGradient(P.x, P.y, 0, P.x, P.y, pr); pg.addColorStop(0, '#000'); pg.addColorStop(1, '#1c140a');
+    x.fillStyle = pg; x.beginPath(); x.arc(P.x, P.y, pr, 0, 7); x.fill();
+  }
+  x.fillStyle = gold();
+  const dia = (px, py) => { x.save(); x.translate(px, py); x.rotate(Math.PI / 4); x.fillRect(-0.0085, -0.0085, 0.017, 0.017); x.restore(); };
+  const mid = CUSH + RAIL * 0.5;
+  for (let k = 1; k < 8; k++) if (k !== 4) { dia(L * k / 8, -mid); dia(L * k / 8, W + mid); }
+  for (let k = 1; k < 4; k++) { dia(-mid, W * k / 4); dia(L + mid, W * k / 4); }
+  return c;
+}
 function shadeHex(h, k) { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
 function rrect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
 
 // ---- shaded, rolling balls: drawn pixel by pixel into a small sprite ----
 const LIGHT = (() => { const v = [-0.35, -0.45, -0.82], l = Math.hypot(...v); return v.map(a => a / l); })();
 const HALF = (() => { const v = [LIGHT[0], LIGHT[1], LIGHT[2] - 1], l = Math.hypot(...v); return v.map(a => a / l); })();
-function ballSprite(b, rpx, port) {
-  const size = Math.ceil(rpx * 2) + 2;
-  if (!b.cv || b.cv.width !== size) { b.cv = document.createElement('canvas'); b.cv.width = b.cv.height = size; b.cx2 = b.cv.getContext('2d'); b.img = b.cx2.createImageData(size, size); b.dirty = true; }
-  if (!b.dirty && b.port === port && b.sty === SV.balls) return b.cv;
-  b.dirty = false; b.port = port; b.sty = SV.balls;
-  const d = b.img.data, M = b.m, c = size / 2, base = colOf(b.n), stripe = b.n > 8;
+// ball looks: each returns the colour of one point on the ball
+const RETRO = [[236, 224, 196], [222, 170, 60], [52, 82, 140], [176, 64, 52], [104, 72, 128], [204, 112, 56], [60, 112, 80], [118, 52, 48], [38, 34, 32]];
+const NEON_BODY = [16, 16, 26];
+function ballPaint(b, u, w, rr, z, lx, ly, lz, st) {
+  const stripe = b.n > 8, idx = b.n === 8 ? 8 : b.n > 8 ? b.n - 8 : b.n;
+  const spot = b.n && Math.abs(lz) > 0.82, band = stripe && Math.abs(ly) < 0.52, cueDot = !b.n && (Math.abs(lx) > 0.97 || Math.abs(ly) > 0.97 || Math.abs(lz) > 0.97);
+  if (st === 'neon') {
+    const glow = b.n === 0 ? [170, 235, 255] : b.n === 8 ? [215, 215, 235] : COLORS[idx];
+    let col = b.n === 0 ? [36, 40, 56] : NEON_BODY;
+    if (band) col = glow.map(v => v * 0.42);
+    if (spot) col = glow;
+    if (cueDot) col = [120, 220, 255];
+    const rim = Math.max(0, (Math.sqrt(rr) - 0.7) / 0.3);   // bright glowing rim
+    const hx = u + 0.4, hy = w + 0.45, hl = Math.max(0, 1 - Math.sqrt(hx * hx + hy * hy) / 0.3) * 0.5;
+    return col.map((v, i) => Math.min(255, v * (1 - rim * 0.2) + glow[i] * rim * rim * 1.1 + 255 * hl));
+  }
+  const white = st === 'retro' ? [240, 230, 205] : [252, 250, 245];
+  const base = st === 'retro' ? RETRO[idx] : COLORS[idx];
+  let col = b.n === 0 ? (cueDot ? (st === 'retro' ? [170, 70, 60] : [236, 90, 90]) : white) : spot ? white : stripe ? (band ? base : white) : base;
+  let k, spec;
+  if (st === 'toon' || st === 'pixel') {
+    // flat colour, one shade band, a shine dot, dark outline
+    k = (u * 0.55 + w * 0.7 + 0.15) > 0.62 ? 0.8 : 1;
+    const hx = u + 0.38, hy = w + 0.42; spec = (hx * hx / 0.05 + hy * hy / 0.025) < 1 ? 0.85 : 0;
+    if (rr > (st === 'pixel' ? 0.72 : 0.8)) { k = 0.38; spec = 0; }
+  } else if (st === 'retro') {
+    // old clay balls: matte, warm, a faint broad sheen
+    const diff = (u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2] + 0.4) / 1.4;
+    const hx = u + 0.35, hy = w + 0.4; spec = Math.max(0, 1 - Math.sqrt(hx * hx + hy * hy) / 0.5) * 0.18;
+    k = 0.6 + 0.45 * diff - 0.12 * rr * rr;
+  } else {
+    // pro: real diffuse light, a sharp lamp highlight and a soft sheen
+    const diff = Math.max(0, u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2]);
+    const sh = Math.max(0, u * HALF[0] + w * HALF[1] + z * HALF[2]);
+    spec = Math.pow(sh, 60) * 0.8 + Math.pow(sh, 7) * 0.1;
+    k = 0.32 + 0.8 * diff - 0.1 * rr * rr;
+  }
+  return [Math.min(255, col[0] * k + 255 * spec), Math.min(255, col[1] * k + 255 * spec), Math.min(255, col[2] * k + 255 * spec)];
+}
+function paintInto(b, img, size, rpx, port, st, hard) {
+  const d = img.data, M = b.m, c = size / 2;
   for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
     const o = (py * size + px) * 4, u = (px + 0.5 - c) / rpx, w = (py + 0.5 - c) / rpx, rr = u * u + w * w;
-    if (rr > 1.04) { d[o + 3] = 0; continue; }
+    if (rr > (hard ? 1 : 1.04)) { d[o + 3] = 0; continue; }
     const z = -Math.sqrt(Math.max(0, 1 - rr));
     const nx = port ? w : u, ny = port ? -u : w;
     const lx = M[0] * nx + M[3] * ny + M[6] * z, ly = M[1] * nx + M[4] * ny + M[7] * z, lz = M[2] * nx + M[5] * ny + M[8] * z;
-    let col;
-    if (b.n === 0) col = (Math.abs(lx) > 0.97 || Math.abs(ly) > 0.97 || Math.abs(lz) > 0.97) ? [236, 90, 90] : base;
-    else if (Math.abs(lz) > 0.82) col = [252, 250, 245];
-    else if (stripe) col = Math.abs(ly) < 0.52 ? base : [252, 250, 245];
-    else col = base;
-    let k, spec;
-    const st = SV.balls;
-    if (st === 'toon') {
-      // cartoon: flat colour, one shade band, a white shine dot, dark outline
-      const shade = (u * 0.55 + w * 0.7 + 0.15) > 0.62 ? 0.8 : 1;
-      const hx = u + 0.38, hy = w + 0.42, hd = hx * hx / 0.05 + hy * hy / 0.025;
-      spec = hd < 1 ? 0.85 : 0; k = shade;
-      if (rr > 0.8) { k = 0.42; spec = 0; }
-    } else if (st === 'pro') {
-      // glossy pool ball: real diffuse light, a sharp lamp highlight and a soft sheen
-      const diff = Math.max(0, u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2]);
-      const sh = Math.max(0, u * HALF[0] + w * HALF[1] + z * HALF[2]);
-      spec = Math.pow(sh, 60) * 0.8 + Math.pow(sh, 7) * 0.1;
-      k = 0.32 + 0.8 * diff - 0.1 * rr * rr;
-    } else {
-      // soft "toy" shading: wrapped light, a gentle darker edge and one soft highlight blob
-      const diff = (u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2] + 0.6) / 1.6;
-      const hx = u + 0.36, hy = w + 0.42, hd = Math.sqrt(hx * hx + hy * hy);
-      spec = Math.pow(Math.max(0, 1 - hd / 0.42), 2) * 0.42;
-      k = 0.78 + 0.26 * diff - 0.14 * rr * rr;
-    }
-    const a = clamp((1 - Math.sqrt(rr)) * rpx + 0.6, 0, 1);
-    d[o] = Math.min(255, col[0] * k + 255 * spec); d[o + 1] = Math.min(255, col[1] * k + 255 * spec); d[o + 2] = Math.min(255, col[2] * k + 255 * spec); d[o + 3] = a * 255;
+    const col = ballPaint(b, u, w, rr, z, lx, ly, lz, st);
+    d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2];
+    d[o + 3] = hard ? 255 : clamp((1 - Math.sqrt(rr)) * rpx + 0.6, 0, 1) * 255;
   }
+}
+function ballSprite(b, rpx, port) {
+  const st = SV.balls, size = Math.ceil(rpx * 2) + 2;
+  if (!b.cv || b.cv.width !== size) { b.cv = document.createElement('canvas'); b.cv.width = b.cv.height = size; b.cx2 = b.cv.getContext('2d'); b.img = b.cx2.createImageData(size, size); b.dirty = true; }
+  if (!b.dirty && b.port === port && b.sty === st) return b.cv;
+  b.dirty = false; b.port = port; b.sty = st;
+  const M = b.m, c = size / 2;
+  if (st === 'pixel') {
+    // draw tiny, then blow it up with hard edges
+    const pr = Math.max(4, Math.round(rpx / 3.4)), ps = pr * 2;
+    if (!b.pcv || b.pcv.width !== ps) { b.pcv = document.createElement('canvas'); b.pcv.width = b.pcv.height = ps; b.pimg = b.pcv.getContext('2d').createImageData(ps, ps); }
+    paintInto(b, b.pimg, ps, pr, port, 'pixel', true);
+    b.pcv.getContext('2d').putImageData(b.pimg, 0, 0);
+    b.cx2.clearRect(0, 0, size, size); b.cx2.imageSmoothingEnabled = false;
+    b.cx2.drawImage(b.pcv, c - rpx, c - rpx, rpx * 2, rpx * 2);
+    return b.cv;   // too small for numbers: the white spot shows instead
+  }
+  paintInto(b, b.img, size, rpx, port, st, false);
   b.cx2.putImageData(b.img, 0, 0);
   if (b.n) { // the number on whichever spot faces up
     for (const sgn of [1, -1]) {
@@ -772,7 +898,9 @@ function ballSprite(b, rpx, port) {
       let ax = M[0], ay = M[3]; if (port) [ax, ay] = [-ay, ax];
       const k = Math.sqrt(-sz), x = b.cx2;
       x.save(); x.translate(c + sx * rpx * 0.98, c + sy * rpx * 0.98); x.rotate(Math.atan2(ay, ax) * sgn); x.scale(k, k);
-      x.fillStyle = '#2a2630'; x.font = `900 ${Math.round(rpx * (b.n > 9 ? 0.6 : 0.72))}px Nunito, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = st === 'neon' ? '#0c0c16' : st === 'retro' ? '#3a2c22' : '#2a2630';
+      x.font = st === 'retro' ? `700 ${Math.round(rpx * (b.n > 9 ? 0.6 : 0.74))}px Georgia, 'Times New Roman', serif` : `900 ${Math.round(rpx * (b.n > 9 ? 0.6 : 0.72))}px Nunito, system-ui, sans-serif`;
+      x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillText(String(b.n), 0, rpx * 0.04); x.restore();
     }
   }
@@ -805,7 +933,8 @@ function frame() {
     const sc = 1 - k * 0.45; ctx.drawImage(sp, x - sp.width / 2 * sc / d, y - sp.height / 2 * sc / d, sp.width * sc / d, sp.height * sc / d); ctx.globalAlpha = 1;
   }
   // shadows
-  if (SV.balls === 'toon') for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.28, y + rpx * 0.36, rpx, rpx * 0.92, 0, 0, 7); ctx.fill(); }
+  if (SV.balls === 'neon') { }
+  else if (SV.balls === 'toon' || SV.balls === 'pixel') for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.28, y + rpx * 0.36, rpx, rpx * 0.92, 0, 0, 7); ctx.fill(); }
   else for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); const sg = ctx.createRadialGradient(x + rpx * 0.15, y + rpx * 0.25, 0, x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25); sg.addColorStop(0, 'rgba(0,0,0,.30)'); sg.addColorStop(0.6, 'rgba(0,0,0,.16)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25, 0, 7); ctx.fill(); }
   // aim guide (under the balls)
   const showAim = G.phase === 'aim' && G.balls[0].on && (!curBot() || G.botAim);
@@ -814,7 +943,9 @@ function frame() {
   for (const b of G.balls) {
     if (!b.on) continue;
     const [x, y] = T(b.x, b.y), sp = ballSprite(b, rpx * d, VIEW.port);
+    if (SV.balls === 'neon') { ctx.shadowColor = b.n === 0 ? '#9eeaff' : b.n === 8 ? '#d8d8f0' : css(COLORS[b.n > 8 ? b.n - 8 : b.n]); ctx.shadowBlur = rpx * 0.9; }
     ctx.drawImage(sp, x - sp.width / 2 / d, y - sp.height / 2 / d, sp.width / d, sp.height / d);
+    ctx.shadowBlur = 0;
   }
   // ball in hand marker
   if (G.phase === 'aim' && G.ballInHand && !curBot()) {
@@ -1240,8 +1371,8 @@ $('setBtn').onclick = () => {
   const ov = document.createElement('div'); ov.className = 'ov';
   const draw = () => {
     ov.innerHTML = `<div class="card"><h3>Settings</h3>
-      <div class="lbl">Table</div><div class="seg"><button data-st="pro" class="${SV.style === 'pro' ? 'on' : ''}">Pro</button><button data-st="toon" class="${SV.style === 'toon' ? 'on' : ''}">Cartoon</button></div>
-      <div class="lbl">Balls</div><div class="seg"><button data-bs="pro" class="${SV.balls === 'pro' ? 'on' : ''}">Pro</button><button data-bs="toon" class="${SV.balls === 'toon' ? 'on' : ''}">Cartoon</button></div>
+      <div class="lbl">Table</div><div class="seg seg5">${TABLE_STYLES.map(([k, n]) => `<button data-st="${k}" class="${SV.style === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="lbl">Balls</div><div class="seg seg5">${BALL_STYLES.map(([k, n]) => `<button data-bs="${k}" class="${SV.balls === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide === 'std' ? 'on' : ''}">Standard</button><button data-g="long" class="${SV.guide === 'long' ? 'on' : ''}">Long</button></div>
       <div class="lbl">Cloth</div><div class="felts">${Object.entries(FELTS).map(([k, v]) => `<button data-f="${k}" class="${SV.felt === k ? 'on' : ''}" style="background:${v[0]}" aria-label="${k}"></button>`).join('')}</div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
