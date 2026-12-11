@@ -328,6 +328,10 @@ const CUE_SHOP = [
   ['fairy', 'Fairy Star', 'legendary', 1000], ['angel', 'Angel', 'legendary', 1200], ['demon', 'Demon', 'legendary', 1200], ['kraken', 'Kraken', 'legendary', 1300], ['phoenix', 'Phoenix', 'legendary', 1400], ['scepter', 'Royal Scepter', 'legendary', 1500],
 ];
 const CUE_STYLES = CUE_SHOP.map(c => [c[0], c[1]]);
+// cue ball skins: [id, name, rarity, price]
+const CB_SHOP = [['classic', 'Classic', 'free', 0], ['blood', 'Blood', 'free', 0], ['pearl', 'Pearl', 'common', 80], ['smiley', 'Smiley', 'common', 100], ['heart', 'Hearts', 'common', 120],
+  ['glass', 'Glass', 'rare', 150], ['ice', 'Ice', 'rare', 150], ['baseball', 'Baseball', 'rare', 150], ['tennis', 'Tennis', 'rare', 150], ['watermelon', 'Watermelon', 'rare', 150], ['chrome', 'Chrome', 'rare', 200], ['moon', 'Moon', 'rare', 200], ['basketball', 'Basketball', 'rare', 200],
+  ['eyeball', 'Eyeball', 'epic', 250], ['galaxy', 'Galaxy', 'epic', 250], ['lava', 'Lava', 'epic', 250], ['toxic', 'Toxic', 'epic', 250], ['gold', 'Gold', 'legendary', 300], ['earth', 'Earth', 'legendary', 300], ['skull', 'Skull', 'legendary', 300], ['rainbow', 'Rainbow', 'legendary', 300]];
 const RARITY = { free: ['Free', '#9fb7d8'], common: ['Common', '#b8c2cc'], rare: ['Rare', '#5aa9ff'], epic: ['Epic', '#c77dff'], legendary: ['Legendary', '#ffc93c'] };
 if (!TABLE_STYLES.some(t => t[0] === SV.style)) SV.style = 'pro'; // table look (Soft was dropped)
 if (!CUE_STYLES.some(t => t[0] === SV.cue)) SV.cue = 'classic';
@@ -335,7 +339,9 @@ if (!CUE_STYLES.some(t => t[0] === SV.cue)) SV.cue = 'classic';
 const AR = window.Arcade;
 const cueOwned = id => id === 'classic' || (AR && AR.profile().owned.includes('cue_' + id)) || (SV.cuesKept || []).includes(id);
 if (!SV.cuesKept) { SV.cuesKept = SV.cue && SV.cue !== 'classic' ? [SV.cue] : []; }   // whatever you'd already picked stays yours
-let TRY_CUE = null;   // a cue you're trying out (not bought)
+let TRY_CUE = null;
+if (!SV.cueSkin || !CB_SHOP.some(c => c[0] === SV.cueSkin)) SV.cueSkin = 'classic';
+const cbOwned = id => { const it = CB_SHOP.find(c => c[0] === id); return !!it && (it[3] === 0 || (AR && AR.profile().owned.includes('cb_' + id))); };   // a cue you're trying out (not bought)
 if (!SV.ballsV) { SV.ballsV = 1; SV.balls = 'match'; }   // one time: balls now follow the table theme (still changeable)
 if (SV.balls !== 'match' && !(SV.balls.startsWith('t:') && TB[SV.balls.slice(2)]) && !BALL_STYLES.some(t => t[0] === SV.balls)) SV.balls = BALL_STYLES.some(t => t[0] === SV.style) ? SV.style : 'pro'; // ball look, picked separately
 const STY = () => SV.style;
@@ -1028,11 +1034,12 @@ function drawTableRoyal() {
 // ---------- bold themed tables: these bring their own cloth ----------
 function themedTable(o) {
   const [c, x] = tableBase(), B = BORDER, d = VIEW.dpr;
+  const shape = (ins = 0) => o.outline ? o.outline(x, ins) : rrect(x, -B + ins, -B + ins, L + 2 * B - 2 * ins, W + 2 * B - 2 * ins, (o.round || 0.08) - ins);
   x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 30 * d; x.shadowOffsetY = 12 * d;
-  rrect(x, -B, -B, L + 2 * B, W + 2 * B, o.round || 0.08); x.fillStyle = o.railDark; x.fill(); x.restore();
-  rrect(x, -B, -B, L + 2 * B, W + 2 * B, o.round || 0.08); x.fillStyle = o.rail(x); x.fill();
-  if (o.railArt) { x.save(); rrect(x, -B, -B, L + 2 * B, W + 2 * B, o.round || 0.08); x.clip(); o.railArt(x); x.restore(); }
-  x.lineWidth = 0.009; x.strokeStyle = o.lip || 'rgba(255,255,255,.18)'; rrect(x, -B + 0.007, -B + 0.007, L + 2 * B - 0.014, W + 2 * B - 0.014, (o.round || 0.08) - 0.007); x.stroke();
+  shape(); x.fillStyle = o.railDark; x.fill(); x.restore();
+  shape(); x.fillStyle = o.rail(x); x.fill();
+  if (o.railArt) { x.save(); shape(); x.clip(); o.railArt(x); x.restore(); }
+  x.lineWidth = 0.009; x.strokeStyle = o.lip || 'rgba(255,255,255,.18)'; shape(0.007); x.stroke();
   x.fillStyle = o.cushBack; x.fillRect(-CUSH - 0.008, -CUSH - 0.008, L + 2 * CUSH + 0.016, W + 2 * CUSH + 0.016);
   x.save(); x.beginPath(); x.rect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH); x.clip();
   const g = x.createRadialGradient(L / 2, W / 2, 0.05, L / 2, W / 2, L * 0.65); g.addColorStop(0, o.felt[0]); g.addColorStop(1, o.felt[1]);
@@ -1051,8 +1058,10 @@ function themedTable(o) {
     if (o.cap) { x.fillStyle = o.cap(x, P, pr); x.beginPath(); x.arc(P.x, P.y, pr + 0.026, 0, 7); x.fill(); }
     x.save(); if (o.pocketGlow) { x.shadowColor = o.pocketGlow; x.shadowBlur = 14 * d; }
     x.fillStyle = o.hole || '#050505'; x.beginPath(); x.arc(P.x, P.y, pr, 0, 7); x.fill(); x.restore();
+    if (o.capArt) o.capArt(x, P, pr);
     if (o.pocketArt) { const ox = P.x - L / 2, oy = P.y - W / 2; x.save(); x.translate(P.x, P.y); x.rotate(Math.atan2(oy, ox)); o.pocketArt(x, pr + 0.026); x.restore(); }
   }
+  if (o.topArt) o.topArt(x);
   const mid = CUSH + RAIL * 0.5; x.fillStyle = o.dots;
   const dot = (px, py) => { x.beginPath(); x.arc(px, py, 0.0085, 0, 7); x.fill(); };
   for (let k = 1; k < 8; k++) if (k !== 4) { dot(L * k / 8, -mid); dot(L * k / 8, W + mid); }
@@ -1185,12 +1194,33 @@ Object.assign(TABLE_X, {
     feltArt: x => { x.fillStyle = 'rgba(230,236,255,.16)'; x.beginPath(); x.arc(L * .78, W * .3, 0.1, 0, 7); x.fill(); x.fillStyle = '#0f2a66'; x.beginPath(); x.arc(L * .78 + 0.04, W * .3 - 0.02, 0.09, 0, 7); x.fill();
       scatter(x, 70, 23, (px, py, r) => { x.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.6})`; x.beginPath(); x.arc(px, py, 0.002 + r() * 0.003, 0, 7); x.fill(); }); },
     cush: ['#1b3c80', '#07112b'], nose: 'rgba(210,225,255,.7)', cap: (x, P, pr) => { const g = x.createRadialGradient(P.x - pr * .4, P.y - pr * .5, 0, P.x, P.y, pr + 0.026); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#aab6cf'); g.addColorStop(1, '#4a5570'); return g; }, hole: '#000', dots: '#dfe7ff' }),
-  vampire: () => themedTable({ railDark: '#050203', rail: vGrad('#2a0c10', '#070203'),
-    railArt: x => { x.strokeStyle = 'rgba(200,30,46,.6)'; x.lineWidth = 0.004; rrect(x, -BORDER + 0.025, -BORDER + 0.025, L + 2 * BORDER - 0.05, W + 2 * BORDER - 0.05, 0.055); x.stroke(); },
-    lip: 'rgba(255,80,80,.35)', cushBack: '#150203', felt: ['#9a1020', '#360306'],
-    feltArt: x => { x.strokeStyle = 'rgba(0,0,0,.14)'; x.lineWidth = 0.004; for (let i = 0.1; i < L; i += 0.2) for (let j = 0.1; j < W; j += 0.2) { x.beginPath(); x.moveTo(i, j - 0.04); x.quadraticCurveTo(i + 0.04, j, i, j + 0.04); x.quadraticCurveTo(i - 0.04, j, i, j - 0.04); x.stroke(); }
-      x.fillStyle = 'rgba(90,0,8,.55)'; const r = seeded(14); for (let i = 0; i < 9; i++) { const px = 0.1 + r() * (L - 0.2), h = 0.02 + r() * 0.07; x.beginPath(); x.moveTo(px - 0.008, 0); x.lineTo(px + 0.008, 0); x.lineTo(px + 0.004, h); x.arc(px, h, 0.006, 0, Math.PI); x.fill(); } },
-    cush: ['#6e0a16', '#1c0204'], nose: 'rgba(255,60,60,.6)', cap: capCol('#2a0508'), hole: '#000', dots: '#c81e2e' }),
+  // a coffin: narrow head, wide shoulders, tapering foot; dark wood, brass fittings, tufted red velvet lining
+  vampire: () => { const B = BORDER, sx = -B + 0.25 * (L + 2 * B), hi = 0.076, fi = 0.079;
+    const outline = (x, ins) => { const e = ins || 0, pts = [[-B + e, -B + hi + e], [sx, -B + e], [L + B - e, -B + fi + e], [L + B - e, W + B - fi - e], [sx, W + B - e], [-B + e, W + B - hi - e]];
+      x.beginPath(); x.moveTo((pts[0][0] + pts[5][0]) / 2, (pts[0][1] + pts[5][1]) / 2); for (let k = 0; k < 6; k++) { const a = pts[k], b2 = pts[(k + 1) % 6]; x.arcTo(a[0], a[1], b2[0], b2[1], 0.02); } x.closePath(); };
+    const brass = (x, x0, y0, x1, y1) => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#f6dc8a'); g.addColorStop(0.5, '#b8862e'); g.addColorStop(1, '#6a4a14'); return g; };
+    return themedTable({ outline, railDark: '#030102', rail: x => { const g = x.createLinearGradient(0, -B, 0, W + B); g.addColorStop(0, '#3a1a12'); g.addColorStop(0.5, '#1c0a07'); g.addColorStop(1, '#0c0403'); return g; },
+      railArt: x => { const r = seeded(23); x.lineWidth = 0.0025; for (let i = 0; i < 70; i++) { const y = -B + r() * (W + 2 * B); x.strokeStyle = `rgba(${r() < .5 ? '110,50,30' : '0,0,0'},${0.15 + r() * 0.25})`; x.beginPath(); x.moveTo(-B, y); for (let k = 0; k <= 20; k++) x.lineTo(-B + k * (L + 2 * B) / 20, y + Math.sin(k * 0.9 + i) * 0.006); x.stroke(); }
+        x.strokeStyle = brass(x, 0, -B, 0, W + B); x.lineWidth = 0.008; outline(x, 0.005); x.stroke(); x.strokeStyle = 'rgba(210,170,80,.5)'; x.lineWidth = 0.003; outline(x, 0.03); x.stroke();
+        // brass nails around the lid
+        x.fillStyle = brass(x, 0, -B, 0, -B + 0.02); for (let k = 0; k < 26; k++) { const t = k / 26 * (L + 2 * B) - B; if (t > -0.06 && t < 0.03 || t > L - 0.03 && t < L + 0.06 || Math.abs(t - L / 2) < 0.1) continue;
+          const yT = t < sx ? -B + hi * (1 - (t + B) / (sx + B)) : -B + fi * (t - sx) / (L + B - sx); for (const yy of [yT + 0.016, W - yT - 0.016]) { x.beginPath(); x.arc(t, yy, 0.0055, 0, 7); x.fill(); } }
+        // silver cross on the head end
+        x.fillStyle = '#c8ccd4'; x.fillRect(-B + 0.025, W / 2 - 0.006, 0.075, 0.012); x.fillRect(-B + 0.045, W / 2 - 0.03, 0.012, 0.06); },
+      lip: 'rgba(255,200,120,.18)', cushBack: '#1a0204', felt: ['#a8121f', '#3a0307'],
+      feltArt: x => { // tufted velvet: diamond quilting with a button at every crossing
+        const st = 0.16; x.lineWidth = 0.006;
+        for (let a = -W; a < L + W; a += st) { x.strokeStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.moveTo(a, -CUSH); x.lineTo(a + W + 2 * CUSH, W + CUSH); x.stroke(); x.beginPath(); x.moveTo(a, W + CUSH); x.lineTo(a + W + 2 * CUSH, -CUSH); x.stroke(); }
+        for (let i = -1; i < L / st + 2; i++) for (let j = -1; j < W / (st / 2) + 2; j++) { const cx = (i + (j % 2) * 0.5) * st, cy = j * st / 2 - CUSH;
+          const g = x.createRadialGradient(cx, cy + st * 0.25, 0, cx, cy + st * 0.25, st * 0.4); g.addColorStop(0, 'rgba(255,120,130,.12)'); g.addColorStop(1, 'rgba(255,120,130,0)'); x.fillStyle = g; x.fillRect(cx - st / 2, cy, st, st / 2);
+          x.fillStyle = '#3a0208'; x.beginPath(); x.arc(cx, cy, 0.009, 0, 7); x.fill(); x.fillStyle = 'rgba(255,140,150,.35)'; x.beginPath(); x.arc(cx - 0.003, cy - 0.003, 0.0035, 0, 7); x.fill(); } },
+      cush: ['#7a0c18', '#200205'], nose: 'rgba(255,90,90,.5)', hole: '#000', dots: 'rgba(0,0,0,0)',
+      cap: () => '#1c0a07',
+      capArt: (x, P, pr) => { x.strokeStyle = brass(x, P.x - 0.06, P.y - 0.06, P.x + 0.06, P.y + 0.06); x.lineWidth = 0.007; x.beginPath(); x.arc(P.x, P.y, pr + 0.006, 0, 7); x.stroke(); },
+      topArt: x => { // brass coffin handles on both long sides
+        for (const hx of [0.37, 1.63]) for (const [yy, s2] of [[-CUSH - RAIL * 0.42, -1], [W + CUSH + RAIL * 0.42, 1]]) {
+          x.fillStyle = brass(x, hx, yy - 0.02, hx, yy + 0.02); for (const mx of [hx - 0.085, hx + 0.085]) { x.beginPath(); x.roundRect(mx - 0.016, yy - 0.012, 0.032, 0.024, 0.006); x.fill(); }
+          x.strokeStyle = brass(x, hx, yy - 0.01, hx, yy + 0.02); x.lineWidth = 0.011; x.lineCap = 'round'; x.beginPath(); x.moveTo(hx - 0.085, yy); x.quadraticCurveTo(hx, yy + s2 * 0.026, hx + 0.085, yy); x.stroke(); } } }); },
   matrix: () => themedTable({ railDark: '#000', rail: vGrad('#0b140d', '#020503'),
     railArt: x => { x.fillStyle = 'rgba(60,255,120,.45)'; x.font = '0.02px monospace'; x.textAlign = 'center'; railScatter(x, 120, 9, (px, py, r) => x.fillText(r() < .5 ? '0' : '1', px, py)); },
     lip: 'rgba(60,255,120,.4)', cushBack: '#010402', felt: ['#0e3018', '#020904'],
@@ -1283,7 +1313,54 @@ function ballPaintT(b, u, w, rr, z, lx, ly, lz, sp, idx, spot, band, cueDot) {
   const spec = Math.pow(sh, 60) * 0.8 + Math.pow(sh, 7) * 0.1;
   return col.map(v => Math.min(255, v * (0.32 + 0.8 * diff - 0.1 * rr * rr) + 255 * spec));
 }
+const nz3 = (x, y, z) => (Math.sin(x * 5.1 + y * 2.3) + Math.sin(y * 4.7 - z * 3.9) + Math.sin(z * 6.3 + x * 1.7) + Math.sin((x + y + z) * 3.1)) / 4;
+const CRATERS = (() => { const r = seeded(77), out = []; for (let i = 0; i < 14; i++) { const a = r() * 6.283, zz = r() * 2 - 1, q = Math.sqrt(1 - zz * zz); out.push([q * Math.cos(a), q * Math.sin(a), zz, 0.12 + r() * 0.22]); } return out; })();
+function cuePaint(id, u, w, rr, z, lx, ly, lz) {
+  const diff = Math.max(0, u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2]), sh = Math.max(0, u * HALF[0] + w * HALF[1] + z * HALF[2]);
+  const gloss = (c, sp = 1) => c.map(v => Math.min(255, v * (0.32 + 0.8 * diff - 0.1 * rr * rr) + 255 * (Math.pow(sh, 60) * 0.8 + Math.pow(sh, 7) * 0.1) * sp));
+  const matte = c => { const d2 = (u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2] + 0.4) / 1.4; return c.map(v => Math.min(255, v * (0.6 + 0.45 * d2 - 0.12 * rr * rr) + 255 * Math.pow(sh, 20) * 0.12)); };
+  const mix = (a, b, t) => a.map((v, i) => v * (1 - t) + b[i] * t);
+  const th = Math.atan2(ly, lx), n = nz3(lx * 1.6, ly * 1.6, lz * 1.6);
+  switch (id) {
+    case 'blood': { let c = [150, 8, 20]; if (Math.abs(n) < 0.07) c = [70, 0, 8]; else if (n > 0.4) c = [195, 22, 36]; const rim = Math.max(0, (Math.sqrt(rr) - 0.78) / 0.22);
+      return c.map((v, i) => Math.min(255, v * (0.3 + 0.85 * diff) + 255 * (Math.pow(sh, 40) * 1.1 + Math.pow(sh, 6) * 0.12) + [255, 150, 160][i] * rim * rim * 0.75)); }
+    case 'eyeball': { const d = Math.acos(clamp(-lz, -1, 1)); let c;
+      if (d < 0.19) c = [8, 8, 12]; else if (d < 0.47) { const k = 0.65 + 0.35 * Math.sin(Math.atan2(ly, lx) * 26); c = mix([30, 140, 120], [90, 200, 230], (d - 0.19) / 0.28).map(v => v * k); if (d > 0.43) c = c.map(v => v * 0.5); }
+      else { c = [250, 246, 240]; if (d > 0.6 && Math.abs(Math.sin(th * 7 + d * 9 + n * 3)) < 0.045) c = [205, 35, 45]; }
+      return gloss(c, 1.3); }
+    case 'pearl': { const t = lx * 0.6 + ly * 0.4 + lz * 0.3; return gloss([240 + 14 * Math.sin(t * 6), 234 + 14 * Math.sin(t * 6 + 2), 238 + 14 * Math.sin(t * 6 + 4)], 0.8); }
+    case 'smiley': { let c = [255, 214, 60]; if (lz < -0.5) { const ex = 0.24, eyeY = -0.16, er = 0.09; if ((lx - ex) ** 2 + (ly - eyeY) ** 2 < er * er || (lx + ex) ** 2 + (ly - eyeY) ** 2 < er * er) c = [40, 30, 30];
+        const mr = Math.hypot(lx, ly - 0.02); if (ly > 0.1 && mr > 0.28 && mr < 0.37) c = [40, 30, 30]; } return gloss(c); }
+    case 'heart': return gloss(motifHit('hearts', lx, ly, lz) ? [255, 255, 255] : [255, 110, 165]);
+    case 'glass': { const fres = Math.pow(Math.sqrt(rr), 3), spec = Math.pow(sh, 90) * 1.4 + Math.pow(sh, 12) * 0.15; const c = [225, 240, 255].map(v => Math.min(255, v * (0.75 + 0.35 * diff) + 255 * spec + 120 * fres)); c.push(Math.min(1, 0.35 + fres * 0.6 + spec)); return c; }
+    case 'ice': { let c = [190, 228, 250]; if (Math.abs(nz3(lx * 3, ly * 3, lz * 3)) < 0.04) c = [255, 255, 255]; const g = gloss(c, 1.2); g.push(0.9); return g; }
+    case 'baseball': case 'tennis': { const dz = lz - 0.55 * Math.cos(2 * th) * Math.sqrt(Math.max(0, 1 - lz * lz)) * 1.1;
+      if (id === 'tennis') { let c = [205 + n * 20, 232 + n * 15, 60]; if (Math.abs(dz) < 0.05) c = [250, 250, 240]; return matte(c); }
+      let c = [246, 242, 230]; if (Math.abs(dz) < 0.012) c = [200, 196, 186]; else if (Math.abs(dz) > 0.035 && Math.abs(dz) < 0.08 && (((th * 30 / Math.PI) % 1) + 1) % 1 < 0.45) c = [205, 30, 40]; return matte(c); }
+    case 'watermelon': return gloss(Math.sin(Math.atan2(lx, lz) * 7 + ly * 2 + n * 1.5) > 0.25 ? [30, 90, 30] : [80, 165, 60]);
+    case 'chrome': { const sky = w < -0.05 ? 1 : w < 0.12 ? 0.55 : 0.18, env = sky * (0.55 + 0.45 * (1 - rr)) + (w > 0.12 && w < 0.2 ? 0.5 : 0), spec = Math.pow(sh, 80) * 1.2; return [235, 238, 245].map(v => Math.min(255, v * (0.2 + env * 0.95) + 255 * (spec + env * env * 0.25))); }
+    case 'gold': { const sky = w < -0.05 ? 1 : w < 0.12 ? 0.55 : 0.18, env = sky * (0.55 + 0.45 * (1 - rr)) + (w > 0.12 && w < 0.2 ? 0.5 : 0), spec = Math.pow(sh, 80) * 1.2; return [255, 196, 70].map(v => Math.min(255, v * (0.3 + env * 0.85) + 255 * (spec + env * env * 0.15))); }
+    case 'moon': { let c = [178 + n * 25, 178 + n * 25, 184 + n * 25]; for (const [cx, cy, cz, r] of CRATERS) { const dd = Math.acos(clamp(lx * cx + ly * cy + lz * cz, -1, 1)); if (dd < r) { c = c.map(v => v * (dd > r * 0.8 ? 1.15 : 0.72)); break; } } return matte(c); }
+    case 'basketball': { let c = [230 + n * 15, 110, 40]; if (Math.abs(lx) < 0.03 || Math.abs(lz) < 0.03 || Math.abs(Math.abs(ly) - 0.7) < 0.028) c = [25, 18, 15]; return matte(c); }
+    case 'galaxy': { const n1 = (Math.sin(lx * 7.1 + ly * 3.3) + Math.sin(ly * 6.3 - lz * 4.7) + Math.sin(lz * 5.9 + lx * 2.1)) / 3, k = Math.max(0, n1 * 0.9 + 0.25);
+      let c = [10 + 150 * k, 10 + 70 * k, 30 + 230 * k]; const hsh = Math.abs(Math.sin(Math.round(lx * 22) * 12.9898 + Math.round(ly * 22) * 78.233 + Math.round(lz * 22) * 37.719) * 43758.5453) % 1; if (hsh > 0.975) c = [255, 255, 255];
+      return c.map(v => Math.min(255, v * (0.55 + 0.6 * diff) + 255 * Math.pow(sh, 50) * 0.7)); }
+    case 'lava': { const m = nz3(lx * 2.6, ly * 2.6, lz * 2.6); if (Math.abs(m) < 0.08) return [255, 140 + 80 * (0.08 - Math.abs(m)) / 0.08, 40]; return matte([50 + m * 20, 24, 18]); }
+    case 'toxic': { const glow = [120, 255, 60]; let c = n > 0.15 ? glow.map(v => v * 0.75) : [20, 45, 12]; const rim = Math.max(0, (Math.sqrt(rr) - 0.7) / 0.3), hx = u + 0.4, hy = w + 0.45, hl = Math.max(0, 1 - Math.sqrt(hx * hx + hy * hy) / 0.3) * 0.5;
+      return c.map((v, i) => Math.min(255, v + glow[i] * rim * rim + 255 * hl)); }
+    case 'earth': { const e = nz3(lx * 2, ly * 2, lz * 2) + 0.5 * nz3(lx * 5, ly * 5, lz * 5); let c = e > 0.45 ? [200, 180, 110] : e > 0.12 ? [70, 150, 60] : [30, 90, 185]; if (Math.abs(ly) > 0.86) c = [245, 250, 255];
+      if (nz3(lx * 3 + 1, ly * 3, lz * 3 - 1) > 0.45) c = mix(c, [255, 255, 255], 0.65); return gloss(c, 0.6); }
+    case 'skull': { let c = [236, 228, 210]; if (lz < -0.3) { const dark = [25, 18, 16];
+        if ((lx - 0.22) ** 2 / 0.026 + (ly + 0.12) ** 2 / 0.032 < 1 || (lx + 0.22) ** 2 / 0.026 + (ly + 0.12) ** 2 / 0.032 < 1) c = dark;
+        if (ly > 0.05 && ly < 0.22 && Math.abs(lx) < (0.22 - ly) * 0.45) c = dark;
+        if (ly > 0.3 && ly < 0.5 && Math.abs(lx) < 0.24) { c = [245, 240, 226]; if (Math.abs(ly - 0.4) < 0.014 || ((Math.abs(lx) + 0.04) % 0.08) < 0.016 || ly < 0.315 || ly > 0.485 || Math.abs(lx) > 0.225) c = [70, 58, 50]; } } return matte(c); }
+    case 'rainbow': { const hh = ((((ly * 0.5 + 0.5 + lx * 0.08) * 6) % 6) + 6) % 6, f = hh - Math.floor(hh), q = Math.min(5, Math.floor(hh)); const tab = [[255, f * 255, 0], [(1 - f) * 255, 255, 0], [0, 255, f * 255], [0, (1 - f) * 255, 255], [f * 255, 0, 255], [255, 0, (1 - f) * 255]];
+      return gloss(tab[q].map(v => v * 0.8 + 40)); }
+  }
+  return [250, 248, 242];
+}
 function ballPaint(b, u, w, rr, z, lx, ly, lz, st) {
+  if (st.startsWith('cs:')) return cuePaint(st.slice(3), u, w, rr, z, lx, ly, lz);
   const stripe = b.n > 8, idx = b.n === 8 ? 8 : b.n > 8 ? b.n - 8 : b.n;
   const spot = b.n && Math.abs(lz) > 0.82, band = stripe && Math.abs(ly) < 0.52, cueDot = !b.n && (Math.abs(lx) > 0.97 || Math.abs(ly) > 0.97 || Math.abs(lz) > 0.97);
   if (st === 'neon') {
@@ -1388,7 +1465,7 @@ function paintInto(b, img, size, rpx, port, st, hard) {
   }
 }
 function ballSprite(b, rpx, port) {
-  const st = curBalls(), size = Math.ceil(rpx * 2) + 2;
+  const st = b.n === 0 && SV.cueSkin && SV.cueSkin !== 'classic' ? 'cs:' + SV.cueSkin : curBalls(), size = Math.ceil(rpx * 2) + 2;
   if (!b.cv || b.cv.width !== size) { b.cv = document.createElement('canvas'); b.cv.width = b.cv.height = size; b.cx2 = b.cv.getContext('2d'); b.img = b.cx2.createImageData(size, size); b.dirty = true; }
   if (!b.dirty && b.port === port && b.sty === st) return b.cv;
   b.dirty = false; b.port = port; b.sty = st;
@@ -2213,6 +2290,23 @@ function previewBalls(style) {
   [[1, 46], [11, 120], [8, 194]].forEach(([n, cx]) => { const b = newBall(n, 0, 0); b.m = rotate(rotate(rs === 'smiley' ? rotate(ident(), [0, 1, 0], Math.PI) : ident(), [1, 0, 0], -0.45), [0, 1, 0], 0.3); const sp = ballSprite(b, 34, false); x.drawImage(sp, cx - sp.width / 2, 48 - sp.height / 2); });
   SV.balls = save; return (PREV[k] = c.toDataURL());
 }
+function refreshCB() { if (G) G.balls[0].dirty = true; for (const k of Object.keys(PREV)) if (k[0] === 't') delete PREV[k]; }
+function previewCB(id) {
+  const k = 'q' + id; if (PREV[k]) return PREV[k];
+  const save = SV.cueSkin; SV.cueSkin = id;
+  const c = document.createElement('canvas'); c.width = 240; c.height = 96; const x = c.getContext('2d');
+  [[rotate(ident(), [1, 0, 0], -0.25), 80], [rotate(rotate(ident(), [0, 1, 0], 2.2), [1, 0, 0], 0.6), 165]].forEach(([m, cx]) => { const b = newBall(0, 0, 0); b.m = m; const sp = ballSprite(b, 36, false); x.drawImage(sp, cx - sp.width / 2, 48 - sp.height / 2); });
+  SV.cueSkin = save; return (PREV[k] = c.toDataURL());
+}
+function previewCBBig(id) {
+  const k = 'Q' + id; if (PREV[k]) return PREV[k];
+  const save = SV.cueSkin; SV.cueSkin = id;
+  const c = document.createElement('canvas'); c.width = 520; c.height = 150; const x = c.getContext('2d');
+  const g = x.createRadialGradient(260, 75, 20, 260, 75, 300); g.addColorStop(0, '#4cb87a'); g.addColorStop(1, '#1f6a44'); x.fillStyle = g; x.fillRect(0, 0, 520, 150);
+  [[rotate(ident(), [1, 0, 0], -0.25), 190], [rotate(rotate(ident(), [0, 1, 0], 2.2), [1, 0, 0], 0.6), 330]].forEach(([m, cx]) => { x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(cx + 12, 132, 52, 9, 0, 0, 7); x.fill();
+    const b = newBall(0, 0, 0); b.m = m; const sp = ballSprite(b, 58, false); x.drawImage(sp, cx - sp.width / 2, 70 - sp.height / 2); });
+  SV.cueSkin = save; return (PREV[k] = c.toDataURL());
+}
 function previewCue(style) {
   const k = 'c' + style; if (PREV[k]) return PREV[k];
   const c = document.createElement('canvas'); c.width = 240; c.height = 60; const x = c.getContext('2d');
@@ -2243,15 +2337,23 @@ function buyCue(id) {
 }
 function openCustomize(tab) {
   const ov = document.createElement('div'); ov.className = 'ov';
-  let cur = tab || 'table', pick = null;
+  let cur = tab || 'table', pick = null, pickB = null;
   TRY_CUE = null;
-  const tabs = [['table', 'Table'], ['balls', 'Balls'], ['cue', 'Cue'], ['cloth', 'Cloth']];
+  const tabs = [['table', 'Table'], ['balls', 'Balls'], ['cueball', 'Cue ball'], ['cue', 'Cue'], ['cloth', 'Cloth']];
   const draw = () => {
     let grid = '';
     const tile = ([k, n]) => `<button class="opt2${SV.style === k ? ' on' : ''}" data-k="style" data-v="${k}"><img src="${previewTable(k)}" alt="" loading="lazy"><span>${n}${TABLE_X[k] ? ' <i>own cloth</i>' : ''}</span></button>`;
     if (cur === 'table') grid = `<h4 class="osec">Cozy</h4>` + TABLE_STYLES.filter(t => COZY_TABLES.includes(t[0])).map(tile).join('') + `<h4 class="osec">Light</h4>` + TABLE_STYLES.filter(t => LIGHT_TABLES.includes(t[0])).map(tile).join('') + `<h4 class="osec">Dark</h4>` + TABLE_STYLES.filter(t => !LIGHT_TABLES.includes(t[0]) && !COZY_TABLES.includes(t[0])).map(tile).join('');
     if (cur === 'balls') { const bt = ([k, n]) => `<button class="opt2${SV.balls === k ? ' on' : ''}" data-k="balls" data-v="${k}"><img src="${previewBalls(k)}" alt="" loading="lazy"><span>${n}</span></button>`;
       grid = bt(['match', `Match table ✦ <i>${esc((TABLE_STYLES.find(t => t[0] === SV.style) || ['', ''])[1])}</i>`]) + `<h4 class="osec">Classic</h4>` + BALL_STYLES.map(bt).join('') + `<h4 class="osec">Themed</h4>` + Object.keys(TB).map(k => bt(['t:' + k, TB[k].n])).join(''); }
+    if (cur === 'cueball') {
+      const sel = CB_SHOP.find(c => c[0] === pickB) || CB_SHOP.find(c => c[0] === SV.cueSkin) || CB_SHOP[0];
+      const [id, name, rar, cost] = sel, owned = cbOwned(id), eq = SV.cueSkin === id, can = tickets() >= cost;
+      grid = `<div class="cuebig"><img src="${previewCBBig(id)}" alt=""><div class="cuerow"><div><b>${name}</b> <span class="rar" style="color:${RARITY[rar][1]};border-color:${RARITY[rar][1]}">${RARITY[rar][0]}</span></div>
+        <div class="cuebtns">${owned ? (eq ? `<button class="btn alt" disabled>Equipped</button>` : `<button class="btn" data-cb="equip" data-id="${id}">Equip</button>`) : `<button class="btn${can ? '' : ' poor'}" data-cb="buy" data-id="${id}">🎟 ${cost}</button>`}</div></div>
+        ${!owned && !can ? `<small class="need">You need ${cost - tickets()} more tickets</small>` : ''}</div>`
+        + CB_SHOP.map(([k, n, r, c]) => `<button class="opt2 cbt${k === id ? ' on' : ''}${SV.cueSkin === k ? ' eq' : ''}" data-pickb="${k}"><img src="${previewCB(k)}" alt="" loading="lazy"><span>${n}</span><em style="color:${RARITY[r][1]}">${SV.cueSkin === k ? '✓ Equipped' : cbOwned(k) ? (c ? 'Owned' : 'Free') : '🎟 ' + c}</em></button>`).join('');
+    }
     if (cur === 'cue') {
       const sel = CUE_SHOP.find(c => c[0] === pick) || CUE_SHOP.find(c => c[0] === SV.cue) || CUE_SHOP[0];
       const [id, name, rar, cost] = sel, owned = cueOwned(id), eq = SV.cue === id, can = tickets() >= cost;
@@ -2270,6 +2372,9 @@ function openCustomize(tab) {
     if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); return; }
     if (!t) return;
     if (t.dataset.tab) { cur = t.dataset.tab; draw(); return; }
+    if (t.dataset.pickb) { pickB = t.dataset.pickb; if (cbOwned(pickB)) { SV.cueSkin = pickB; save(); refreshCB(); } draw(); ov.querySelector('.ogrid').scrollTop = 0; return; }
+    if (t.dataset.cb === 'equip') { SV.cueSkin = t.dataset.id; save(); refreshCB(); draw(); return; }
+    if (t.dataset.cb === 'buy') { const it = CB_SHOP.find(c => c[0] === t.dataset.id), p2 = AR && AR.profile(); if (!p2) toast('Shop unavailable', 'bad'); else if (p2.tickets < it[3]) toast(`You need ${it[3] - p2.tickets} more tickets`, 'bad'); else { p2.tickets -= it[3]; p2.owned.push('cb_' + it[0]); AR.saveProfile(p2); SV.cueSkin = it[0]; save(); refreshCB(); sound('win'); } draw(); return; }
     if (t.dataset.pick) { pick = t.dataset.pick; draw(); ov.querySelector('.ogrid').scrollTop = 0; return; }
     if (t.dataset.cue === 'equip') { SV.cue = t.dataset.id; save(); draw(); return; }
     if (t.dataset.cue === 'buy') { const r = buyCue(t.dataset.id); if (r.ok) { SV.cue = t.dataset.id; save(); sound('win'); } else toast(r.msg, 'bad'); draw(); return; }

@@ -30,6 +30,9 @@ Tap to mine, sell ores, upgrade your gear and drill toward the planet core.
 
 ## 8 Ball
 
+- Cue ball skins (Customize → Cue ball): 21 skins in `CB_SHOP` painted by `cuePaint` (Blood and Classic free, others 80–300 tickets, owned as `cb_<id>`). `SV.cueSkin`.
+- Vampire table is a coffin: `themedTable` takes an `outline` (custom rail shape), `capArt` and `topArt`.
+
 - Called pocket: on the 8 you tap a pocket to call it (`G.call8`); the 8 in another pocket loses. Bots call the pocket of the line they're playing.
 - Ball sets: 9 classic + 23 themed sets (`TB`: palette, finish, rolling pattern) that match the themed tables. "Match table" (`SV.balls = 'match'`, default) picks the set that goes with the current table.
 
