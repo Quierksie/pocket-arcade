@@ -163,20 +163,22 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)); } catc
 // =====================================================================
 // TABLE GEOMETRY (metres). Play area is [0,L] x [0,W] measured to the cushion noses.
 // =====================================================================
-const L = 2.54, W = 1.27, R = 0.028575, D = 2 * R;
-const CM = 0.088;            // corner pocket: cushion tip distance from the corner
-const SM = 0.066;            // side pocket: half mouth
-const CUSH = 0.045;          // cushion rubber depth
+// A 7 ft bar table with game-sized balls (a ball is ~1/28 of the table length, like mobile pool games).
+// K scales the pocket / cushion shapes, which were tuned for the real-size ball.
+const L = 2.0, W = 1.0, R = 0.036, D = 2 * R, K = R / 0.028575;
+const CM = 0.088 * K;        // corner pocket: cushion tip distance from the corner
+const SM = 0.066 * K;        // side pocket: half mouth
+const CUSH = 0.045 * K;      // cushion rubber depth
 const RAIL = 0.08;           // rail width
 const BORDER = CUSH + RAIL;
 const POCKETS = [
-  { x: -0.028, y: -0.028, r: 0.058, side: false }, { x: L / 2, y: -0.040, r: 0.052, side: true }, { x: L + 0.028, y: -0.028, r: 0.058, side: false },
-  { x: -0.028, y: W + 0.028, r: 0.058, side: false }, { x: L / 2, y: W + 0.040, r: 0.052, side: true }, { x: L + 0.028, y: W + 0.028, r: 0.058, side: false },
+  { x: -0.028 * K, y: -0.028 * K, r: 0.058 * K, side: false }, { x: L / 2, y: -0.040 * K, r: 0.052 * K, side: true }, { x: L + 0.028 * K, y: -0.028 * K, r: 0.058 * K, side: false },
+  { x: -0.028 * K, y: W + 0.028 * K, r: 0.058 * K, side: false }, { x: L / 2, y: W + 0.040 * K, r: 0.052 * K, side: true }, { x: L + 0.028 * K, y: W + 0.028 * K, r: 0.058 * K, side: false },
 ];
 // aim points a little inside each pocket mouth (used by the bots)
 const AIMPTS = [
-  { x: 0.012, y: 0.012 }, { x: L / 2, y: -0.012 }, { x: L - 0.012, y: 0.012 },
-  { x: 0.012, y: W - 0.012 }, { x: L / 2, y: W + 0.012 }, { x: L - 0.012, y: W - 0.012 },
+  { x: 0.012 * K, y: 0.012 * K }, { x: L / 2, y: -0.012 * K }, { x: L - 0.012 * K, y: 0.012 * K },
+  { x: 0.012 * K, y: W - 0.012 * K }, { x: L / 2, y: W + 0.012 * K }, { x: L - 0.012 * K, y: W - 0.012 * K },
 ];
 // cushion segments (noses + pocket jaws); balls bounce off these, endpoints included
 const SEGS = [];
@@ -184,12 +186,12 @@ const SEGS = [];
   const add = (a, b, c, d) => SEGS.push({ ax: a, ay: b, bx: c, by: d });
   for (const [y, s] of [[0, -1], [W, 1]]) {
     add(CM, y, L / 2 - SM, y); add(L / 2 + SM, y, L - CM, y);
-    add(CM, y, CM - 0.03, y + s * 0.055); add(L - CM, y, L - CM + 0.03, y + s * 0.055);         // corner jaws
-    add(L / 2 - SM, y, L / 2 - SM + 0.006, y + s * 0.05); add(L / 2 + SM, y, L / 2 + SM - 0.006, y + s * 0.05); // side jaws
+    add(CM, y, CM - 0.03 * K, y + s * 0.055 * K); add(L - CM, y, L - CM + 0.03 * K, y + s * 0.055 * K);         // corner jaws
+    add(L / 2 - SM, y, L / 2 - SM + 0.006 * K, y + s * 0.05 * K); add(L / 2 + SM, y, L / 2 + SM - 0.006 * K, y + s * 0.05 * K); // side jaws
   }
   for (const [x, s] of [[0, -1], [L, 1]]) {
     add(x, CM, x, W - CM);
-    add(x, CM, x + s * 0.055, CM - 0.03); add(x, W - CM, x + s * 0.055, W - CM + 0.03);
+    add(x, CM, x + s * 0.055 * K, CM - 0.03 * K); add(x, W - CM, x + s * 0.055 * K, W - CM + 0.03 * K);
   }
 })();
 const FOOT = { x: L * 0.75, y: W / 2 }, HEAD = { x: L * 0.25, y: W / 2 };
@@ -199,7 +201,7 @@ const FOOT = { x: L * 0.75, y: W / 2 }, HEAD = { x: L * 0.25, y: W / 2 };
 // =====================================================================
 const DT_LIVE = 1 / 720, DT = DT_LIVE;
 const E_BALL = 0.95, E_CUSH = 0.78, DECEL = 0.13, SLIDE = 1.9, STOP = 0.01, DT_PLAN = 1 / 360;
-const VMAX = 7.6;                       // fastest shot, m/s
+const VMAX = 7.0;                       // fastest shot, m/s
 const speedFor = p => 0.25 + (VMAX - 0.25) * Math.pow(p, 1.25);
 const COLORS = [[250, 248, 242], [255, 196, 46], [52, 108, 220], [236, 74, 66], [134, 84, 196], [255, 140, 52], [38, 160, 100], [160, 56, 60], [40, 38, 46]];
 const colOf = n => COLORS[n === 8 ? 8 : n > 8 ? n - 8 : n];
@@ -299,7 +301,7 @@ function step(bs, ev, fx, spinVisual, dt) {
   // cushions + pockets
   for (let i = 0; i < n; i++) {
     const b = bs[i]; if (!b.on) continue;
-    const near = b.x < 0.13 || b.x > L - 0.13 || b.y < 0.13 || b.y > W - 0.13;
+    const near = b.x < 0.15 || b.x > L - 0.15 || b.y < 0.15 || b.y > W - 0.15;
     if (!near) continue;
     if (b.vx || b.vy) {
       for (const s of SEGS) {
@@ -324,7 +326,7 @@ function step(bs, ev, fx, spinVisual, dt) {
     }
     for (let p = 0; p < 6; p++) {
       const P = POCKETS[p], dx = b.x - P.x, dy = b.y - P.y;
-      if (dx * dx + dy * dy < P.r * P.r || b.x < -0.05 || b.x > L + 0.05 || b.y < -0.05 || b.y > W + 0.05) {
+      if (dx * dx + dy * dy < P.r * P.r || b.x < -0.05 * K || b.x > L + 0.05 * K || b.y < -0.05 * K || b.y > W + 0.05 * K) {
         let pp = p;
         if (dx * dx + dy * dy >= P.r * P.r) { let best = 9; POCKETS.forEach((Q, k) => { const e = Math.hypot(b.x - Q.x, b.y - Q.y); if (e < best) { best = e; pp = k; } }); }
         b.on = false; const sp = Math.hypot(b.vx, b.vy); b.vx = b.vy = 0;
@@ -620,8 +622,8 @@ function drawTable() {
   x.fillStyle = 'rgba(255,255,255,.35)'; for (const p of [FOOT, HEAD]) { x.beginPath(); x.arc(p.x, p.y, 0.009, 0, 7); x.fill(); }
   // pockets: soft dark circles with a cloth-coloured ring
   for (const P of POCKETS) {
-    const pr = P.side ? 0.06 : 0.066;
-    x.fillStyle = felt[2]; x.beginPath(); x.arc(P.x, P.y, pr + 0.014, 0, 7); x.fill();
+    const pr = (P.side ? 0.05 : 0.056) * K;
+    x.fillStyle = felt[2]; x.beginPath(); x.arc(P.x, P.y, pr + 0.011 * K, 0, 7); x.fill();
     const pg = x.createRadialGradient(P.x, P.y - pr * 0.25, pr * 0.2, P.x, P.y, pr);
     pg.addColorStop(0, '#120c09'); pg.addColorStop(1, '#2a1d16');
     x.fillStyle = pg; x.beginPath(); x.arc(P.x, P.y, pr, 0, 7); x.fill();
@@ -783,9 +785,9 @@ function drawCue() {
   const c = G.balls[0], [cx, cy] = T(c.x, c.y), [dx, dy] = TD(Math.cos(AIM), Math.sin(AIM)), S = VIEW.S;
   let pull = pullShow;
   if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
-  const gap = R * S * 1.25 + pull * 0.32 * S, len = 1.45 * S;
+  const gap = R * S * 1.25 + pull * 0.28 * S, len = 1.2 * S;
   const tipX = cx - dx * gap, tipY = cy - dy * gap, endX = tipX - dx * len, endY = tipY - dy * len;
-  const px = -dy, py = dx, w0 = 0.0065 * S, w1 = 0.016 * S;
+  const px = -dy, py = dx, w0 = 0.008 * S, w1 = 0.018 * S;
   // soft shadow
   ctx.lineCap = 'round';
   ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = w1 * 2.2; ctx.beginPath(); ctx.moveTo(tipX + 5, tipY + 8); ctx.lineTo(endX + 5, endY + 8); ctx.stroke();
