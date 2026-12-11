@@ -167,7 +167,7 @@ const L = 2.54, W = 1.27, R = 0.028575, D = 2 * R;
 const CM = 0.088;            // corner pocket: cushion tip distance from the corner
 const SM = 0.066;            // side pocket: half mouth
 const CUSH = 0.045;          // cushion rubber depth
-const RAIL = 0.10;           // wooden rail width
+const RAIL = 0.08;           // rail width
 const BORDER = CUSH + RAIL;
 const POCKETS = [
   { x: -0.028, y: -0.028, r: 0.058, side: false }, { x: L / 2, y: -0.040, r: 0.052, side: true }, { x: L + 0.028, y: -0.028, r: 0.058, side: false },
@@ -201,7 +201,7 @@ const DT_LIVE = 1 / 720, DT = DT_LIVE;
 const E_BALL = 0.95, E_CUSH = 0.78, DECEL = 0.13, SLIDE = 1.9, STOP = 0.01, DT_PLAN = 1 / 360;
 const VMAX = 7.6;                       // fastest shot, m/s
 const speedFor = p => 0.25 + (VMAX - 0.25) * Math.pow(p, 1.25);
-const COLORS = [[247, 244, 236], [245, 190, 0], [24, 72, 182], [212, 38, 30], [92, 40, 140], [240, 112, 16], [16, 120, 72], [128, 26, 30], [20, 20, 22]];
+const COLORS = [[250, 248, 242], [255, 196, 46], [52, 108, 220], [236, 74, 66], [134, 84, 196], [255, 140, 52], [38, 160, 100], [160, 56, 60], [40, 38, 46]];
 const colOf = n => COLORS[n === 8 ? 8 : n > 8 ? n - 8 : n];
 const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 const groupOf = n => n === 8 ? 'eight' : n < 8 ? 'solid' : 'stripe';
@@ -543,7 +543,7 @@ function canPlace(bs, x, y, kitchen) {
 const cv = $('cv'), ctx = cv.getContext('2d');
 let VIEW = { S: 100, ox: 0, oy: 0, port: false, dpr: 1, w: 0, h: 0 };
 let tableCanvas = null;
-const FELTS = { green: ['#2a8c57', '#1a6a40', '#155635'], blue: ['#2d6fb0', '#1f5288', '#17416c'], red: ['#a8323a', '#842229', '#661a20'], purple: ['#6a3aa0', '#512a7e', '#3f2063'], teal: ['#1f8f8a', '#17706c', '#115853'] };
+const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'] };
 function layout() {
   const st = $('stage').getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1);
   VIEW.dpr = dpr; VIEW.w = st.width; VIEW.h = st.height;
@@ -590,71 +590,54 @@ function tableTransform(c) {
 }
 function drawTable() {
   const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
-  const x = c.getContext('2d'), S = VIEW.S, felt = FELTS[SV.felt] || FELTS.green;
+  const x = c.getContext('2d'), felt = FELTS[SV.felt] || FELTS.green, B = BORDER;
   tableTransform(x);
-  const B = BORDER;
-  // drop shadow under the whole table
-  x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 30 * VIEW.dpr; x.shadowOffsetY = 10 * VIEW.dpr;
-  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.fillStyle = '#3a2214'; x.fill(); x.restore();
-  // wood rail
+  // soft drop shadow
+  x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 28 * VIEW.dpr; x.shadowOffsetY = 12 * VIEW.dpr;
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.1); x.fillStyle = '#7a4c30'; x.fill(); x.restore();
+  // rail: one warm colour with a gentle top-to-bottom shade
   let g = x.createLinearGradient(0, -B, 0, W + B);
-  g.addColorStop(0, '#6b3c1f'); g.addColorStop(0.06, '#4a2814'); g.addColorStop(0.94, '#4a2814'); g.addColorStop(1, '#2e180b');
-  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.fillStyle = g; x.fill();
-  // wood grain
-  x.save(); rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.clip();
-  for (let i = 0; i < 90; i++) { x.strokeStyle = `rgba(${Math.random() < .5 ? '255,210,160' : '20,8,2'},${0.03 + Math.random() * 0.04})`; x.lineWidth = 0.002 + Math.random() * 0.004; x.beginPath(); const yy = -B + Math.random() * (W + 2 * B); x.moveTo(-B, yy); x.bezierCurveTo(L * .3, yy + (Math.random() - .5) * .03, L * .7, yy + (Math.random() - .5) * .03, L + B, yy + (Math.random() - .5) * .02); x.stroke(); }
+  g.addColorStop(0, '#9a6444'); g.addColorStop(1, '#7a4c30');
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.1); x.fillStyle = g; x.fill();
+  // soft lighter lip along the top edge of the rail
+  x.lineWidth = 0.012; x.strokeStyle = 'rgba(255,225,195,.16)'; rrect(x, -B + 0.008, -B + 0.008, L + 2 * B - 0.016, W + 2 * B - 0.016, 0.092); x.stroke();
+  // cloth (cushions are just a slightly darker band of the same cloth)
+  rrect(x, -CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH, 0.03); x.fillStyle = felt[2]; x.fill();
+  x.save(); rrect(x, -CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH, 0.03); x.clip();
+  g = x.createRadialGradient(L / 2, W / 2, 0.2, L / 2, W / 2, L * 0.7);
+  g.addColorStop(0, felt[0]); g.addColorStop(1, felt[1]);
+  x.fillStyle = g; x.fillRect(0, 0, L, W);
+  // play-area edge: a soft inner shadow under the cushions
+  x.strokeStyle = 'rgba(0,0,0,.10)'; x.lineWidth = 0.02; x.strokeRect(0, 0, L, W);
   x.restore();
-  // rail top highlight + inner bevel
-  x.lineWidth = 0.006; x.strokeStyle = 'rgba(255,220,170,.18)'; rrect(x, -B + .004, -B + .004, L + 2 * B - .008, W + 2 * B - .008, 0.065); x.stroke();
-  x.fillStyle = '#1c0e06'; x.fillRect(-CUSH - 0.008, -CUSH - 0.008, L + 2 * CUSH + 0.016, W + 2 * CUSH + 0.016);
-  // felt
-  g = x.createRadialGradient(L / 2, W / 2, 0.1, L / 2, W / 2, L * 0.62);
-  g.addColorStop(0, felt[0]); g.addColorStop(0.7, felt[1]); g.addColorStop(1, felt[2]);
-  x.fillStyle = g; x.fillRect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH);
-  // felt texture
-  const noise = document.createElement('canvas'); noise.width = noise.height = 128; const nx = noise.getContext('2d'), id = nx.createImageData(128, 128);
-  for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 14; }
-  nx.putImageData(id, 0, 0);
-  x.save(); x.beginPath(); x.rect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH); x.clip(); x.globalCompositeOperation = 'overlay';
-  const pat = x.createPattern(noise, 'repeat'); x.fillStyle = pat; x.setTransform(VIEW.dpr, 0, 0, VIEW.dpr, 0, 0); x.fillRect(0, 0, VIEW.w, VIEW.h); x.restore();
-  tableTransform(x);
-  // head string + spots
-  x.strokeStyle = 'rgba(255,255,255,.10)'; x.lineWidth = 0.004; x.beginPath(); x.moveTo(L / 4, 0); x.lineTo(L / 4, W); x.stroke();
-  x.fillStyle = 'rgba(255,255,255,.28)'; for (const p of [FOOT, HEAD]) { x.beginPath(); x.arc(p.x, p.y, 0.008, 0, 7); x.fill(); }
-  // cushions (rubber with a lit nose line)
-  const cushPoly = pts => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
-  const cushions = [];
-  for (const [y, s] of [[0, -1], [W, 1]]) {
-    cushions.push([[CM, y], [L / 2 - SM, y], [L / 2 - SM + 0.005 * 1, y + s * CUSH], [CM - 0.0245, y + s * CUSH]]);
-    cushions.push([[L / 2 + SM, y], [L - CM, y], [L - CM + 0.0245, y + s * CUSH], [L / 2 + SM - 0.005, y + s * CUSH]]);
-  }
-  for (const [xx, s] of [[0, -1], [L, 1]]) cushions.push([[xx, CM], [xx, W - CM], [xx + s * CUSH, W - CM + 0.0245], [xx + s * CUSH, CM - 0.0245]]);
-  for (const c2 of cushions) { cushPoly(c2); x.fillStyle = felt[2]; x.fill(); }
-  x.lineWidth = 0.004; x.strokeStyle = 'rgba(255,255,255,.16)';
-  for (const c2 of cushions) { x.beginPath(); x.moveTo(c2[0][0], c2[0][1]); x.lineTo(c2[1][0], c2[1][1]); x.stroke(); }
-  x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 0.003;
-  for (const c2 of cushions) { x.beginPath(); x.moveTo(c2[2][0], c2[2][1]); x.lineTo(c2[3][0], c2[3][1]); x.stroke(); }
-  // pockets
+  // cushion noses: rounded light line, cut at the pockets
+  x.lineCap = 'round'; x.lineWidth = 0.006; x.strokeStyle = 'rgba(255,255,255,.22)';
+  const nose = (a, b, c2, d) => { x.beginPath(); x.moveTo(a, b); x.lineTo(c2, d); x.stroke(); };
+  for (const y of [0, W]) { nose(CM, y, L / 2 - SM, y); nose(L / 2 + SM, y, L - CM, y); }
+  for (const xx of [0, L]) nose(xx, CM, xx, W - CM);
+  // head string + spots, very light
+  x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 0.005; x.beginPath(); x.moveTo(L / 4, 0.02); x.lineTo(L / 4, W - 0.02); x.stroke();
+  x.fillStyle = 'rgba(255,255,255,.35)'; for (const p of [FOOT, HEAD]) { x.beginPath(); x.arc(p.x, p.y, 0.009, 0, 7); x.fill(); }
+  // pockets: soft dark circles with a cloth-coloured ring
   for (const P of POCKETS) {
-    const pr = P.side ? 0.062 : 0.07;
-    x.fillStyle = '#0b0705'; x.beginPath(); x.arc(P.x, P.y, pr + 0.012, 0, 7); x.fill();
-    const pg = x.createRadialGradient(P.x, P.y, 0, P.x, P.y, pr);
-    pg.addColorStop(0, '#000'); pg.addColorStop(0.75, '#060403'); pg.addColorStop(1, '#2a1a10');
+    const pr = P.side ? 0.06 : 0.066;
+    x.fillStyle = felt[2]; x.beginPath(); x.arc(P.x, P.y, pr + 0.014, 0, 7); x.fill();
+    const pg = x.createRadialGradient(P.x, P.y - pr * 0.25, pr * 0.2, P.x, P.y, pr);
+    pg.addColorStop(0, '#120c09'); pg.addColorStop(1, '#2a1d16');
     x.fillStyle = pg; x.beginPath(); x.arc(P.x, P.y, pr, 0, 7); x.fill();
-    x.strokeStyle = 'rgba(255,220,170,.12)'; x.lineWidth = 0.004; x.beginPath(); x.arc(P.x, P.y, pr + 0.006, 0, 7); x.stroke();
   }
-  // diamonds
-  x.fillStyle = '#e8dcc2';
-  const dia = (px, py) => { x.save(); x.translate(px, py); x.rotate(Math.PI / 4); x.fillRect(-0.007, -0.007, 0.014, 0.014); x.restore(); };
-  const mid = CUSH + RAIL * 0.55;
-  for (let k = 1; k < 8; k++) if (k !== 4) { dia(L * k / 8, -mid); dia(L * k / 8, W + mid); }
-  for (let k = 1; k < 4; k++) { dia(-mid, W * k / 4); dia(L + mid, W * k / 4); }
+  // markers: little round dots on the rail
+  x.fillStyle = 'rgba(255,236,205,.55)';
+  const dot = (px, py) => { x.beginPath(); x.arc(px, py, 0.008, 0, 7); x.fill(); };
+  const mid = CUSH + RAIL * 0.5;
+  for (let k = 1; k < 8; k++) if (k !== 4) { dot(L * k / 8, -mid); dot(L * k / 8, W + mid); }
+  for (let k = 1; k < 4; k++) { dot(-mid, W * k / 4); dot(L + mid, W * k / 4); }
   return c;
 }
 function rrect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
 
 // ---- shaded, rolling balls: drawn pixel by pixel into a small sprite ----
-const LIGHT = (() => { const v = [-0.42, -0.55, -0.72], l = Math.hypot(...v); return v.map(a => a / l); })();
+const LIGHT = (() => { const v = [-0.35, -0.45, -0.82], l = Math.hypot(...v); return v.map(a => a / l); })();
 const HALF = (() => { const v = [LIGHT[0], LIGHT[1], LIGHT[2] - 1], l = Math.hypot(...v); return v.map(a => a / l); })();
 function ballSprite(b, rpx, port) {
   const size = Math.ceil(rpx * 2) + 2;
@@ -669,14 +652,15 @@ function ballSprite(b, rpx, port) {
     const nx = port ? w : u, ny = port ? -u : w;
     const lx = M[0] * nx + M[3] * ny + M[6] * z, ly = M[1] * nx + M[4] * ny + M[7] * z, lz = M[2] * nx + M[5] * ny + M[8] * z;
     let col;
-    if (b.n === 0) col = (Math.abs(lx) > 0.965 || Math.abs(ly) > 0.965 || Math.abs(lz) > 0.965) ? [196, 40, 44] : base;
-    else if (Math.abs(lz) > 0.86) col = [246, 243, 234];
-    else if (stripe) col = Math.abs(ly) < 0.5 ? base : [246, 243, 234];
+    if (b.n === 0) col = (Math.abs(lx) > 0.97 || Math.abs(ly) > 0.97 || Math.abs(lz) > 0.97) ? [236, 90, 90] : base;
+    else if (Math.abs(lz) > 0.82) col = [252, 250, 245];
+    else if (stripe) col = Math.abs(ly) < 0.52 ? base : [252, 250, 245];
     else col = base;
-    const diff = Math.max(0, u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2]);
-    const sh = Math.max(0, u * HALF[0] + w * HALF[1] + z * HALF[2]);
-    const spec = Math.pow(sh, 70) * 0.95 + Math.pow(sh, 9) * 0.10;
-    const k = 0.30 + 0.78 * diff;
+    // soft "toy" shading: wrapped light, a gentle darker edge and one soft highlight blob
+    const diff = (u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2] + 0.6) / 1.6;
+    const hx = u + 0.36, hy = w + 0.42, hd = Math.sqrt(hx * hx + hy * hy);
+    const spec = Math.pow(Math.max(0, 1 - hd / 0.42), 2) * 0.42;
+    const k = 0.78 + 0.26 * diff - 0.14 * rr * rr;
     const a = clamp((1 - Math.sqrt(rr)) * rpx + 0.6, 0, 1);
     d[o] = Math.min(255, col[0] * k + 255 * spec); d[o + 1] = Math.min(255, col[1] * k + 255 * spec); d[o + 2] = Math.min(255, col[2] * k + 255 * spec); d[o + 3] = a * 255;
   }
@@ -689,7 +673,7 @@ function ballSprite(b, rpx, port) {
       let ax = M[0], ay = M[3]; if (port) [ax, ay] = [-ay, ax];
       const k = Math.sqrt(-sz), x = b.cx2;
       x.save(); x.translate(c + sx * rpx * 0.98, c + sy * rpx * 0.98); x.rotate(Math.atan2(ay, ax) * sgn); x.scale(k, k);
-      x.fillStyle = 'rgba(17,17,17,.92)'; x.font = `900 ${Math.round(rpx * (b.n > 9 ? 0.56 : 0.66))}px Nunito, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = '#2a2630'; x.font = `900 ${Math.round(rpx * (b.n > 9 ? 0.6 : 0.72))}px Nunito, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillText(String(b.n), 0, rpx * 0.04); x.restore();
     }
   }
@@ -722,7 +706,7 @@ function frame() {
     const sc = 1 - k * 0.45; ctx.drawImage(sp, x - sp.width / 2 * sc / d, y - sp.height / 2 * sc / d, sp.width * sc / d, sp.height * sc / d); ctx.globalAlpha = 1;
   }
   // shadows
-  for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.22, y + rpx * 0.3, rpx * 1.02, rpx * 0.9, 0, 0, 7); ctx.fill(); }
+  for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); const sg = ctx.createRadialGradient(x + rpx * 0.15, y + rpx * 0.25, 0, x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25); sg.addColorStop(0, 'rgba(0,0,0,.30)'); sg.addColorStop(0.6, 'rgba(0,0,0,.16)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25, 0, 7); ctx.fill(); }
   // aim guide (under the balls)
   const showAim = G.phase === 'aim' && G.balls[0].on && (!curBot() || G.botAim);
   if (showAim) drawGuide();
@@ -763,10 +747,10 @@ function drawGuide() {
   const c = G.balls[0], g = rayGuide(G.balls, c.x, c.y, AIM), rpx = R * VIEW.S;
   const [ax, ay] = T(c.x, c.y), [bx, by] = T(g.x, g.y);
   ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2.4; ctx.setLineDash([1, 7]);
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
   // ghost ball
-  ctx.beginPath(); ctx.arc(bx, by, rpx, 0, 7); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.beginPath(); ctx.arc(bx, by, rpx, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; ctx.stroke();
   const long = SV.guide === 'long';
   if (g.ball) {
     const me = G.players[G.turn], wrong = !legalFirst(me, g.ball.n);
@@ -778,7 +762,7 @@ function drawGuide() {
     const nx = (g.ball.x - g.x) / D, ny = (g.ball.y - g.y) / D, cos = Math.cos(AIM) * nx + Math.sin(AIM) * ny;
     const len = (long ? 0.9 : 0.28) * Math.max(0.15, cos);
     const [ox, oy] = T(g.ball.x, g.ball.y), [ex, ey] = T(g.ball.x + nx * len, g.ball.y + ny * len);
-    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();
     // cue ball deflection (tangent line)
     let tx = Math.cos(AIM) - cos * nx, ty = Math.sin(AIM) - cos * ny; const tl = Math.hypot(tx, ty);
     if (tl > 0.05) { tx /= tl; ty /= tl; const l2 = (long ? 0.5 : 0.16) * tl; const [fx, fy] = T(g.x + tx * l2, g.y + ty * l2); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(fx, fy); ctx.stroke(); }
@@ -802,16 +786,21 @@ function drawCue() {
   const gap = R * S * 1.25 + pull * 0.32 * S, len = 1.45 * S;
   const tipX = cx - dx * gap, tipY = cy - dy * gap, endX = tipX - dx * len, endY = tipY - dy * len;
   const px = -dy, py = dx, w0 = 0.0065 * S, w1 = 0.016 * S;
-  // shadow
-  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath();
-  ctx.moveTo(tipX + px * w0 + 6, tipY + py * w0 + 9); ctx.lineTo(endX + px * w1 + 6, endY + py * w1 + 9); ctx.lineTo(endX - px * w1 + 6, endY - py * w1 + 9); ctx.lineTo(tipX - px * w0 + 6, tipY - py * w0 + 9); ctx.fill();
-  const seg = (a, b, col) => { const w = t => w0 + (w1 - w0) * t; ctx.beginPath(); ctx.moveTo(tipX - dx * len * a + px * w(a), tipY - dy * len * a + py * w(a)); ctx.lineTo(tipX - dx * len * b + px * w(b), tipY - dy * len * b + py * w(b)); ctx.lineTo(tipX - dx * len * b - px * w(b), tipY - dy * len * b - py * w(b)); ctx.lineTo(tipX - dx * len * a - px * w(a), tipY - dy * len * a - py * w(a)); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); };
-  const lg = ctx.createLinearGradient(tipX + px * w1, tipY + py * w1, tipX - px * w1, tipY - py * w1);
-  lg.addColorStop(0, '#b98c55'); lg.addColorStop(0.45, '#f3dcae'); lg.addColorStop(1, '#a87b46');
-  seg(0, 0.012, '#3f7bd8'); seg(0.012, 0.03, '#f7f3ea'); seg(0.03, 0.62, lg);
-  const dg = ctx.createLinearGradient(tipX + px * w1, tipY + py * w1, tipX - px * w1, tipY - py * w1);
-  dg.addColorStop(0, '#2a140a'); dg.addColorStop(0.45, '#6b3a1e'); dg.addColorStop(1, '#22100a');
-  seg(0.62, 0.7, dg); seg(0.7, 0.93, '#191919'); seg(0.93, 0.95, '#c9a24a'); seg(0.95, 1, '#2a140a');
+  // soft shadow
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = w1 * 2.2; ctx.beginPath(); ctx.moveTo(tipX + 5, tipY + 8); ctx.lineTo(endX + 5, endY + 8); ctx.stroke();
+  // flat colour bands, rounded at both ends
+  const band = (a, b, col, wa, wb) => {
+    const w = t => w0 + (w1 - w0) * t;
+    ctx.strokeStyle = col; ctx.lineWidth = (wa != null ? wa : w((a + b) / 2)) * 2;
+    ctx.beginPath(); ctx.moveTo(tipX - dx * len * a, tipY - dy * len * a); ctx.lineTo(tipX - dx * len * b, tipY - dy * len * b); ctx.stroke();
+  };
+  band(0.03, 0.6, '#f3dcae'); band(0.6, 0.72, '#b8723f'); band(0.72, 0.995, '#7a3f22');
+  band(0.74, 0.8, '#3b3540');
+  band(0.012, 0.03, '#fbf7ee', w0 * 1.02); band(0, 0.012, '#5a9be6', w0);
+  // a soft light stripe along the shaft
+  ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = Math.max(1, w0 * 0.6);
+  ctx.beginPath(); ctx.moveTo(tipX - dx * len * 0.05 + px * w0 * 0.35, tipY - dy * len * 0.05 + py * w0 * 0.35); ctx.lineTo(tipX - dx * len * 0.95 + px * w1 * 0.35, tipY - dy * len * 0.95 + py * w1 * 0.35); ctx.stroke();
 }
 
 // =====================================================================
