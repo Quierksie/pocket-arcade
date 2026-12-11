@@ -35,8 +35,8 @@ Tap to mine, sell ores, upgrade your gear and drill toward the planet core.
 - Real physics: balls slide then roll, bounce off cushions and pocket jaws, and the cue ball takes follow, draw and side spin (the white ball button).
 - Aim by tapping, clicking or dragging on the table; fine-tune with the ridged wheel, mouse wheel or arrow keys (using the wheel or power bar locks the aim). Shoot by dragging the Power bar down and letting go.
 - Full rules: break from behind the line, open table until someone sinks a ball, solids/stripes, fouls (scratch, no hit, wrong ball first, no cushion after contact) give ball in hand, 8 on the break gets re-spotted, sink the 8 early or scratch on it and you lose.
-- Phones get an upright table. Customize screen (menu or Settings) with live previews: 25 tables in Light and Dark sections, 9 ball sets, 10 cloth colours and a cue shop.
-- Cue shop: 48 cues (Common to Legendary), including 16 "special shapes" with stars, flowers, wings, horns, tentacles, crowns and more sticking out, bought with arcade tickets (shared with Chess, stored in the profile as `cue_<id>`). Tap a cue for a big preview, Try it in a game before buying, then Buy or Equip. Every finished 8 Ball game gives +15 tickets.
+- Phones get an upright table. Customize screen (menu or Settings) with live previews: 28 tables in Cozy (Mochi Bunny, Sleepy Panda, Kitty Café), Light and Dark sections, 9 ball sets, 10 cloth colours and a cue shop.
+- Cue shop: 51 cues (Common to Legendary), including 16 "special shapes" with stars, flowers, wings, horns, tentacles, crowns and more sticking out, bought with arcade tickets (shared with Chess, stored in the profile as `cue_<id>`). Tap a cue for a big preview, Try it in a game before buying, then Buy or Equip. Every finished 8 Ball game gives +15 tickets.
 - Bots (Chalky, Kate, Bank Shot Bo, Vex) are built in the code but hidden from the menu for now.
 
 ## Chess
