@@ -28,6 +28,16 @@ Tap to mine, sell ores, upgrade your gear and drill toward the planet core.
 - Prestige at Planet Core (460 m) for gems and permanent upgrades.
 - Progress autosaves on your device. Use **More → Stats → Copy save code** to back it up or move it to another device.
 
+## 8 Ball
+
+`8ball.html` — pool for two players on one device (pass & play).
+
+- Real physics: balls slide then roll, bounce off cushions and pocket jaws, and the cue ball takes follow, draw and side spin (the white ball button).
+- Aim by dragging on the table (or moving the mouse), fine-tune with the ridged strip, mouse wheel or arrow keys. Shoot by dragging the Power bar down and letting go; with a mouse you can also press on the table, pull back and let go.
+- Full rules: break from behind the line, open table until someone sinks a ball, solids/stripes, fouls (scratch, no hit, wrong ball first, no cushion after contact) give ball in hand, 8 on the break gets re-spotted, sink the 8 early or scratch on it and you lose.
+- Phones get an upright table; settings for aim guide length, cloth colour and sound.
+- Bots (Chalky, Kate, Bank Shot Bo, Vex) are built in the code but hidden from the menu for now.
+
 ## Chess
 Play against six bots, from Pip (250) to Titan (2300). Pick your color, drag or tap to move, and use hints when you're stuck (games with hints don't count toward your rating). Takebacks are optional: turn them on before a game and wins give half the rating points. After a game, every move gets rated (best, excellent, good, inaccuracy, mistake, blunder) with your accuracy, and bad moves show the better move. While the bot is thinking you can premove: pick a piece and a square and it plays as soon as it's your turn.
 

@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>8 Ball</title>
+<meta name="theme-color" content="#14100d">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #14100d; --panel: #221b16; --panel2: #2e251e; --line: #3d3128; --ink: #f4ece2; --soft: #b3a493;
+  --accent: #e9b949; --accent-d: #b9862a; --good: #7cc05a; --bad: #ff6b5e; --felt: #1f7a4a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: radial-gradient(120% 80% at 50% 0%, #2a2018 0%, var(--bg) 60%); background-color: var(--bg); color: var(--ink); font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; overflow: hidden; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.app { height: 100dvh; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+header { display: flex; align-items: center; gap: 8px; padding: 8px 12px 6px; flex: none; }
+header a { color: var(--ink); text-decoration: none; font-weight: 800; font-size: 14px; background: var(--panel); padding: 8px 12px; border-radius: 999px; }
+header h1 { flex: 1; text-align: center; font-size: 21px; font-weight: 900; margin: 0; letter-spacing: .5px; }
+.ib { width: 38px; height: 38px; border-radius: 12px; background: var(--panel); display: grid; place-items: center; flex: none; }
+.ib svg { width: 20px; height: 20px; }
+.ib.off { opacity: .45; }
+
+/* ---------- menu ---------- */
+#menu { flex: 1; overflow-y: auto; padding: 0 14px 24px; }
+.mwrap { max-width: 560px; margin: 0 auto; }
+.hero { display: flex; align-items: center; gap: 14px; padding: 10px 4px 6px; }
+.hero canvas { width: 92px; height: 92px; flex: none; filter: drop-shadow(0 8px 14px rgba(0,0,0,.55)); }
+.hero b { font-size: 26px; font-weight: 900; display: block; line-height: 1.05; }
+.hero small { color: var(--soft); font-size: 14px; font-weight: 700; }
+h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin: 20px 4px 8px; font-weight: 900; }
+.bots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bot { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); text-align: left; position: relative; }
+.bot:hover { background: var(--panel2); }
+.bot canvas { width: 40px; height: 40px; flex: none; }
+.bot b { display: block; font-size: 15.5px; }
+.bot small { color: var(--soft); font-size: 12px; font-weight: 800; }
+.bot .lv { display: inline-block; font-size: 10.5px; font-weight: 900; padding: 2px 7px; border-radius: 999px; margin-top: 3px; letter-spacing: .04em; }
+.pvp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pvp input { width: 100%; font: inherit; font-weight: 800; font-size: 15px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.big { display: block; width: 100%; padding: 14px; border-radius: 14px; font-weight: 900; font-size: 17px; background: linear-gradient(#f2c95c, #d59f2e); color: #2a1a00; box-shadow: 0 4px 0 #7a5214; margin-top: 10px; }
+.big:active { transform: translateY(2px); box-shadow: 0 2px 0 #7a5214; }
+.rowbtn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); font-weight: 800; margin-top: 8px; text-align: left; }
+.rowbtn i { margin-left: auto; font-style: normal; color: var(--soft); }
+.rec { color: var(--soft); font-size: 12.5px; font-weight: 700; margin: 8px 4px 0; }
+
+/* ---------- game ---------- */
+#game { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.hud { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 2px 10px 6px; }
+.pl { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 14px; background: var(--panel); border: 2px solid transparent; min-width: 0; transition: border-color .2s, box-shadow .2s, opacity .2s; opacity: .72; }
+.pl.turn { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(233,185,73,.18), 0 0 18px rgba(233,185,73,.25); opacity: 1; }
+#pl1 { flex-direction: row-reverse; text-align: right; }
+.pl .av { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 900; font-size: 15px; color: #fff; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+.pl .tx { min-width: 0; flex: 1; }
+.pl b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl .grp { display: flex; gap: 2px; margin-top: 3px; min-height: 14px; align-items: center; }
+#pl1 .grp { justify-content: flex-end; }
+.pl .grp small { color: var(--soft); font-size: 11.5px; font-weight: 800; }
+.mb { width: 13px; height: 13px; border-radius: 50%; flex: none; box-shadow: inset -2px -2px 3px rgba(0,0,0,.35); }
+.mb.gone { opacity: .18; }
+.hud .mid { text-align: center; font-size: 12px; font-weight: 900; color: var(--soft); letter-spacing: .05em; min-width: 40px; }
+.stage { flex: 1; position: relative; min-height: 0; touch-action: none; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.power { position: absolute; width: 46px; display: flex; flex-direction: column; align-items: center; gap: 6px; touch-action: none; z-index: 3; }
+.ptrack { position: relative; width: 30px; flex: 1; border-radius: 15px; background: linear-gradient(90deg, #0f0b08, #2a211a 50%, #0f0b08); box-shadow: inset 0 0 0 2px #4a3a2e, 0 4px 10px rgba(0,0,0,.4); overflow: hidden; cursor: grab; }
+.pfill { position: absolute; left: 0; right: 0; top: 0; height: 0; background: linear-gradient(#7cc05a, #e9b949 60%, #ff5a3c); opacity: .85; }
+.pcue { position: absolute; left: 50%; width: 10px; margin-left: -5px; top: 6px; bottom: 6px; border-radius: 5px; background: linear-gradient(180deg, #2a6bd6 0 3%, #f6f1e7 3% 6%, #e2c28a 6% 62%, #3a2416 62% 70%, #1a1a1a 70% 100%); transform: translateY(0); box-shadow: 0 2px 4px rgba(0,0,0,.5); pointer-events: none; }
+.power small { font-size: 10px; font-weight: 900; color: var(--soft); letter-spacing: .1em; }
+.power.off { opacity: .35; pointer-events: none; }
+.fine { position: absolute; width: 26px; border-radius: 13px; background: repeating-linear-gradient(180deg, #3a2d23 0 3px, #1a140f 3px 7px); box-shadow: inset 0 0 0 2px #4a3a2e; touch-action: none; cursor: ns-resize; z-index: 3; }
+.fine.off { opacity: .35; pointer-events: none; }
+.spin { position: absolute; width: 48px; height: 48px; border-radius: 50%; z-index: 3; box-shadow: 0 3px 10px rgba(0,0,0,.5); }
+.spin canvas { width: 48px; height: 48px; display: block; }
+.toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 5; background: rgba(15,11,8,.92); border: 1px solid #4a3a2e; padding: 9px 16px; border-radius: 12px; font-weight: 900; font-size: 14.5px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+.toast.on { opacity: 1; }
+.toast.bad { color: #ffb3a8; border-color: #7a2e24; }
+.toast.good { color: #c8f0b0; }
+
+/* overlays */
+.ov { position: fixed; inset: 0; z-index: 20; background: rgba(8,6,4,.62); display: grid; place-items: center; padding: 18px; animation: fade .18s; }
+@keyframes fade { from { opacity: 0; } }
+.card { width: min(380px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.6); animation: pop .22s cubic-bezier(.2,1.3,.4,1); max-height: 90dvh; overflow-y: auto; }
+@keyframes pop { from { transform: scale(.92); opacity: 0; } }
+.card h3 { margin: 0 0 4px; font-size: 22px; font-weight: 900; text-align: center; }
+.card p { margin: 6px 0; color: var(--soft); font-weight: 700; text-align: center; font-size: 14.5px; }
+.card .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.btn { padding: 12px; border-radius: 12px; font-weight: 900; background: linear-gradient(#f2c95c, #d59f2e); color: #2a1a00; box-shadow: 0 3px 0 #7a5214; }
+.btn.alt { background: var(--panel2); color: var(--ink); box-shadow: 0 3px 0 #120d0a; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--bg); padding: 4px; border-radius: 12px; margin-top: 6px; }
+.seg button { padding: 9px 4px; border-radius: 9px; font-weight: 800; font-size: 13.5px; color: var(--soft); }
+.seg button.on { background: var(--panel2); color: var(--ink); box-shadow: 0 1px 0 rgba(255,255,255,.06) inset; }
+.lbl { font-size: 12px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); margin-top: 14px; }
+.felts { display: flex; gap: 8px; margin-top: 8px; }
+.felts button { width: 38px; height: 38px; border-radius: 50%; box-shadow: inset 0 -3px 0 rgba(0,0,0,.3); }
+.felts button.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+.rules { text-align: left !important; font-size: 14px !important; line-height: 1.45; color: var(--ink) !important; font-weight: 600 !important; }
+.rules li { margin: 5px 0; }
+.spinpick { display: grid; place-items: center; margin: 10px 0 4px; }
+.spinpick canvas { width: 200px; height: 200px; touch-action: none; cursor: crosshair; }
+.winball { display: grid; place-items: center; margin: 4px 0 2px; }
+.winball canvas { width: 70px; height: 70px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a href="./" id="back">‹ Arcade</a>
+    <h1 id="title">8 Ball</h1>
+    <button class="ib" id="sndBtn" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+    <button class="ib" id="setBtn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
+
+  <section id="menu">
+    <div class="mwrap">
+      <div class="hero"><canvas id="heroBall" width="184" height="184"></canvas><div><b>8 Ball</b><small>Sink your group, then the 8. Stripes or solids, two players on one device.</small></div></div>
+      <div class="bots" id="bots" hidden></div><!-- bots are built but switched off for now -->
+      <h2>Play with a friend</h2>
+      <div class="pvp"><input id="p1" maxlength="14" placeholder="Player 1" aria-label="Player 1 name"><input id="p2" maxlength="14" placeholder="Player 2" aria-label="Player 2 name"></div>
+      <button class="big" id="pvpGo">Play on this device</button>
+      <button class="rowbtn" id="rulesBtn">How to play<i>›</i></button>
+      <div class="rec" id="recLine"></div>
+    </div>
+  </section>
+
+  <section id="game" hidden>
+    <div class="hud"><div class="pl" id="pl0"></div><div class="mid" id="hudMid"></div><div class="pl" id="pl1"></div></div>
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="power" id="power" title="Drag down to pull the cue back, let go to shoot"><div class="ptrack" id="ptrack"><div class="pfill" id="pfill"></div><div class="pcue" id="pcue"></div></div><small>POWER</small></div>
+      <div class="fine" id="fine" title="Fine aim: drag up or down"></div>
+      <button class="spin" id="spinBtn" aria-label="Cue ball spin" title="Spin"><canvas id="spinMini" width="96" height="96"></canvas></button>
+      <div class="toast" id="toast"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// =====================================================================
+// SAVE
+// =====================================================================
+const KEY = 'pocketArcade.8ball.v1';
+let SV = {};
+try { SV = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { SV = {}; }
+SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
+SV.games = SV.games || 0;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)); } catch (e) { } };
+
+// =====================================================================
+// TABLE GEOMETRY (metres). Play area is [0,L] x [0,W] measured to the cushion noses.
+// =====================================================================
+const L = 2.54, W = 1.27, R = 0.028575, D = 2 * R;
+const CM = 0.088;            // corner pocket: cushion tip distance from the corner
+const SM = 0.066;            // side pocket: half mouth
+const CUSH = 0.045;          // cushion rubber depth
+const RAIL = 0.10;           // wooden rail width
+const BORDER = CUSH + RAIL;
+const POCKETS = [
+  { x: -0.028, y: -0.028, r: 0.058, side: false }, { x: L / 2, y: -0.040, r: 0.052, side: true }, { x: L + 0.028, y: -0.028, r: 0.058, side: false },
+  { x: -0.028, y: W + 0.028, r: 0.058, side: false }, { x: L / 2, y: W + 0.040, r: 0.052, side: true }, { x: L + 0.028, y: W + 0.028, r: 0.058, side: false },
+];
+// aim points a little inside each pocket mouth (used by the bots)
+const AIMPTS = [
+  { x: 0.012, y: 0.012 }, { x: L / 2, y: -0.012 }, { x: L - 0.012, y: 0.012 },
+  { x: 0.012, y: W - 0.012 }, { x: L / 2, y: W + 0.012 }, { x: L - 0.012, y: W - 0.012 },
+];
+// cushion segments (noses + pocket jaws); balls bounce off these, endpoints included
+const SEGS = [];
+(function buildSegs() {
+  const add = (a, b, c, d) => SEGS.push({ ax: a, ay: b, bx: c, by: d });
+  for (const [y, s] of [[0, -1], [W, 1]]) {
+    add(CM, y, L / 2 - SM, y); add(L / 2 + SM, y, L - CM, y);
+    add(CM, y, CM - 0.03, y + s * 0.055); add(L - CM, y, L - CM + 0.03, y + s * 0.055);         // corner jaws
+    add(L / 2 - SM, y, L / 2 - SM + 0.006, y + s * 0.05); add(L / 2 + SM, y, L / 2 + SM - 0.006, y + s * 0.05); // side jaws
+  }
+  for (const [x, s] of [[0, -1], [L, 1]]) {
+    add(x, CM, x, W - CM);
+    add(x, CM, x + s * 0.055, CM - 0.03); add(x, W - CM, x + s * 0.055, W - CM + 0.03);
+  }
+})();
+const FOOT = { x: L * 0.75, y: W / 2 }, HEAD = { x: L * 0.25, y: W / 2 };
+
+// =====================================================================
+// PHYSICS
+// =====================================================================
+const DT_LIVE = 1 / 720, DT = DT_LIVE;
+const E_BALL = 0.95, E_CUSH = 0.78, DECEL = 0.13, SLIDE = 1.9, STOP = 0.01, DT_PLAN = 1 / 360;
+const VMAX = 7.6;                       // fastest shot, m/s
+const speedFor = p => 0.25 + (VMAX - 0.25) * Math.pow(p, 1.25);
+const COLORS = [[247, 244, 236], [245, 190, 0], [24, 72, 182], [212, 38, 30], [92, 40, 140], [240, 112, 16], [16, 120, 72], [128, 26, 30], [20, 20, 22]];
+const colOf = n => COLORS[n === 8 ? 8 : n > 8 ? n - 8 : n];
+const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+const groupOf = n => n === 8 ? 'eight' : n < 8 ? 'solid' : 'stripe';
+const ident = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+function newBall(n, x, y) { return { n, x, y, vx: 0, vy: 0, on: true, m: randRot(), dirty: true, f: 0, side: 0, roll: 0, rc: 0 }; }
+function randRot() { // random orientation so numbers don't all face up
+  let m = ident(); const ax = [Math.random() - .5, Math.random() - .5, Math.random() - .5]; return rotate(m, ax, Math.random() * 6.28);
+}
+function rotate(m, a, th) { // m <- Rot(a, th) * m
+  const l = Math.hypot(a[0], a[1], a[2]) || 1, x = a[0] / l, y = a[1] / l, z = a[2] / l, c = Math.cos(th), s = Math.sin(th), t = 1 - c;
+  const r = [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c];
+  const o = new Array(9);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = r[i * 3] * m[j] + r[i * 3 + 1] * m[3 + j] + r[i * 3 + 2] * m[6 + j];
+  return o;
+}
+function orth(m) { // keep the rotation matrix clean
+  let a = [m[0], m[3], m[6]], b = [m[1], m[4], m[7]];
+  const na = Math.hypot(...a); a = a.map(v => v / na);
+  const d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; b = [b[0] - d * a[0], b[1] - d * a[1], b[2] - d * a[2]];
+  const nb = Math.hypot(...b); b = b.map(v => v / nb);
+  const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  return [a[0], b[0], c[0], a[1], b[1], c[1], a[2], b[2], c[2]];
+}
+function rack() {
+  const balls = [newBall(0, HEAD.x, HEAD.y)];
+  const solids = [1, 2, 3, 4, 5, 6, 7], stripes = [9, 10, 11, 12, 13, 14, 15];
+  const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  shuf(solids); shuf(stripes);
+  // back corners: one of each group; 8 in the middle of the third row
+  const cornerA = Math.random() < .5 ? solids.pop() : stripes.pop();
+  const cornerB = groupOf(cornerA) === 'solid' ? stripes.pop() : solids.pop();
+  const rest = shuf([...solids, ...stripes]);
+  const dx = D * Math.cos(Math.PI / 6) * 1.002;
+  for (let k = 0; k < 5; k++) for (let j = 0; j <= k; j++) {
+    let n;
+    if (k === 2 && j === 1) n = 8; else if (k === 4 && j === 0) n = cornerA; else if (k === 4 && j === 4) n = cornerB; else n = rest.pop();
+    balls.push(newBall(n, FOOT.x + k * dx, FOOT.y + (j - k / 2) * D * 1.002));
+  }
+  return balls;
+}
+const cloneBalls = bs => bs.map(b => ({ n: b.n, x: b.x, y: b.y, vx: b.vx, vy: b.vy, on: b.on, f: b.f, side: b.side, roll: b.roll, slide: b.slide || 0 }));
+function moving(bs) { for (const b of bs) if (b.on && (b.vx || b.vy)) return true; return false; }
+
+// one physics step. ev collects what happened for the rules; fx (optional) gets sound/visual events
+function step(bs, ev, fx, spinVisual, dt) {
+  const n = bs.length, DT = dt || DT_LIVE;
+  for (let i = 0; i < n; i++) {
+    const b = bs[i]; if (!b.on || (!b.vx && !b.vy)) continue;
+    const sp = Math.hypot(b.vx, b.vy);
+    b.x += b.vx * DT; b.y += b.vy * DT;
+    if (b.n === 0) b.roll += sp * DT;
+    if (spinVisual) { b.m = rotate(b.m, [b.vy, -b.vx, 0], sp * DT / R); b.dirty = true; if (++b.rc > 240) { b.m = orth(b.m); b.rc = 0; } }
+    // a freshly hit ball slides (high friction) until it is down to 5/7 of the speed it started sliding at, then rolls
+    let dec = DECEL;
+    if (b.slide) { dec = SLIDE; if (sp <= b.slide) b.slide = 0; }
+    const ns = sp - dec * DT;
+    if (ns <= STOP) { b.vx = 0; b.vy = 0; b.slide = 0; } else { b.vx *= ns / sp; b.vy *= ns / sp; }
+  }
+  // ball-ball
+  for (let i = 0; i < n; i++) {
+    const a = bs[i]; if (!a.on) continue;
+    const am = a.vx || a.vy;
+    for (let j = i + 1; j < n; j++) {
+      const b = bs[j]; if (!b.on) continue;
+      if (!am && !b.vx && !b.vy) continue;
+      const dx = b.x - a.x, dy = b.y - a.y; if (dx > D || dx < -D || dy > D || dy < -D) continue;
+      const d2 = dx * dx + dy * dy; if (d2 >= D * D) continue;
+      const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d;
+      const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+      if (rel > 0) {
+        // the cue ball's speed going in, before the hit (for follow / draw)
+        const cue = a.n === 0 ? a : b.n === 0 ? b : null, preV = cue ? Math.hypot(cue.vx, cue.vy) : 0, preDx = cue ? cue.vx / (preV || 1) : 0, preDy = cue ? cue.vy / (preV || 1) : 0;
+        const jm = (1 + E_BALL) / 2 * rel;
+        a.vx -= jm * nx; a.vy -= jm * ny; b.vx += jm * nx; b.vy += jm * ny;
+        if (a.n) a.slide = Math.hypot(a.vx, a.vy) * 5 / 7; if (b.n) b.slide = Math.hypot(b.vx, b.vy) * 5 / 7;
+        if (cue && ev) {
+          const other = cue === a ? b : a;
+          if (ev.first == null) ev.first = other.n;
+          // follow / draw: top spin pushes the cue ball on after the hit, back spin pulls it back.
+          // A ball that has rolled a while picks up natural follow.
+          if (!ev.spunOff) {
+            const rollFrac = clamp(cue.roll / (0.12 + preV * preV * 0.11), 0, 1);
+            const f = cue.f * (1 - rollFrac) + 0.62 * rollFrac;
+            const k = f * preV * 0.45 * Math.abs(rel / (preV || 1));
+            cue.vx += preDx * k; cue.vy += preDy * k; ev.spunOff = true; cue.f = 0;
+          }
+        }
+        if (fx) fx.push({ t: 'ball', v: rel });
+      }
+      const push = (D - d) / 2 + 1e-7;
+      a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+    }
+  }
+  // cushions + pockets
+  for (let i = 0; i < n; i++) {
+    const b = bs[i]; if (!b.on) continue;
+    const near = b.x < 0.13 || b.x > L - 0.13 || b.y < 0.13 || b.y > W - 0.13;
+    if (!near) continue;
+    if (b.vx || b.vy) {
+      for (const s of SEGS) {
+        const ex = s.bx - s.ax, ey = s.by - s.ay, l2 = ex * ex + ey * ey;
+        let t = ((b.x - s.ax) * ex + (b.y - s.ay) * ey) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const qx = s.ax + ex * t, qy = s.ay + ey * t, dx = b.x - qx, dy = b.y - qy, d2 = dx * dx + dy * dy;
+        if (d2 >= R * R) continue;
+        const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
+        if (vn < 0) {
+          const tx = -ny, ty = nx; let vt = b.vx * tx + b.vy * ty;
+          // side spin (english) kicks the ball along the cushion
+          if (b.n === 0 && b.side) { vt += b.side * Math.abs(vn) * 0.32 * Math.sign(nx * b.vy - ny * b.vx || 1); b.side *= 0.55; }
+          vt *= 0.96;
+          const nvn = -vn * E_CUSH;
+          b.vx = tx * vt + nx * nvn; b.vy = ty * vt + ny * nvn;
+          if (ev && ev.first != null) ev.rail = true;
+          if (ev && b.n === 0) ev.cueRails = (ev.cueRails || 0) + 1;
+          if (fx) fx.push({ t: 'rail', v: -vn });
+        }
+        b.x += nx * (R - d); b.y += ny * (R - d);
+      }
+    }
+    for (let p = 0; p < 6; p++) {
+      const P = POCKETS[p], dx = b.x - P.x, dy = b.y - P.y;
+      if (dx * dx + dy * dy < P.r * P.r || b.x < -0.05 || b.x > L + 0.05 || b.y < -0.05 || b.y > W + 0.05) {
+        let pp = p;
+        if (dx * dx + dy * dy >= P.r * P.r) { let best = 9; POCKETS.forEach((Q, k) => { const e = Math.hypot(b.x - Q.x, b.y - Q.y); if (e < best) { best = e; pp = k; } }); }
+        b.on = false; const sp = Math.hypot(b.vx, b.vy); b.vx = b.vy = 0;
+        if (ev) { ev.potted.push(b.n); ev.pockets.push(pp); }
+        if (fx) fx.push({ t: 'pot', v: sp, b, p: pp });
+        break;
+      }
+    }
+  }
+}
+const newEv = () => ({ first: null, rail: false, potted: [], pockets: [], spunOff: false });
+// strike the cue ball
+function strike(bs, ang, speed, spin) {
+  const c = bs[0];
+  // side spin squirts the ball a touch the other way
+  const a = ang - (spin ? spin.x * 0.012 : 0);
+  c.vx = Math.cos(a) * speed; c.vy = Math.sin(a) * speed; c.f = spin ? spin.y : 0; c.side = spin ? spin.x : 0; c.roll = 0;
+  // follow keeps more of the speed rolling, draw / stun slide longer
+  c.slide = speed * (5 / 7 + 0.2 * (spin ? spin.y : 0));
+}
+// run a whole shot without drawing (bots + tests)
+function simulate(bs, ang, speed, spin, maxT = 20, dt = DT_PLAN) {
+  const b2 = cloneBalls(bs), ev = newEv();
+  strike(b2, ang, speed, spin);
+  let t = 0;
+  while (t < maxT && moving(b2)) { step(b2, ev, null, false, dt); t += dt; }
+  return { balls: b2, ev };
+}
+
+// =====================================================================
+// RULES
+// =====================================================================
+const BOTS = [
+  { id: 'chalky', name: 'Chalky', lv: 'Easy', col: '#3d9a5a', ang: 2.6, pow: 0.22, look: 0, pick: 3 },
+  { id: 'kate', name: 'Kate', lv: 'Medium', col: '#2a7fd0', ang: 1.0, pow: 0.10, look: 0.5, pick: 2 },
+  { id: 'bo', name: 'Bank Shot Bo', lv: 'Hard', col: '#c9822a', ang: 0.38, pow: 0.05, look: 1, pick: 1 },
+  { id: 'vex', name: 'Vex', lv: 'Expert', col: '#b8323a', ang: 0.12, pow: 0.025, look: 1.4, pick: 1 },
+];
+let G = null;
+const ownLeft = (bs, grp) => bs.filter(b => b.on && b.n && b.n !== 8 && groupOf(b.n) === grp).length;
+function targetsFor(bs, pl) {
+  if (!pl.group) return bs.filter(b => b.on && b.n && b.n !== 8);
+  const own = bs.filter(b => b.on && b.n && groupOf(b.n) === pl.group);
+  return own.length ? own : bs.filter(b => b.on && b.n === 8);
+}
+// what a shot means under the rules. before = balls before the shot
+function judge(game, before, ev) {
+  const me = game.players[game.turn], oi = 1 - game.turn;
+  const potted = ev.potted.filter(n => n !== 0), pot8 = potted.includes(8), scratch = ev.potted.includes(0);
+  const left = me.group ? ownLeft(before, me.group) : 7;
+  const onEight = !!me.group && left === 0;
+  let foul = null;
+  if (scratch) foul = 'scratch';
+  else if (ev.first == null) foul = 'nohit';
+  else if (!game.isBreak) {
+    if (onEight) { if (ev.first !== 8) foul = 'wrong'; }
+    else if (me.group) { if (groupOf(ev.first) !== me.group) foul = 'wrong'; }
+    else if (ev.first === 8) foul = 'wrong';
+  }
+  if (!foul && !game.isBreak && !potted.length && !ev.rail) foul = 'norail';
+  if (pot8 && !game.isBreak) {
+    if (onEight && !foul) return { win: game.turn, why: 'Sank the 8' };
+    return { win: oi, why: foul === 'scratch' ? 'Scratched on the 8' : onEight ? 'Fouled on the 8' : '8 ball sunk too early' };
+  }
+  let assign = null;
+  if (!me.group && !game.isBreak && !foul) { const first = potted.find(n => n !== 8); if (first) assign = groupOf(first); }
+  const grp = me.group || assign;
+  const mine = potted.filter(n => n !== 8 && (!grp || groupOf(n) === grp));
+  return { foul, assign, spot8: pot8 && game.isBreak, keep: !foul && (game.isBreak ? potted.some(n => n !== 8) : mine.length > 0) };
+}
+const FOUL_TXT = { scratch: 'Foul: the cue ball went in', nohit: 'Foul: no ball hit', wrong: "Foul: hit the wrong ball first", norail: 'Foul: no ball hit a cushion' };
+
+// =====================================================================
+// BOT BRAIN
+// =====================================================================
+function clearPath(bs, x1, y1, x2, y2, skip, rad) {
+  const ex = x2 - x1, ey = y2 - y1, l2 = ex * ex + ey * ey || 1e-9;
+  for (const b of bs) {
+    if (!b.on || skip.includes(b.n)) continue;
+    let t = ((b.x - x1) * ex + (b.y - y1) * ey) / l2; if (t < 0 || t > 1) { const d1 = Math.hypot(b.x - x1, b.y - y1), d2 = Math.hypot(b.x - x2, b.y - y2); if (Math.min(d1, d2) < rad) return false; continue; }
+    const qx = x1 + ex * t, qy = y1 + ey * t;
+    if (Math.hypot(b.x - qx, b.y - qy) < rad) return false;
+  }
+  return true;
+}
+// straight-in pot options for the shooter from cue position (cx, cy)
+function potLines(bs, cx, cy, targets) {
+  const out = [];
+  for (const t of targets) for (let p = 0; p < 6; p++) {
+    const A = AIMPTS[p], tx = A.x - t.x, ty = A.y - t.y, td = Math.hypot(tx, ty), ux = tx / td, uy = ty / td;
+    // side pockets don't take balls at a steep angle
+    if (POCKETS[p].side && Math.abs(uy) < 0.45) continue;
+    const gx = t.x - ux * D, gy = t.y - uy * D;
+    if (gx < R || gx > L - R || gy < R || gy > W - R) continue;
+    const cxv = gx - cx, cyv = gy - cy, cd = Math.hypot(cxv, cyv); if (cd < 1e-3) continue;
+    const cos = (cxv * ux + cyv * uy) / cd; if (cos < 0.22) continue;
+    if (!clearPath(bs, cx, cy, gx, gy, [0, t.n], D * 0.98)) continue;
+    if (!clearPath(bs, t.x, t.y, A.x, A.y, [0, t.n], D * 0.98)) continue;
+    // how hard: cut, both distances, and how square the ball meets the pocket
+    const pocketCos = POCKETS[p].side ? Math.abs(uy) : (Math.abs(ux) + Math.abs(uy)) / 1.414;
+    const ease = cos * cos * pocketCos / (1 + cd * 0.9 + td * 1.3);
+    out.push({ t, p, ang: Math.atan2(cyv, cxv), cos, cd, td, ease });
+  }
+  return out.sort((a, b) => b.ease - a.ease);
+}
+function needSpeed(o) {
+  const roll = d => Math.sqrt(2 * DECEL * d), slideLoss = v => v * 7 / 5; // rough: a hit ball keeps ~5/7 after sliding
+  const vObj = slideLoss(roll(o.td + 0.25)) + 0.12;
+  const vHit = vObj / Math.max(0.25, o.cos * 0.975);
+  return Math.min(VMAX, Math.sqrt(vHit * vHit + 2 * DECEL * o.cd) * 1.1);
+}
+// score a finished simulation from the shooter's point of view
+function scoreSim(game, bs, sim, bot) {
+  const j = judge(game, bs, sim.ev);
+  if (j.win != null) return j.win === game.turn ? 5000 : -5000;
+  const me = game.players[game.turn], grp = me.group || j.assign;
+  let s = 0;
+  if (j.foul) s -= 400;
+  const cue = sim.balls[0];
+  if (j.keep && cue.on) {
+    s += 300 + sim.ev.potted.filter(n => n && n !== 8).length * 40;
+    if (bot.look) {
+      const fake = { group: grp };
+      const opts = potLines(sim.balls, cue.x, cue.y, targetsFor(sim.balls, fake));
+      s += bot.look * (opts.length ? 120 * Math.min(1, opts[0].ease * 3) + Math.min(opts.length, 4) * 12 : -60);
+    }
+  } else if (!j.foul && bot.look) {
+    // turn passes: leave the opponent as little as possible
+    const opp = game.players[1 - game.turn], ogrp = opp.group || (grp ? (grp === 'solid' ? 'stripe' : 'solid') : null);
+    const opts = cue.on ? potLines(sim.balls, cue.x, cue.y, targetsFor(sim.balls, { group: ogrp })) : [];
+    s -= bot.look * (opts.length ? 80 * Math.min(1, opts[0].ease * 3) + opts.length * 10 : 0);
+  }
+  return s;
+}
+// plan a shot in slices so the page stays smooth; calls done({ang, speed, spin, place})
+function botPlan(game, bot, done) {
+  const bs = game.balls, me = game.players[game.turn];
+  if (game.isBreak) {
+    const apex = bs.find(b => b.on && b.n && Math.abs(b.x - FOOT.x) < 1e-3) || { x: FOOT.x, y: FOOT.y };
+    const cy = W / 2 + (Math.random() - .5) * 0.2;
+    const place = { x: HEAD.x, y: cy };
+    const ang = Math.atan2(apex.y - cy, apex.x - HEAD.x) + (Math.random() - .5) * 0.004;
+    return setTimeout(() => done({ ang, speed: speedFor(bot.lv === 'Easy' ? 0.8 : 0.97), spin: { x: 0, y: -0.15 }, place }), 500);
+  }
+  const targets = targetsFor(bs, me);
+  const budget = { Easy: 14, Medium: 40, Hard: 70, Expert: 100 }[bot.lv] || 40;
+  // where the cue ball could start: where it is, or (ball in hand) the best few spots behind pottable balls
+  let starts = [null];
+  if (game.ballInHand) {
+    const cand = [];
+    for (const t of targets) for (let p = 0; p < 6; p++) {
+      const A = AIMPTS[p], ux = (A.x - t.x), uy = (A.y - t.y), ud = Math.hypot(ux, uy);
+      if (POCKETS[p].side && Math.abs(uy / ud) < 0.5) continue;
+      for (const back of [0.2, 0.36]) for (const off of [0, 0.35, -0.35]) {
+        const a = Math.atan2(uy, ux) + off, x = t.x - Math.cos(a) * (D + back), y = t.y - Math.sin(a) * (D + back);
+        if (canPlace(bs, x, y)) { const ls = potLines(bs, x, y, targets); if (ls.length) cand.push({ x, y, e: ls[0].ease }); }
+      }
+    }
+    cand.sort((a, b) => b.e - a.e);
+    starts = cand.slice(0, bot.look ? 5 : 2);
+    if (!starts.length) for (let i = 0; i < 30 && starts.length < 3; i++) { const x = 0.2 + Math.random() * (L - 0.4), y = 0.15 + Math.random() * (W - 0.3); if (canPlace(bs, x, y)) starts.push({ x, y }); }
+    if (!starts.length) starts = [{ x: bs[0].x, y: bs[0].y }];
+  }
+  // pot lines from each start, best first
+  const lines = [];
+  for (const pl of starts) {
+    const cx = pl ? pl.x : bs[0].x, cy = pl ? pl.y : bs[0].y;
+    for (const o of potLines(bs, cx, cy, targets).slice(0, bot.look ? 6 : 3)) lines.push({ o, pl });
+  }
+  lines.sort((a, b) => b.o.ease - a.o.ease);
+  const jobs = [];
+  const mults = bot.look ? [1.25, 1.8, 1, 2.6] : [1.25], spins = bot.look >= 1 ? [0, 0.55, -0.65] : [0];
+  // round 1: every line, plain shot; later rounds: other speeds and spins on the best lines
+  for (const m of mults) for (const sy of spins) for (const ln of lines) {
+    if (jobs.length >= budget - 8) break;
+    if ((m !== 1.25 || sy) && ln !== lines[0] && lines.indexOf(ln) > 3) continue;
+    jobs.push({ place: ln.pl, ang: ln.o.ang, speed: Math.min(VMAX, needSpeed(ln.o) * m), spin: { x: 0, y: sy } });
+  }
+  // safeties: just touch one of ours softly or firmly
+  const s0 = starts[0], cx = s0 ? s0.x : bs[0].x, cy = s0 ? s0.y : bs[0].y;
+  const near = targets.slice().sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)).slice(0, 3);
+  for (const t of near) for (const off of [-0.6, 0, 0.6]) for (const sp of [1.0, 1.9]) {
+    const dist = Math.hypot(t.x - cx, t.y - cy);
+    jobs.push({ place: s0, ang: Math.atan2(t.y - cy, t.x - cx) + off * Math.asin(Math.min(1, R / Math.max(D, dist))), speed: sp, spin: { x: 0, y: 0 } });
+  }
+  let best = null, i = 0;
+  const slice = () => {
+    const t0 = performance.now();
+    while (i < jobs.length && performance.now() - t0 < 14) {
+      const j = jobs[i++];
+      let bs2 = bs;
+      if (j.place) { bs2 = cloneBalls(bs); bs2[0].x = j.place.x; bs2[0].y = j.place.y; bs2[0].on = true; }
+      const sim = simulate(bs2, j.ang, j.speed, j.spin);
+      j.score = scoreSim(game, bs2, sim, bot) + Math.random() * 6;
+      if (!best || j.score > best.score) best = j;
+    }
+    if (i < jobs.length) return setTimeout(slice, 0);
+    // weaker bots sometimes take a worse plan
+    if (bot.pick > 1) { const good = jobs.filter(j => j.score > best.score - 260).sort((a, b) => b.score - a.score); best = good[Math.floor(Math.random() * Math.min(bot.pick, good.length))] || best; }
+    if (!best) best = { ang: Math.random() * 6.28, speed: 2, spin: { x: 0, y: 0 }, place: starts[0] };
+    // human-like error
+    const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.75;
+    done({ ang: best.ang + gauss() * bot.ang * Math.PI / 180, speed: clamp(best.speed * (1 + gauss() * bot.pow), 0.3, VMAX), spin: best.spin, place: best.place });
+  };
+  setTimeout(slice, 30);
+}
+function canPlace(bs, x, y, kitchen) {
+  if (x < R || x > (kitchen ? L / 4 : L - R) || y < R || y > W - R) return false;
+  for (const b of bs) if (b.on && b.n && Math.hypot(b.x - x, b.y - y) < D * 1.01) return false;
+  return true;
+}
+
+// =====================================================================
+// RENDERING
+// =====================================================================
+const cv = $('cv'), ctx = cv.getContext('2d');
+let VIEW = { S: 100, ox: 0, oy: 0, port: false, dpr: 1, w: 0, h: 0 };
+let tableCanvas = null;
+const FELTS = { green: ['#2a8c57', '#1a6a40', '#155635'], blue: ['#2d6fb0', '#1f5288', '#17416c'], red: ['#a8323a', '#842229', '#661a20'], purple: ['#6a3aa0', '#512a7e', '#3f2063'], teal: ['#1f8f8a', '#17706c', '#115853'] };
+function layout() {
+  const st = $('stage').getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  VIEW.dpr = dpr; VIEW.w = st.width; VIEW.h = st.height;
+  cv.width = Math.round(st.width * dpr); cv.height = Math.round(st.height * dpr);
+  const TL = L + 2 * BORDER, TW = W + 2 * BORDER;
+  const port = st.height > st.width * 1.05;
+  VIEW.port = port;
+  const side = 62; // room for the power bar
+  let aw = st.width - (port ? side + 8 : side * 1 + 16), ah = st.height - (port ? 12 : 12);
+  const S = port ? Math.min(aw / TW, ah / TL) : Math.min(aw / TL, ah / TW);
+  VIEW.S = S;
+  const tw = (port ? TW : TL) * S, th = (port ? TL : TW) * S;
+  const left = port ? 6 + (aw - tw) / 2 : side + 8 + (aw - tw) / 2;
+  const top = (st.height - th) / 2;
+  VIEW.box = { left, top, w: tw, h: th };
+  // origin = screen point of table (0,0) (cushion nose corner)
+  if (port) { VIEW.ox = left + BORDER * S; VIEW.oy = top + BORDER * S; } else { VIEW.ox = left + BORDER * S; VIEW.oy = top + BORDER * S; }
+  // controls
+  const pw = $('power'), fn = $('fine'), sb = $('spinBtn');
+  const ph = Math.min(th * 0.62, 320);
+  if (port) {
+    pw.style.left = (left + tw + 8) + 'px'; pw.style.top = (top + th * 0.08) + 'px'; pw.style.height = ph + 'px';
+    fn.style.left = (left + tw + 18) + 'px'; fn.style.top = (top + th * 0.08 + ph + 14) + 'px'; fn.style.height = Math.max(60, th * 0.84 - ph - 70) + 'px';
+    sb.style.left = (left + tw + 7) + 'px'; sb.style.top = (top + th - 52) + 'px';
+  } else {
+    pw.style.left = (left - side) + 'px'; pw.style.top = (top + 6) + 'px'; pw.style.height = ph + 'px';
+    fn.style.left = (left - side + 10) + 'px'; fn.style.top = (top + ph + 18) + 'px'; fn.style.height = Math.max(50, th - ph - 84) + 'px';
+    sb.style.left = (left - side - 1) + 'px'; sb.style.top = (top + th - 50) + 'px';
+  }
+  tableCanvas = null;
+  if (G) G.balls.forEach(b => b.dirty = true);
+}
+// table point -> screen (css px)
+function T(x, y) { return VIEW.port ? [VIEW.ox + (W - y) * VIEW.S, VIEW.oy + x * VIEW.S] : [VIEW.ox + x * VIEW.S, VIEW.oy + y * VIEW.S]; }
+// screen -> table
+function TI(sx, sy) { return VIEW.port ? [(sy - VIEW.oy) / VIEW.S, W - (sx - VIEW.ox) / VIEW.S] : [(sx - VIEW.ox) / VIEW.S, (sy - VIEW.oy) / VIEW.S]; }
+// table direction -> screen direction
+const TD = (dx, dy) => VIEW.port ? [-dy, dx] : [dx, dy];
+// put the canvas in table coordinates
+function tableTransform(c) {
+  const S = VIEW.S, d = VIEW.dpr;
+  if (VIEW.port) c.setTransform(0, S * d, -S * d, 0, (VIEW.ox + W * S) * d, VIEW.oy * d);
+  else c.setTransform(S * d, 0, 0, S * d, VIEW.ox * d, VIEW.oy * d);
+}
+function drawTable() {
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+  const x = c.getContext('2d'), S = VIEW.S, felt = FELTS[SV.felt] || FELTS.green;
+  tableTransform(x);
+  const B = BORDER;
+  // drop shadow under the whole table
+  x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 30 * VIEW.dpr; x.shadowOffsetY = 10 * VIEW.dpr;
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.fillStyle = '#3a2214'; x.fill(); x.restore();
+  // wood rail
+  let g = x.createLinearGradient(0, -B, 0, W + B);
+  g.addColorStop(0, '#6b3c1f'); g.addColorStop(0.06, '#4a2814'); g.addColorStop(0.94, '#4a2814'); g.addColorStop(1, '#2e180b');
+  rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.fillStyle = g; x.fill();
+  // wood grain
+  x.save(); rrect(x, -B, -B, L + 2 * B, W + 2 * B, 0.07); x.clip();
+  for (let i = 0; i < 90; i++) { x.strokeStyle = `rgba(${Math.random() < .5 ? '255,210,160' : '20,8,2'},${0.03 + Math.random() * 0.04})`; x.lineWidth = 0.002 + Math.random() * 0.004; x.beginPath(); const yy = -B + Math.random() * (W + 2 * B); x.moveTo(-B, yy); x.bezierCurveTo(L * .3, yy + (Math.random() - .5) * .03, L * .7, yy + (Math.random() - .5) * .03, L + B, yy + (Math.random() - .5) * .02); x.stroke(); }
+  x.restore();
+  // rail top highlight + inner bevel
+  x.lineWidth = 0.006; x.strokeStyle = 'rgba(255,220,170,.18)'; rrect(x, -B + .004, -B + .004, L + 2 * B - .008, W + 2 * B - .008, 0.065); x.stroke();
+  x.fillStyle = '#1c0e06'; x.fillRect(-CUSH - 0.008, -CUSH - 0.008, L + 2 * CUSH + 0.016, W + 2 * CUSH + 0.016);
+  // felt
+  g = x.createRadialGradient(L / 2, W / 2, 0.1, L / 2, W / 2, L * 0.62);
+  g.addColorStop(0, felt[0]); g.addColorStop(0.7, felt[1]); g.addColorStop(1, felt[2]);
+  x.fillStyle = g; x.fillRect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH);
+  // felt texture
+  const noise = document.createElement('canvas'); noise.width = noise.height = 128; const nx = noise.getContext('2d'), id = nx.createImageData(128, 128);
+  for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 14; }
+  nx.putImageData(id, 0, 0);
+  x.save(); x.beginPath(); x.rect(-CUSH, -CUSH, L + 2 * CUSH, W + 2 * CUSH); x.clip(); x.globalCompositeOperation = 'overlay';
+  const pat = x.createPattern(noise, 'repeat'); x.fillStyle = pat; x.setTransform(VIEW.dpr, 0, 0, VIEW.dpr, 0, 0); x.fillRect(0, 0, VIEW.w, VIEW.h); x.restore();
+  tableTransform(x);
+  // head string + spots
+  x.strokeStyle = 'rgba(255,255,255,.10)'; x.lineWidth = 0.004; x.beginPath(); x.moveTo(L / 4, 0); x.lineTo(L / 4, W); x.stroke();
+  x.fillStyle = 'rgba(255,255,255,.28)'; for (const p of [FOOT, HEAD]) { x.beginPath(); x.arc(p.x, p.y, 0.008, 0, 7); x.fill(); }
+  // cushions (rubber with a lit nose line)
+  const cushPoly = pts => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
+  const cushions = [];
+  for (const [y, s] of [[0, -1], [W, 1]]) {
+    cushions.push([[CM, y], [L / 2 - SM, y], [L / 2 - SM + 0.005 * 1, y + s * CUSH], [CM - 0.0245, y + s * CUSH]]);
+    cushions.push([[L / 2 + SM, y], [L - CM, y], [L - CM + 0.0245, y + s * CUSH], [L / 2 + SM - 0.005, y + s * CUSH]]);
+  }
+  for (const [xx, s] of [[0, -1], [L, 1]]) cushions.push([[xx, CM], [xx, W - CM], [xx + s * CUSH, W - CM + 0.0245], [xx + s * CUSH, CM - 0.0245]]);
+  for (const c2 of cushions) { cushPoly(c2); x.fillStyle = felt[2]; x.fill(); }
+  x.lineWidth = 0.004; x.strokeStyle = 'rgba(255,255,255,.16)';
+  for (const c2 of cushions) { x.beginPath(); x.moveTo(c2[0][0], c2[0][1]); x.lineTo(c2[1][0], c2[1][1]); x.stroke(); }
+  x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 0.003;
+  for (const c2 of cushions) { x.beginPath(); x.moveTo(c2[2][0], c2[2][1]); x.lineTo(c2[3][0], c2[3][1]); x.stroke(); }
+  // pockets
+  for (const P of POCKETS) {
+    const pr = P.side ? 0.062 : 0.07;
+    x.fillStyle = '#0b0705'; x.beginPath(); x.arc(P.x, P.y, pr + 0.012, 0, 7); x.fill();
+    const pg = x.createRadialGradient(P.x, P.y, 0, P.x, P.y, pr);
+    pg.addColorStop(0, '#000'); pg.addColorStop(0.75, '#060403'); pg.addColorStop(1, '#2a1a10');
+    x.fillStyle = pg; x.beginPath(); x.arc(P.x, P.y, pr, 0, 7); x.fill();
+    x.strokeStyle = 'rgba(255,220,170,.12)'; x.lineWidth = 0.004; x.beginPath(); x.arc(P.x, P.y, pr + 0.006, 0, 7); x.stroke();
+  }
+  // diamonds
+  x.fillStyle = '#e8dcc2';
+  const dia = (px, py) => { x.save(); x.translate(px, py); x.rotate(Math.PI / 4); x.fillRect(-0.007, -0.007, 0.014, 0.014); x.restore(); };
+  const mid = CUSH + RAIL * 0.55;
+  for (let k = 1; k < 8; k++) if (k !== 4) { dia(L * k / 8, -mid); dia(L * k / 8, W + mid); }
+  for (let k = 1; k < 4; k++) { dia(-mid, W * k / 4); dia(L + mid, W * k / 4); }
+  return c;
+}
+function rrect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+
+// ---- shaded, rolling balls: drawn pixel by pixel into a small sprite ----
+const LIGHT = (() => { const v = [-0.42, -0.55, -0.72], l = Math.hypot(...v); return v.map(a => a / l); })();
+const HALF = (() => { const v = [LIGHT[0], LIGHT[1], LIGHT[2] - 1], l = Math.hypot(...v); return v.map(a => a / l); })();
+function ballSprite(b, rpx, port) {
+  const size = Math.ceil(rpx * 2) + 2;
+  if (!b.cv || b.cv.width !== size) { b.cv = document.createElement('canvas'); b.cv.width = b.cv.height = size; b.cx2 = b.cv.getContext('2d'); b.img = b.cx2.createImageData(size, size); b.dirty = true; }
+  if (!b.dirty && b.port === port) return b.cv;
+  b.dirty = false; b.port = port;
+  const d = b.img.data, M = b.m, c = size / 2, base = colOf(b.n), stripe = b.n > 8;
+  for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
+    const o = (py * size + px) * 4, u = (px + 0.5 - c) / rpx, w = (py + 0.5 - c) / rpx, rr = u * u + w * w;
+    if (rr > 1.04) { d[o + 3] = 0; continue; }
+    const z = -Math.sqrt(Math.max(0, 1 - rr));
+    const nx = port ? w : u, ny = port ? -u : w;
+    const lx = M[0] * nx + M[3] * ny + M[6] * z, ly = M[1] * nx + M[4] * ny + M[7] * z, lz = M[2] * nx + M[5] * ny + M[8] * z;
+    let col;
+    if (b.n === 0) col = (Math.abs(lx) > 0.965 || Math.abs(ly) > 0.965 || Math.abs(lz) > 0.965) ? [196, 40, 44] : base;
+    else if (Math.abs(lz) > 0.86) col = [246, 243, 234];
+    else if (stripe) col = Math.abs(ly) < 0.5 ? base : [246, 243, 234];
+    else col = base;
+    const diff = Math.max(0, u * LIGHT[0] + w * LIGHT[1] + z * LIGHT[2]);
+    const sh = Math.max(0, u * HALF[0] + w * HALF[1] + z * HALF[2]);
+    const spec = Math.pow(sh, 70) * 0.95 + Math.pow(sh, 9) * 0.10;
+    const k = 0.30 + 0.78 * diff;
+    const a = clamp((1 - Math.sqrt(rr)) * rpx + 0.6, 0, 1);
+    d[o] = Math.min(255, col[0] * k + 255 * spec); d[o + 1] = Math.min(255, col[1] * k + 255 * spec); d[o + 2] = Math.min(255, col[2] * k + 255 * spec); d[o + 3] = a * 255;
+  }
+  b.cx2.putImageData(b.img, 0, 0);
+  if (b.n) { // the number on whichever spot faces up
+    for (const sgn of [1, -1]) {
+      let sx = M[2] * sgn, sy = M[5] * sgn; const sz = M[8] * sgn;
+      if (sz > -0.35) continue;
+      if (port) [sx, sy] = [-sy, sx];
+      let ax = M[0], ay = M[3]; if (port) [ax, ay] = [-ay, ax];
+      const k = Math.sqrt(-sz), x = b.cx2;
+      x.save(); x.translate(c + sx * rpx * 0.98, c + sy * rpx * 0.98); x.rotate(Math.atan2(ay, ax) * sgn); x.scale(k, k);
+      x.fillStyle = 'rgba(17,17,17,.92)'; x.font = `900 ${Math.round(rpx * (b.n > 9 ? 0.56 : 0.66))}px Nunito, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(String(b.n), 0, rpx * 0.04); x.restore();
+    }
+  }
+  return b.cv;
+}
+// draw a standalone ball (menu, HUD, result card)
+function drawIcon(canvas, n, tilt) {
+  const b = newBall(n, 0, 0); b.m = tilt === false ? ident() : rotate(rotate(ident(), [1, 0, 0], -0.5), [0, 1, 0], 0.35);
+  const s = ballSprite(b, canvas.width / 2 - 2, false), x = canvas.getContext('2d');
+  x.clearRect(0, 0, canvas.width, canvas.height); x.drawImage(s, (canvas.width - s.width) / 2, (canvas.height - s.height) / 2);
+}
+
+// ---- frame ----
+let AIM = 0, POWER = 0, SPIN = { x: 0, y: 0 }, pullShow = 0, strikeAnim = null, sinking = [];
+function frame() {
+  const d = VIEW.dpr;
+  if (!tableCanvas) tableCanvas = drawTable();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(tableCanvas, 0, 0);
+  if (!G) return;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  const rpx = R * VIEW.S;
+  // sinking balls (shrink into the pocket)
+  const now = performance.now();
+  sinking = sinking.filter(s => now - s.t < 260);
+  for (const s of sinking) {
+    const k = (now - s.t) / 260, P = POCKETS[s.p];
+    const [x, y] = T(s.x + (P.x - s.x) * k, s.y + (P.y - s.y) * k);
+    const sp = ballSprite(s.b, rpx * d, VIEW.port); ctx.globalAlpha = 1 - k * 0.7;
+    const sc = 1 - k * 0.45; ctx.drawImage(sp, x - sp.width / 2 * sc / d, y - sp.height / 2 * sc / d, sp.width * sc / d, sp.height * sc / d); ctx.globalAlpha = 1;
+  }
+  // shadows
+  for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.22, y + rpx * 0.3, rpx * 1.02, rpx * 0.9, 0, 0, 7); ctx.fill(); }
+  // aim guide (under the balls)
+  const showAim = G.phase === 'aim' && G.balls[0].on && (!curBot() || G.botAim);
+  if (showAim) drawGuide();
+  // balls
+  for (const b of G.balls) {
+    if (!b.on) continue;
+    const [x, y] = T(b.x, b.y), sp = ballSprite(b, rpx * d, VIEW.port);
+    ctx.drawImage(sp, x - sp.width / 2 / d, y - sp.height / 2 / d, sp.width / d, sp.height / d);
+  }
+  // ball in hand marker
+  if (G.phase === 'aim' && G.ballInHand && !curBot()) {
+    const [x, y] = T(G.balls[0].x, G.balls[0].y);
+    ctx.strokeStyle = G.badPlace ? 'rgba(255,90,70,.9)' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.arc(x, y, rpx * 1.9, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    if (G.isBreak) { const [a1, b1] = T(L / 4, 0), [a2, b2] = T(L / 4, W); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(a1, b1); ctx.lineTo(a2, b2); ctx.stroke(); }
+  }
+  // cue stick
+  if ((showAim || strikeAnim) && G.balls[0].on) drawCue();
+}
+function rayGuide(bs, sx, sy, ang) {
+  // first ball (radius 2R) or cushion along the aim
+  const dx = Math.cos(ang), dy = Math.sin(ang);
+  let best = 9, hit = null;
+  for (const b of bs) {
+    if (!b.on || !b.n) continue;
+    const fx = b.x - sx, fy = b.y - sy, t = fx * dx + fy * dy; if (t <= 0) continue;
+    const q = fx * fx + fy * fy - t * t; if (q > D * D) continue;
+    const tt = t - Math.sqrt(D * D - q); if (tt < best) { best = tt; hit = b; }
+  }
+  // cushion
+  let tw = 9, nrm = null;
+  if (dx > 0) { const t = (L - R - sx) / dx; if (t < tw) { tw = t; nrm = [-1, 0]; } } else if (dx < 0) { const t = (R - sx) / dx; if (t < tw) { tw = t; nrm = [1, 0]; } }
+  if (dy > 0) { const t = (W - R - sy) / dy; if (t < tw) { tw = t; nrm = [0, -1]; } } else if (dy < 0) { const t = (R - sy) / dy; if (t < tw) { tw = t; nrm = [0, 1]; } }
+  if (hit && best < tw) return { t: best, ball: hit, x: sx + dx * best, y: sy + dy * best };
+  return { t: tw, x: sx + dx * tw, y: sy + dy * tw, nrm };
+}
+function drawGuide() {
+  const c = G.balls[0], g = rayGuide(G.balls, c.x, c.y, AIM), rpx = R * VIEW.S;
+  const [ax, ay] = T(c.x, c.y), [bx, by] = T(g.x, g.y);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  // ghost ball
+  ctx.beginPath(); ctx.arc(bx, by, rpx, 0, 7); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.5; ctx.stroke();
+  const long = SV.guide === 'long';
+  if (g.ball) {
+    const me = G.players[G.turn], wrong = !legalFirst(me, g.ball.n);
+    if (wrong) { // can't hit that ball first
+      ctx.strokeStyle = 'rgba(255,80,60,.95)'; ctx.lineWidth = 2.2; const k = rpx * 0.55;
+      ctx.beginPath(); ctx.moveTo(bx - k, by - k); ctx.lineTo(bx + k, by + k); ctx.moveTo(bx + k, by - k); ctx.lineTo(bx - k, by + k); ctx.stroke();
+      return;
+    }
+    const nx = (g.ball.x - g.x) / D, ny = (g.ball.y - g.y) / D, cos = Math.cos(AIM) * nx + Math.sin(AIM) * ny;
+    const len = (long ? 0.9 : 0.28) * Math.max(0.15, cos);
+    const [ox, oy] = T(g.ball.x, g.ball.y), [ex, ey] = T(g.ball.x + nx * len, g.ball.y + ny * len);
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();
+    // cue ball deflection (tangent line)
+    let tx = Math.cos(AIM) - cos * nx, ty = Math.sin(AIM) - cos * ny; const tl = Math.hypot(tx, ty);
+    if (tl > 0.05) { tx /= tl; ty /= tl; const l2 = (long ? 0.5 : 0.16) * tl; const [fx, fy] = T(g.x + tx * l2, g.y + ty * l2); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(fx, fy); ctx.stroke(); }
+  } else if (g.nrm) {
+    const dx = Math.cos(AIM), dy = Math.sin(AIM), dd = dx * g.nrm[0] + dy * g.nrm[1];
+    const rx = dx - 2 * dd * g.nrm[0], ry = dy - 2 * dd * g.nrm[1], l2 = long ? 0.6 : 0.2;
+    const [fx, fy] = T(g.x + rx * l2, g.y + ry * l2);
+    ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(fx, fy); ctx.stroke();
+  }
+}
+function legalFirst(pl, n) {
+  if (G.isBreak) return true;
+  if (!pl.group) return n !== 8;
+  if (ownLeft(G.balls, pl.group) === 0) return n === 8;
+  return groupOf(n) === pl.group;
+}
+function drawCue() {
+  const c = G.balls[0], [cx, cy] = T(c.x, c.y), [dx, dy] = TD(Math.cos(AIM), Math.sin(AIM)), S = VIEW.S;
+  let pull = pullShow;
+  if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
+  const gap = R * S * 1.25 + pull * 0.32 * S, len = 1.45 * S;
+  const tipX = cx - dx * gap, tipY = cy - dy * gap, endX = tipX - dx * len, endY = tipY - dy * len;
+  const px = -dy, py = dx, w0 = 0.0065 * S, w1 = 0.016 * S;
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath();
+  ctx.moveTo(tipX + px * w0 + 6, tipY + py * w0 + 9); ctx.lineTo(endX + px * w1 + 6, endY + py * w1 + 9); ctx.lineTo(endX - px * w1 + 6, endY - py * w1 + 9); ctx.lineTo(tipX - px * w0 + 6, tipY - py * w0 + 9); ctx.fill();
+  const seg = (a, b, col) => { const w = t => w0 + (w1 - w0) * t; ctx.beginPath(); ctx.moveTo(tipX - dx * len * a + px * w(a), tipY - dy * len * a + py * w(a)); ctx.lineTo(tipX - dx * len * b + px * w(b), tipY - dy * len * b + py * w(b)); ctx.lineTo(tipX - dx * len * b - px * w(b), tipY - dy * len * b - py * w(b)); ctx.lineTo(tipX - dx * len * a - px * w(a), tipY - dy * len * a - py * w(a)); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); };
+  const lg = ctx.createLinearGradient(tipX + px * w1, tipY + py * w1, tipX - px * w1, tipY - py * w1);
+  lg.addColorStop(0, '#b98c55'); lg.addColorStop(0.45, '#f3dcae'); lg.addColorStop(1, '#a87b46');
+  seg(0, 0.012, '#3f7bd8'); seg(0.012, 0.03, '#f7f3ea'); seg(0.03, 0.62, lg);
+  const dg = ctx.createLinearGradient(tipX + px * w1, tipY + py * w1, tipX - px * w1, tipY - py * w1);
+  dg.addColorStop(0, '#2a140a'); dg.addColorStop(0.45, '#6b3a1e'); dg.addColorStop(1, '#22100a');
+  seg(0.62, 0.7, dg); seg(0.7, 0.93, '#191919'); seg(0.93, 0.95, '#c9a24a'); seg(0.95, 1, '#2a140a');
+}
+
+// =====================================================================
+// GAME FLOW
+// =====================================================================
+const curBot = () => G && G.players[G.turn].bot;
+function newGame(players, breaker, mode) {
+  G = { mode, players: players.map(p => ({ ...p, group: null })), turn: breaker || 0, balls: rack(), isBreak: true, ballInHand: true, phase: 'aim', over: null, breaker: breaker || 0, shots: 0 };
+  AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = [];
+  showScreen('game'); renderHud(); requestAnimationFrame(() => { layout(); drawSpinMini(); startTurn(); });
+}
+function startTurn() {
+  if (G.over) return;
+  const pl = G.players[G.turn];
+  G.phase = 'aim'; G.botAim = false;
+  if (!G.balls[0].on) { // ball in hand: put the cue ball somewhere sensible
+    const c = G.balls[0]; c.on = true; c.vx = c.vy = 0; c.dirty = true;
+    let x = HEAD.x, y = HEAD.y;
+    for (let k = 0; !canPlace(G.balls, x, y) && k < 200; k++) { x = 0.15 + Math.random() * (L / 4 - 0.2); y = 0.1 + Math.random() * (W - 0.2); }
+    c.x = x; c.y = y;
+  }
+  if (!pl.bot) {
+    // aim at the nearest ball you're allowed to hit
+    const t = targetsFor(G.balls, pl), c = G.balls[0];
+    if (t.length) { const near = t.reduce((a, b) => Math.hypot(a.x - c.x, a.y - c.y) < Math.hypot(b.x - c.x, b.y - c.y) ? a : b); AIM = Math.atan2(near.y - c.y, near.x - c.x); }
+    if (G.isBreak) AIM = Math.atan2(FOOT.y - c.y, FOOT.x - c.x);
+  }
+  SPIN = { x: 0, y: 0 }; drawSpinMini();
+  renderHud(); setControls();
+  if (pl.bot) runBot();
+}
+function setControls() {
+  const human = G && G.phase === 'aim' && !curBot() && !G.over;
+  $('power').classList.toggle('off', !human); $('fine').classList.toggle('off', !human);
+  $('spinBtn').disabled = !human; $('spinBtn').style.opacity = human ? 1 : .4;
+}
+function shoot(power) {
+  if (!G || G.phase !== 'aim' || G.over) return;
+  if (G.ballInHand && !canPlace(G.balls, G.balls[0].x, G.balls[0].y, G.isBreak)) { toast("Can't put the cue ball there", 'bad'); return; }
+  const speed = speedFor(clamp(power, 0, 1));
+  G.before = cloneBalls(G.balls);
+  G.ev = newEv(); G.phase = 'moving'; G.ballInHand = false; G.badPlace = false;
+  strikeAnim = { t: performance.now(), pull: clamp(power, 0, 1) };
+  setControls();
+  sound('cue', speed / VMAX);
+  setTimeout(() => { strikeAnim = null; strike(G.balls, AIM, speed, SPIN); G.shots++; }, 90);
+}
+function afterShot() {
+  const ev = G.ev, me = G.players[G.turn], oi = 1 - G.turn, opp = G.players[oi];
+  const j = judge(G, G.before, ev);
+  const wasBreak = G.isBreak; G.isBreak = false;
+  if (j.win != null) return gameOver(j.win, j.why);
+  if (j.spot8) { // 8 on the break goes back on the foot spot
+    const b8 = G.balls.find(b => b.n === 8); b8.on = true; b8.vx = b8.vy = 0; b8.dirty = true;
+    let x = FOOT.x; while (!canPlace(G.balls.filter(b => b !== b8), x, FOOT.y) && x < L - R) x += 0.01; b8.x = x; b8.y = FOOT.y;
+    toast('8 ball sunk on the break: it goes back on the spot', '');
+  }
+  if (j.assign) { me.group = j.assign; opp.group = j.assign === 'solid' ? 'stripe' : 'solid'; toast(`${me.bot ? me.name + ' is' : G.mode === 'bot' ? 'You are' : me.name + ' is'} ${j.assign === 'solid' ? 'solids' : 'stripes'}`, 'good'); }
+  if (j.foul) {
+    G.turn = oi; G.ballInHand = true;
+    if (!G.balls[0].on) { } // placed in startTurn
+    toast(`${FOUL_TXT[j.foul]} · ${opp.bot ? opp.name + ' has' : G.mode === 'bot' ? 'you have' : opp.name + ' has'} ball in hand`, 'bad');
+  } else if (!j.keep) {
+    G.turn = oi;
+    if (wasBreak && !ev.potted.length) toast(`Nothing went in on the break`, '');
+  } else if (!j.assign && !j.spot8) {
+    const mine = ev.potted.filter(n => n && n !== 8).length; if (mine > 1) toast(`${mine} balls!`, 'good');
+  }
+  startTurn();
+}
+function gameOver(win, why) {
+  G.over = { win, why }; G.phase = 'over'; setControls(); renderHud();
+  const w = G.players[win], youWin = G.mode === 'bot' ? !w.bot : null;
+  SV.games++;
+  if (G.mode === 'bot') { const bot = G.players.find(p => p.bot).bot, r = SV.rec[bot.id] || (SV.rec[bot.id] = { w: 0, l: 0 }); youWin ? r.w++ : r.l++; }
+  save(); renderMenu();
+  sound(youWin === false ? 'lose' : 'win');
+  setTimeout(() => {
+    const ov = document.createElement('div'); ov.className = 'ov';
+    const title = G.mode === 'bot' ? (youWin ? 'You win!' : `${esc(w.name)} wins`) : `${esc(w.name)} wins!`;
+    ov.innerHTML = `<div class="card"><div class="winball"><canvas width="140" height="140"></canvas></div><h3>${title}</h3><p>${esc(why)}</p>${G.mode === 'bot' ? `<p>Vs ${esc(G.players.find(p => p.bot).name)}: ${SV.rec[G.players.find(p => p.bot).bot.id].w}W ${SV.rec[G.players.find(p => p.bot).bot.id].l}L</p>` : ''}<div class="btns"><button class="btn alt" data-a="menu">Menu</button><button class="btn" data-a="again">Rematch</button></div></div>`;
+    drawIcon(ov.querySelector('canvas'), 8);
+    ov.onclick = e => {
+      const a = e.target.closest('[data-a]'); if (!a) return; ov.remove();
+      if (a.dataset.a === 'again') newGame(G.players.map(p => ({ name: p.name, bot: p.bot, col: p.col })), 1 - G.breaker, G.mode);
+      else showScreen('menu');
+    };
+    document.body.append(ov);
+  }, 700);
+}
+
+// ---- bot turn ----
+function runBot() {
+  const bot = curBot(); G.phase = 'aim'; setControls();
+  $('hudMid').textContent = 'thinking…';
+  botPlan(G, bot, plan => {
+    if (!G || G.over || curBot() !== bot) return;
+    if (plan.place) { const c = G.balls[0]; c.x = plan.place.x; c.y = plan.place.y; c.on = true; c.dirty = true; }
+    SPIN = plan.spin || { x: 0, y: 0 };
+    // swing the cue round to the shot, pull back, hit
+    const from = AIM, to = plan.ang, dA = Math.atan2(Math.sin(to - from), Math.cos(to - from)), t0 = performance.now();
+    G.botAim = true; renderHud();
+    const pow = clamp((Math.pow((plan.speed - 0.25) / (VMAX - 0.25), 1 / 1.25)) || 0, 0, 1);
+    const anim = () => {
+      if (!G || G.over || G.phase !== 'aim') return;
+      const k = clamp((performance.now() - t0) / 650, 0, 1), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      AIM = from + dA * e;
+      if (k < 1) return requestAnimationFrame(anim);
+      AIM = to;
+      const t1 = performance.now();
+      const pullA = () => {
+        const q = clamp((performance.now() - t1) / 420, 0, 1); pullShow = pow * q;
+        if (q < 1) return requestAnimationFrame(pullA);
+        setTimeout(() => { pullShow = 0; G.ev = null; const sp = plan.speed;
+          G.before = cloneBalls(G.balls); G.ev = newEv(); G.phase = 'moving'; G.ballInHand = false; strikeAnim = { t: performance.now(), pull: pow }; sound('cue', sp / VMAX);
+          setTimeout(() => { strikeAnim = null; strike(G.balls, AIM, sp, SPIN); G.shots++; }, 90);
+        }, 140);
+      };
+      setTimeout(pullA, 220);
+    };
+    requestAnimationFrame(anim);
+  });
+}
+
+// ---- main loop ----
+let lastT = 0, acc = 0, fxQ = [];
+function loop(t) {
+  const dt = Math.min(0.05, (t - (lastT || t)) / 1000); lastT = t;
+  if (G && G.phase === 'moving' && !strikeAnim) {
+    acc += dt;
+    while (acc >= DT) { acc -= DT; step(G.balls, G.ev, fxQ, true); }
+    // sounds for this frame
+    let bv = 0, rv = 0;
+    for (const f of fxQ) { if (f.t === 'ball') bv = Math.max(bv, f.v); else if (f.t === 'rail') rv = Math.max(rv, f.v); else if (f.t === 'pot') { sound('pot', f.v); sinking.push({ b: f.b, x: f.b.x, y: f.b.y, p: f.p, t: performance.now() }); renderHud(); } }
+    if (bv) sound('ball', bv); if (rv) sound('rail', rv);
+    fxQ = [];
+    if (!moving(G.balls) && G.ev) { acc = 0; G.phase = 'judging'; setTimeout(afterShot, 250); }
+  } else acc = 0;
+  if (!$('game').hidden) frame();
+  requestAnimationFrame(loop);
+}
+
+// =====================================================================
+// HUD
+// =====================================================================
+function renderHud() {
+  if (!G) return;
+  G.players.forEach((p, i) => {
+    const el = $('pl' + i);
+    el.classList.toggle('turn', !G.over && G.turn === i);
+    let grp = '';
+    if (!p.group) grp = `<small>${G.isBreak ? (G.turn === i ? 'Breaking' : '') : 'Open table'}</small>`;
+    else {
+      const nums = p.group === 'solid' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15];
+      grp = nums.map(n => { const b = G.balls.find(x => x.n === n), c = css(colOf(n)); return `<i class="mb${b && b.on ? '' : ' gone'}" style="background:${p.group === 'stripe' ? `linear-gradient(#f6f3ea 30%, ${c} 30% 70%, #f6f3ea 70%)` : c}"></i>`; }).join('');
+      if (ownLeft(G.balls, p.group) === 0) grp = `<i class="mb" style="background:#161616;box-shadow:inset 0 0 0 3px #161616, inset 0 0 0 6px #eee"></i><small>&nbsp;on the 8</small>`;
+    }
+    el.innerHTML = `<div class="av" style="background:${p.col}">${p.bot ? p.name[0] : esc((p.name || '?')[0].toUpperCase())}</div><div class="tx"><b>${esc(p.name)}</b><div class="grp">${grp}</div></div>`;
+  });
+  const me = G.players[G.turn];
+  $('hudMid').textContent = G.over ? 'GAME OVER' : G.phase === 'moving' ? '' : me.bot ? (G.botAim ? 'shooting' : 'thinking…') : G.ballInHand ? 'BALL IN HAND' : G.mode === 'bot' ? 'YOUR SHOT' : 'SHOT';
+}
+let toastT = 0;
+function toast(msg, kind) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast on ' + (kind || '');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+// =====================================================================
+// INPUT
+// =====================================================================
+let drag = null;
+const stageXY = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+cv.addEventListener('pointerdown', e => {
+  if (!G || G.phase !== 'aim' || curBot() || G.over) return;
+  const [sx, sy] = stageXY(e), [tx, ty] = TI(sx, sy), c = G.balls[0];
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+  if (G.ballInHand && Math.hypot(tx - c.x, ty - c.y) < R * 2.6) { drag = { kind: 'place', id: e.pointerId }; return; }
+  if (e.pointerType === 'mouse') {
+    // mouse: press, pull back away from the shot, let go
+    drag = { kind: 'pull', id: e.pointerId, sx, sy, moved: false };
+  } else {
+    drag = { kind: 'aim', id: e.pointerId }; AIM = Math.atan2(ty - c.y, tx - c.x);
+  }
+});
+cv.addEventListener('pointermove', e => {
+  if (!G || G.phase !== 'aim' || curBot() || G.over) return;
+  const [sx, sy] = stageXY(e), [tx, ty] = TI(sx, sy), c = G.balls[0];
+  if (!drag) { if (e.pointerType === 'mouse') { if (Math.hypot(tx - c.x, ty - c.y) > R * 1.2) AIM = Math.atan2(ty - c.y, tx - c.x); cv.style.cursor = G.ballInHand && Math.hypot(tx - c.x, ty - c.y) < R * 2.6 ? 'grab' : 'crosshair'; } return; }
+  if (e.pointerId !== drag.id) return;
+  if (drag.kind === 'place') {
+    const k = G.isBreak; const x = clamp(tx, R, k ? L / 4 : L - R), y = clamp(ty, R, W - R);
+    c.x = x; c.y = y; c.dirty = true; G.badPlace = !canPlace(G.balls, x, y, k);
+  } else if (drag.kind === 'aim') {
+    if (Math.hypot(tx - c.x, ty - c.y) > R) AIM = Math.atan2(ty - c.y, tx - c.x);
+  } else if (drag.kind === 'pull') {
+    const [dx, dy] = TD(Math.cos(AIM), Math.sin(AIM));
+    const back = -((sx - drag.sx) * dx + (sy - drag.sy) * dy);
+    if (Math.hypot(sx - drag.sx, sy - drag.sy) > 4) drag.moved = true;
+    POWER = clamp(back / (VIEW.S * 0.55), 0, 1); pullShow = POWER; drawPower();
+  }
+});
+const endPtr = e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if (d.kind === 'pull') {
+    if (POWER > 0.03) { const p = POWER; POWER = 0; pullShow = 0; drawPower(); shoot(p); }
+    else { POWER = 0; pullShow = 0; drawPower(); }
+  }
+};
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e => { if (!G || G.phase !== 'aim' || curBot()) return; e.preventDefault(); AIM += (e.deltaY > 0 ? 1 : -1) * (e.shiftKey ? 0.8 : 0.12) * Math.PI / 180; }, { passive: false });
+// power bar: drag down, let go to shoot
+(function powerBar() {
+  const tr = $('ptrack'); let pd = null;
+  tr.addEventListener('pointerdown', e => { if (!G || G.phase !== 'aim' || curBot()) return; pd = { y: e.clientY, id: e.pointerId }; try { tr.setPointerCapture(e.pointerId); } catch (err) { } });
+  tr.addEventListener('pointermove', e => { if (!pd || e.pointerId !== pd.id) return; const h = tr.getBoundingClientRect().height; POWER = clamp((e.clientY - pd.y) / (h * 0.92), 0, 1); pullShow = POWER; drawPower(); });
+  const up = e => { if (!pd || e.pointerId !== pd.id) return; pd = null; const p = POWER; POWER = 0; pullShow = 0; drawPower(); if (p > 0.03) shoot(p); };
+  tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', () => { pd = null; POWER = 0; pullShow = 0; drawPower(); });
+})();
+function drawPower() {
+  const h = $('ptrack').getBoundingClientRect().height;
+  $('pfill').style.height = (POWER * 100) + '%';
+  $('pcue').style.transform = `translateY(${POWER * h * 0.82}px)`;
+}
+// fine aim strip
+(function fineAim() {
+  const f = $('fine'); let fd = null;
+  f.addEventListener('pointerdown', e => { if (!G || G.phase !== 'aim' || curBot()) return; fd = { y: e.clientY, a: AIM, id: e.pointerId }; try { f.setPointerCapture(e.pointerId); } catch (err) { } });
+  f.addEventListener('pointermove', e => { if (!fd || e.pointerId !== fd.id) return; AIM = fd.a + (e.clientY - fd.y) * 0.04 * Math.PI / 180; f.style.backgroundPosition = `0 ${e.clientY - fd.y}px`; });
+  const up = () => { fd = null; }; f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up);
+})();
+document.addEventListener('keydown', e => {
+  if (!G || $('game').hidden || G.phase !== 'aim' || curBot() || document.querySelector('.ov')) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { AIM -= (e.shiftKey ? 1 : 0.1) * Math.PI / 180; e.preventDefault(); }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { AIM += (e.shiftKey ? 1 : 0.1) * Math.PI / 180; e.preventDefault(); }
+});
+// spin picker
+function drawSpinMini() {
+  const c = $('spinMini'), x = c.getContext('2d'), r = c.width / 2;
+  x.clearRect(0, 0, c.width, c.height);
+  const g = x.createRadialGradient(r * .7, r * .6, r * .1, r, r, r); g.addColorStop(0, '#fff'); g.addColorStop(1, '#bdb6a8');
+  x.fillStyle = g; x.beginPath(); x.arc(r, r, r - 2, 0, 7); x.fill();
+  x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; x.beginPath(); x.moveTo(r, 8); x.lineTo(r, c.height - 8); x.moveTo(8, r); x.lineTo(c.width - 8, r); x.stroke();
+  x.fillStyle = '#d4262e'; x.beginPath(); x.arc(r + SPIN.x * r * 0.7, r - SPIN.y * r * 0.7, r * 0.17, 0, 7); x.fill();
+}
+$('spinBtn').onclick = () => {
+  if (!G || G.phase !== 'aim' || curBot()) return;
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="card"><h3>Spin</h3><p>Tap where the cue hits the cue ball.<br>Top = follow through · bottom = screw back · sides = english off the cushions.</p><div class="spinpick"><canvas width="400" height="400"></canvas></div><div class="btns"><button class="btn alt" data-a="reset">Center</button><button class="btn" data-a="ok">Done</button></div></div>`;
+  const c = ov.querySelector('canvas'), x = c.getContext('2d');
+  const draw = () => {
+    const r = 200; x.clearRect(0, 0, 400, 400);
+    const g = x.createRadialGradient(140, 120, 20, 200, 200, 200); g.addColorStop(0, '#fff'); g.addColorStop(1, '#b8b0a2');
+    x.fillStyle = g; x.beginPath(); x.arc(r, r, r - 4, 0, 7); x.fill();
+    x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 3; x.beginPath(); x.arc(r, r, r * 0.7, 0, 7); x.moveTo(r, 20); x.lineTo(r, 380); x.moveTo(20, r); x.lineTo(380, r); x.stroke();
+    x.fillStyle = '#d4262e'; x.beginPath(); x.arc(r + SPIN.x * r * 0.7, r - SPIN.y * r * 0.7, 26, 0, 7); x.fill();
+    x.strokeStyle = '#fff'; x.lineWidth = 4; x.stroke();
+  };
+  const set = e => { const b = c.getBoundingClientRect(); let sx = ((e.clientX - b.left) / b.width * 2 - 1) / 0.7, sy = -((e.clientY - b.top) / b.height * 2 - 1) / 0.7; const l = Math.hypot(sx, sy); if (l > 1) { sx /= l; sy /= l; } SPIN = { x: sx, y: sy }; draw(); drawSpinMini(); };
+  let down = false;
+  c.addEventListener('pointerdown', e => { down = true; set(e); try { c.setPointerCapture(e.pointerId); } catch (err) { } });
+  c.addEventListener('pointermove', e => { if (down) set(e); });
+  c.addEventListener('pointerup', () => down = false);
+  ov.onclick = e => { const a = e.target.closest('[data-a]'); if (e.target === ov || (a && a.dataset.a === 'ok')) ov.remove(); else if (a && a.dataset.a === 'reset') { SPIN = { x: 0, y: 0 }; draw(); drawSpinMini(); } };
+  draw(); document.body.append(ov);
+};
+
+// =====================================================================
+// SOUND (made on the fly, no files)
+// =====================================================================
+let AC = null;
+function sound(kind, v = 0.5) {
+  if (!SV.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const t = AC.currentTime, out = AC.createGain(); out.connect(AC.destination);
+    const noise = (dur, f, q, vol) => {
+      const n = AC.sampleRate * dur, buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+      const s = AC.createBufferSource(); s.buffer = buf; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      const g = AC.createGain(); g.gain.value = vol; s.connect(bp); bp.connect(g); g.connect(out); s.start(t);
+    };
+    const tone = (f1, f2, dur, vol, type = 'sine') => { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02); };
+    if (kind === 'ball') { const vol = clamp(v / 3, 0.04, 0.9); noise(0.03, 3400, 2.2, vol); tone(2600, 1800, 0.035, vol * 0.25, 'triangle'); }
+    else if (kind === 'rail') { const vol = clamp(v / 4, 0.03, 0.6); tone(170, 90, 0.08, vol); noise(0.04, 600, 1, vol * 0.4); }
+    else if (kind === 'pot') { const vol = clamp(0.3 + v / 4, 0.3, 0.8); tone(140, 60, 0.18, vol); noise(0.12, 900, 0.8, vol * 0.5); }
+    else if (kind === 'cue') { const vol = clamp(0.15 + v, 0.15, 0.9); noise(0.025, 2000, 1.5, vol); tone(900, 500, 0.03, vol * 0.2, 'triangle'); }
+    else if (kind === 'win') { [523, 659, 784, 1047].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t + i * .1); g.gain.linearRampToValueAtTime(.18, t + i * .1 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .1 + .4); o.connect(g); g.connect(out); o.start(t + i * .1); o.stop(t + i * .1 + .45); }); }
+    else if (kind === 'lose') { [392, 330, 262].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t + i * .14); g.gain.linearRampToValueAtTime(.15, t + i * .14 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .14 + .45); o.connect(g); g.connect(out); o.start(t + i * .14); o.stop(t + i * .14 + .5); }); }
+  } catch (e) { }
+}
+
+// =====================================================================
+// MENU + SCREENS
+// =====================================================================
+function showScreen(k) {
+  $('menu').hidden = k !== 'menu'; $('game').hidden = k !== 'game';
+  $('title').textContent = '8 Ball';
+  $('back').textContent = k === 'game' ? '‹ Menu' : '‹ Arcade';
+  if (k === 'menu') { renderMenu(); document.querySelectorAll('.ov').forEach(o => o.remove()); }
+}
+$('back').onclick = e => {
+  if (!$('game').hidden) {
+    e.preventDefault();
+    if (G && !G.over && G.shots > 0) { if (!confirmLeave()) return; }
+    G = null; showScreen('menu');
+  }
+};
+function confirmLeave() { return window.confirm('Leave this game?'); }
+function renderMenu() {
+  $('bots').innerHTML = BOTS.map(b => { const r = SV.rec[b.id]; return `<button class="bot" data-b="${b.id}"><canvas width="80" height="80" data-n="${{ chalky: 1, kate: 2, bo: 13, vex: 8 }[b.id]}"></canvas><div><b>${b.name}</b><span class="lv" style="background:${b.col}33;color:${b.col}">${b.lv.toUpperCase()}</span><small style="display:block;margin-top:2px">${r ? `${r.w}W ${r.l}L` : 'Not played yet'}</small></div></button>`; }).join('');
+  $('bots').querySelectorAll('canvas').forEach(c => drawIcon(c, +c.dataset.n));
+  $('p1').value = SV.names[0] || ''; $('p2').value = SV.names[1] || '';
+  const tw = Object.values(SV.rec).reduce((a, r) => a + r.w, 0), tl = Object.values(SV.rec).reduce((a, r) => a + r.l, 0);
+  $('recLine').textContent = SV.games ? `Games played: ${SV.games} · vs bots ${tw}W ${tl}L` : '';
+}
+$('bots').onclick = e => {
+  const b = e.target.closest('.bot'); if (!b) return;
+  const bot = BOTS.find(x => x.id === b.dataset.b);
+  const you = { name: (SV.names[0] || '').trim() || 'You', col: '#e9b949' };
+  newGame([you, { name: bot.name, bot, col: bot.col }], Math.random() < .5 ? 0 : 1, 'bot');
+};
+$('pvpGo').onclick = () => {
+  SV.names = [$('p1').value.trim(), $('p2').value.trim()]; save();
+  newGame([{ name: SV.names[0] || 'Player 1', col: '#e9b949' }, { name: SV.names[1] || 'Player 2', col: '#5aa9e6' }], 0, 'pvp');
+};
+$('rulesBtn').onclick = () => {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="card"><h3>How to play</h3><ul class="rules"><li><b>Aim:</b> drag on the table (or move the mouse). Fine-tune with the ridged strip, the mouse wheel or the arrow keys.</li><li><b>Shoot:</b> drag the cue in the <b>Power</b> bar down and let go. With a mouse you can also press on the table, pull back and let go.</li><li><b>Spin:</b> the white ball button. Top spin follows through, bottom spin pulls back, side spin changes how it comes off cushions.</li><li>After the break, the first ball you sink decides if you're <b>solids</b> (1–7) or <b>stripes</b> (9–15).</li><li>Sink one of yours and you go again. Clear your group, then sink the <b>8</b> to win.</li><li><b>Fouls</b> give the other player <b>ball in hand</b> (drag the cue ball anywhere): sinking the cue ball, hitting nothing, hitting the wrong ball first, or no ball touching a cushion after the hit.</li><li>Sink the 8 early, or scratch while sinking it, and you lose.</li></ul><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Got it</button></div></div>`;
+  ov.onclick = e => { if (e.target === ov || e.target.closest('[data-a]')) ov.remove(); };
+  document.body.append(ov);
+};
+$('sndBtn').onclick = () => { SV.sound = !SV.sound; save(); $('sndBtn').classList.toggle('off', !SV.sound); if (SV.sound) sound('ball', 1.5); };
+$('setBtn').onclick = () => {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  const draw = () => {
+    ov.innerHTML = `<div class="card"><h3>Settings</h3>
+      <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide === 'std' ? 'on' : ''}">Standard</button><button data-g="long" class="${SV.guide === 'long' ? 'on' : ''}">Long</button></div>
+      <div class="lbl">Cloth</div><div class="felts">${Object.entries(FELTS).map(([k, v]) => `<button data-f="${k}" class="${SV.felt === k ? 'on' : ''}" style="background:${v[0]}" aria-label="${k}"></button>`).join('')}</div>
+      <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
+      <div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
+  };
+  ov.onclick = e => {
+    const t = e.target.closest('button');
+    if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); return; }
+    if (!t) return;
+    if (t.dataset.g) SV.guide = t.dataset.g;
+    if (t.dataset.f) { SV.felt = t.dataset.f; tableCanvas = null; }
+    if (t.dataset.s) { SV.sound = t.dataset.s === '1'; $('sndBtn').classList.toggle('off', !SV.sound); }
+    save(); draw();
+  };
+  draw(); document.body.append(ov);
+};
+
+// =====================================================================
+// START
+// =====================================================================
+$('sndBtn').classList.toggle('off', !SV.sound);
+drawIcon($('heroBall'), 8);
+document.fonts && document.fonts.ready.then(() => { drawIcon($('heroBall'), 8); renderMenu(); });
+renderMenu();
+showScreen('menu');
+// re-measure whenever the table area changes size (window resize, HUD filling in, phone rotation)
+new ResizeObserver(() => { if (!$('game').hidden) { layout(); drawPower(); } }).observe($('stage'));
+requestAnimationFrame(loop);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+// for tests
+window.__pool = { get G() { return G; }, set AIM(a) { AIM = a; }, get AIM() { return AIM; }, shoot, simulate, judge, rack, potLines, BOTS, POCKETS, AIMPTS, L, W, R, D, step, newEv, cloneBalls, newGame, speedFor, botPlan, canPlace, T, TI, SV: () => SV };
+</script>
+</body>
+</html>
