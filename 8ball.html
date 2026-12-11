@@ -244,8 +244,9 @@ header .ib, header a { background: linear-gradient(180deg, #24548f, #153a6c); bo
 
   <section id="menu">
     <div class="mwrap">
-      <div class="hero"><canvas id="heroBall" width="184" height="184"></canvas><div><b>8 Ball</b><small>Sink your group, then the 8. Stripes or solids, two players on one device.</small></div></div>
-      <div class="bots" id="bots" hidden></div><!-- bots are built but switched off for now -->
+      <div class="hero"><canvas id="heroBall" width="184" height="184"></canvas><div><b>8 Ball</b><small>Sink your group, then the 8. Play a bot or a friend on this device.</small></div></div>
+      <h2>Play a bot</h2>
+      <div class="bots" id="bots"></div>
       <h2>Play with a friend</h2>
       <div class="pvp"><input id="p1" maxlength="14" placeholder="Player 1" aria-label="Player 1 name"><input id="p2" maxlength="14" placeholder="Player 2" aria-label="Player 2 name"></div>
       <button class="big" id="pvpGo">Play on this device</button>
@@ -517,10 +518,10 @@ function simulate(bs, ang, speed, spin, maxT = 20, dt = DT_PLAN) {
 // RULES
 // =====================================================================
 const BOTS = [
-  { id: 'chalky', name: 'Chalky', lv: 'Easy', col: '#3d9a5a', ang: 2.6, pow: 0.22, look: 0, pick: 3 },
-  { id: 'kate', name: 'Kate', lv: 'Medium', col: '#2a7fd0', ang: 1.0, pow: 0.10, look: 0.5, pick: 2 },
-  { id: 'bo', name: 'Bank Shot Bo', lv: 'Hard', col: '#c9822a', ang: 0.38, pow: 0.05, look: 1, pick: 1 },
-  { id: 'vex', name: 'Vex', lv: 'Expert', col: '#b8323a', ang: 0.12, pow: 0.025, look: 1.4, pick: 1 },
+  { id: 'chalky', name: 'Chalky', lv: 'Easy', col: '#3d9a5a', ang: 2.6, pow: 0.22, look: 0, pick: 3, bonus: 5 },
+  { id: 'kate', name: 'Kate', lv: 'Medium', col: '#2a7fd0', ang: 1.0, pow: 0.10, look: 0.5, pick: 2, safe: [3, 2], bonus: 15 },
+  { id: 'bo', name: 'Bank Shot Bo', lv: 'Hard', col: '#c9822a', ang: 0.38, pow: 0.05, look: 1, pick: 1, safe: [5, 3], bonus: 30 },
+  { id: 'vex', name: 'Vex', lv: 'Expert', col: '#b8323a', ang: 0.12, pow: 0.025, look: 1.4, pick: 1, safe: [8, 5], bonus: 60 },
 ];
 let G = null;
 const ownLeft = (bs, grp) => bs.filter(b => b.on && b.n && b.n !== 8 && groupOf(b.n) === grp).length;
@@ -681,6 +682,27 @@ function botPlan(game, bot, done) {
       if (!best || j.score > best.score) best = j;
     }
     if (i < jobs.length) return setTimeout(slice, 0);
+    // round 2: replay the best few with this bot's own aiming error, so risky shots (8 ball, scratches) get marked down
+    if (!robust && bot.safe) { robust = true; const top = jobs.slice().sort((a, b) => b.score - a.score).slice(0, bot.safe[0]);
+      for (const jb of top) { jb.sum = jb.score; jb.cnt = 1; for (let k = 0; k < bot.safe[1]; k++) rjobs.push(jb); }
+      return setTimeout(rslice, 0); }
+    finish();
+  };
+  let robust = false, ri = 0; const rjobs = [];
+  const gs = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.75;
+  const rslice = () => {
+    const t0 = performance.now();
+    while (ri < rjobs.length && performance.now() - t0 < 14) {
+      const j = rjobs[ri++]; let bs2 = bs;
+      if (j.place) { bs2 = cloneBalls(bs); bs2[0].x = j.place.x; bs2[0].y = j.place.y; bs2[0].on = true; }
+      const sim = simulate(bs2, j.ang + gs() * bot.ang * Math.PI / 180, clamp(j.speed * (1 + gs() * bot.pow), 0.3, VMAX), j.spin);
+      j.sum += scoreSim(game, bs2, sim, bot); j.cnt++;
+    }
+    if (ri < rjobs.length) return setTimeout(rslice, 0);
+    best = null; for (const j of jobs) { if (j.cnt) j.score = j.sum / j.cnt; else j.score -= 1e4; if (!best || j.score > best.score) best = j; }
+    finish();
+  };
+  const finish = () => {
     // weaker bots sometimes take a worse plan
     if (bot.pick > 1) { const good = jobs.filter(j => j.score > best.score - 260).sort((a, b) => b.score - a.score); best = good[Math.floor(Math.random() * Math.min(bot.pick, good.length))] || best; }
     if (!best) best = { ang: Math.random() * 6.28, speed: 2, spin: { x: 0, y: 0 }, place: starts[0] };
@@ -1718,12 +1740,12 @@ function gameOver(win, why) {
   SV.games++;
   if (G.mode === 'bot') { const bot = G.players.find(p => p.bot).bot, r = SV.rec[bot.id] || (SV.rec[bot.id] = { w: 0, l: 0 }); youWin ? r.w++ : r.l++; }
   save(); renderMenu();
-  const earned = 15; if (AR) AR.addTickets(earned);
+  const vsBot = G.mode === 'bot' && G.players.find(p => p.bot).bot, earned = 15 + (youWin && vsBot ? vsBot.bonus || 0 : 0); if (AR) AR.addTickets(earned);
   sound(youWin === false ? 'lose' : 'win');
   setTimeout(() => {
     const ov = document.createElement('div'); ov.className = 'ov';
     const title = G.mode === 'bot' ? (youWin ? 'You win!' : `${esc(w.name)} wins`) : `${esc(w.name)} wins!`;
-    ov.innerHTML = `<div class="card"><div class="winball"><canvas width="140" height="140"></canvas></div><h3>${title}</h3><p>${esc(why)}</p><p class="earn">+${earned} 🎟 tickets${TRY_CUE && !cueOwned(TRY_CUE) ? ` · liked the ${CUE_SHOP.find(c => c[0] === TRY_CUE)[1]} cue? Buy it in Customize` : ''}</p>${G.mode === 'bot' ? `<p>Vs ${esc(G.players.find(p => p.bot).name)}: ${SV.rec[G.players.find(p => p.bot).bot.id].w}W ${SV.rec[G.players.find(p => p.bot).bot.id].l}L</p>` : ''}<div class="btns"><button class="btn alt" data-a="menu">Menu</button><button class="btn" data-a="again">Rematch</button></div></div>`;
+    ov.innerHTML = `<div class="card"><div class="winball"><canvas width="140" height="140"></canvas></div><h3>${title}</h3><p>${esc(why)}</p><p class="earn">+${earned} 🎟 tickets${youWin && vsBot ? ` (incl. +${vsBot.bonus} for beating ${esc(vsBot.name)})` : ''}${TRY_CUE && !cueOwned(TRY_CUE) ? ` · liked the ${CUE_SHOP.find(c => c[0] === TRY_CUE)[1]} cue? Buy it in Customize` : ''}</p>${G.mode === 'bot' ? `<p>Vs ${esc(G.players.find(p => p.bot).name)}: ${SV.rec[G.players.find(p => p.bot).bot.id].w}W ${SV.rec[G.players.find(p => p.bot).bot.id].l}L</p>` : ''}<div class="btns"><button class="btn alt" data-a="menu">Menu</button><button class="btn" data-a="again">Rematch</button></div></div>`;
     drawIcon(ov.querySelector('canvas'), 8);
     ov.onclick = e => {
       const a = e.target.closest('[data-a]'); if (!a) return; ov.remove();
@@ -1983,7 +2005,7 @@ $('back').onclick = e => {
 };
 function confirmLeave() { return window.confirm('Leave this game?'); }
 function renderMenu() {
-  $('bots').innerHTML = BOTS.map(b => { const r = SV.rec[b.id]; return `<button class="bot" data-b="${b.id}"><canvas width="80" height="80" data-n="${{ chalky: 1, kate: 2, bo: 13, vex: 8 }[b.id]}"></canvas><div><b>${b.name}</b><span class="lv" style="background:${b.col}33;color:${b.col}">${b.lv.toUpperCase()}</span><small style="display:block;margin-top:2px">${r ? `${r.w}W ${r.l}L` : 'Not played yet'}</small></div></button>`; }).join('');
+  $('bots').innerHTML = BOTS.map(b => { const r = SV.rec[b.id]; return `<button class="bot" data-b="${b.id}"><canvas width="80" height="80" data-n="${{ chalky: 1, kate: 2, bo: 13, vex: 8 }[b.id]}"></canvas><div><b>${b.name}</b><span class="lv" style="background:${b.col}33;color:${b.col}">${b.lv.toUpperCase()}</span><small style="display:block;margin-top:2px">${r ? `${r.w}W ${r.l}L` : 'Not played yet'} · win +${15 + b.bonus} 🎟</small></div></button>`; }).join('');
   $('bots').querySelectorAll('canvas').forEach(c => drawIcon(c, +c.dataset.n));
   $('p1').value = SV.names[0] || ''; $('p2').value = SV.names[1] || '';
   const tw = Object.values(SV.rec).reduce((a, r) => a + r.w, 0), tl = Object.values(SV.rec).reduce((a, r) => a + r.l, 0);

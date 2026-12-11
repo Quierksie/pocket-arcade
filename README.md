@@ -30,6 +30,8 @@ Tap to mine, sell ores, upgrade your gear and drill toward the planet core.
 
 ## 8 Ball
 
+- Bots: Chalky (Easy), Kate (Medium), Bank Shot Bo (Hard), Vex (Expert). `botPlan` simulates candidate shots, then (Medium and up) re-checks the best few with the bot's own aiming error so risky shots get avoided. Beating a bot gives bonus tickets (+5/+15/+30/+60 on top of +15).
+
 `8ball.html` — pool for two players on one device (pass & play).
 
 - Real physics: balls slide then roll, bounce off cushions and pocket jaws, and the cue ball takes follow, draw and side spin (the white ball button).
