@@ -8,6 +8,7 @@
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
+<script src="arcade.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -105,6 +106,7 @@ h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: v
 .felts { display: flex; gap: 8px; margin-top: 8px; }
 .felts button { width: 38px; height: 38px; border-radius: 50%; box-shadow: inset 0 -3px 0 rgba(0,0,0,.3); }
 .felts button.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+.earn { color: #ffe69a !important; font-weight: 900 !important; }
 .rules { text-align: left !important; font-size: 14px !important; line-height: 1.45; color: var(--ink) !important; font-weight: 600 !important; }
 .rules li { margin: 5px 0; }
 .spinpick { display: grid; place-items: center; margin: 10px 0 4px; }
@@ -214,7 +216,21 @@ header .ib, header a { background: linear-gradient(180deg, #24548f, #153a6c); bo
 .opt2 span i { font-style: normal; font-size: 10.5px; color: var(--soft); font-weight: 700; }
 .opt2.on { border-color: var(--accent); background: rgba(255,211,77,.12); box-shadow: 0 0 14px rgba(255,211,77,.25); }
 .opt2.cloth i { width: 46px; height: 46px; border-radius: 50%; display: block; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); }
+.osec { grid-column: 1 / -1; margin: 6px 2px 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); font-weight: 900; }
 .note2 { grid-column: 1 / -1; font-size: 12.5px !important; margin: 4px 0 0 !important; }
+.cust h3 { position: relative; }
+.tkt { position: absolute; right: 0; top: 2px; font-size: 14px; background: rgba(0,0,0,.25); padding: 4px 10px; border-radius: 999px; color: #ffe69a; }
+.cuebig { grid-column: 1 / -1; background: rgba(0,0,0,.22); border-radius: 14px; padding: 8px; margin-bottom: 4px; }
+.cuebig img { width: 100%; border-radius: 10px; display: block; }
+.cuerow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.cuerow b { font-size: 17px; }
+.rar { font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; border: 1.5px solid; border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
+.cuebtns { display: flex; gap: 6px; }
+.cuebtns .btn { padding: 9px 16px; }
+.btn.poor { filter: grayscale(.7); opacity: .6; }
+.need { display: block; color: var(--soft); font-size: 12px; margin-top: 6px; font-weight: 700; }
+.opt2 em { font-style: normal; font-size: 11.5px; font-weight: 900; margin-top: -3px; }
+.opt2.eq { box-shadow: inset 0 0 0 2px rgba(95,224,122,.6); }
 </style>
 </head>
 <body>
@@ -264,11 +280,27 @@ const KEY = 'pocketArcade.8ball.v1';
 let SV = {};
 try { SV = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { SV = {}; }
 SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
-SV.games = SV.games || 0; if (SV.timer == null) SV.timer = 60; const TABLE_STYLES = [['pro', 'Pro'], ['toon', 'Cartoon'], ['neon', 'Neon'], ['pixel', 'Pixel'], ['royal', 'Royal'], ['space', 'Space'], ['lava', 'Lava'], ['ice', 'Ice'], ['candy', 'Candy'], ['gold', 'Gold']];
+SV.games = SV.games || 0; if (SV.timer == null) SV.timer = 60; const TABLE_STYLES = [['toon', 'Cartoon'], ['pixel', 'Pixel'], ['royal', 'Royal'], ['ice', 'Ice'], ['candy', 'Candy'], ['beach', 'Beach'], ['sakura', 'Sakura'], ['sky', 'Sky'], ['lemon', 'Lemonade'], ['pastel', 'Pastel'], ['paper', 'Notebook'], ['icecream', 'Ice Cream'],
+  ['pro', 'Pro'], ['neon', 'Neon'], ['space', 'Space'], ['lava', 'Lava'], ['gold', 'Gold'], ['midnight', 'Midnight'], ['vampire', 'Vampire'], ['matrix', 'Matrix'], ['synthwave', 'Synthwave'], ['ocean', 'Ocean'], ['jungle', 'Jungle'], ['carbon', 'Carbon'], ['holiday', 'Holiday']];
+const LIGHT_TABLES = ['toon', 'pixel', 'royal', 'ice', 'candy', 'beach', 'sakura', 'sky', 'lemon', 'pastel', 'paper', 'icecream'];
 const BALL_STYLES = [['pro', 'Pro'], ['toon', 'Cartoon'], ['neon', 'Neon'], ['pixel', 'Pixel'], ['retro', 'Retro'], ['chrome', 'Chrome'], ['crystal', 'Crystal'], ['galaxy', 'Galaxy'], ['smiley', 'Smiley']];
-const CUE_STYLES = [['classic', 'Classic'], ['ebony', 'Ebony & Gold'], ['neon', 'Neon'], ['candy', 'Candy Cane'], ['fire', 'Fire'], ['ice', 'Ice']];
+// cue shop: [id, name, rarity, price in arcade tickets]
+const CUE_SHOP = [
+  ['classic', 'Classic', 'free', 0], ['maple', 'Maple', 'common', 50], ['oak', 'Oak', 'common', 60], ['walnut', 'Walnut', 'common', 60], ['cherry', 'Cherrywood', 'common', 80], ['stealth', 'Stealth', 'common', 90], ['camo', 'Camo', 'common', 100],
+  ['candy', 'Candy Cane', 'rare', 150], ['zebra', 'Zebra', 'rare', 180], ['holiday', 'Holiday', 'rare', 200], ['ruby', 'Ruby', 'rare', 220], ['sapphire', 'Sapphire', 'rare', 220], ['emerald', 'Emerald', 'rare', 220], ['amethyst', 'Amethyst', 'rare', 240],
+  ['sakura', 'Sakura', 'rare', 250], ['tiger', 'Tiger', 'rare', 260], ['ice', 'Ice', 'rare', 280], ['ebony', 'Ebony & Gold', 'rare', 300], ['pixel', 'Pixel', 'rare', 300],
+  ['ocean', 'Ocean', 'epic', 380], ['fire', 'Fire', 'epic', 400], ['neon', 'Neon', 'epic', 420], ['rainbow', 'Rainbow', 'epic', 450], ['matrix', 'Matrix', 'epic', 480], ['lava', 'Lava', 'epic', 520], ['galaxy', 'Galaxy', 'epic', 550], ['thunder', 'Thunder', 'epic', 600],
+  ['gold', 'Solid Gold', 'legendary', 900], ['blood', 'Blood', 'legendary', 1000], ['ghost', 'Ghost', 'legendary', 1100], ['diamond', 'Diamond', 'legendary', 1200], ['dragon', 'Dragon', 'legendary', 1500],
+];
+const CUE_STYLES = CUE_SHOP.map(c => [c[0], c[1]]);
+const RARITY = { free: ['Free', '#9fb7d8'], common: ['Common', '#b8c2cc'], rare: ['Rare', '#5aa9ff'], epic: ['Epic', '#c77dff'], legendary: ['Legendary', '#ffc93c'] };
 if (!TABLE_STYLES.some(t => t[0] === SV.style)) SV.style = 'pro'; // table look (Soft was dropped)
 if (!CUE_STYLES.some(t => t[0] === SV.cue)) SV.cue = 'classic';
+// cues are bought with arcade tickets and kept in the shared profile (so they follow you across devices)
+const AR = window.Arcade;
+const cueOwned = id => id === 'classic' || (AR && AR.profile().owned.includes('cue_' + id)) || (SV.cuesKept || []).includes(id);
+if (!SV.cuesKept) { SV.cuesKept = SV.cue && SV.cue !== 'classic' ? [SV.cue] : []; }   // whatever you'd already picked stays yours
+let TRY_CUE = null;   // a cue you're trying out (not bought)
 if (!BALL_STYLES.some(t => t[0] === SV.balls)) SV.balls = BALL_STYLES.some(t => t[0] === SV.style) ? SV.style : 'pro'; // ball look, picked separately
 const STY = () => SV.style;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)); } catch (e) { } };
@@ -1004,6 +1036,94 @@ const TABLE_X = {
     feltArt: x => { x.strokeStyle = 'rgba(226,184,74,.22)'; x.lineWidth = 0.004; rrect(x, 0.08, 0.08, L - 0.16, W - 0.16, 0.06); x.stroke(); x.beginPath(); x.arc(L / 2, W / 2, 0.12, 0, 7); x.stroke(); },
     cush: ['#26262c', '#050506'], nose: 'rgba(226,184,74,.75)', cap: (x, P, pr) => { const g = x.createRadialGradient(P.x - pr * .4, P.y - pr * .5, 0, P.x, P.y, pr + 0.026); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.5, '#d9ad45'); g.addColorStop(1, '#7a5612'); return g; }, hole: '#000', dots: '#1a1408' }),
 };
+// ---------- more themed tables ----------
+const vGrad = (top, bot) => x => { const g = x.createLinearGradient(0, -BORDER, 0, W + BORDER); g.addColorStop(0, top); g.addColorStop(1, bot); return g; };
+const scatter = (x, n, seed, fn) => { const r = seeded(seed); for (let i = 0; i < n; i++) fn(r() * L, r() * W, r, i); };
+const railScatter = (x, n, seed, fn) => { const r = seeded(seed); for (let i = 0; i < n; i++) { const side = r(), t = r(); let px, py;
+  if (side < .35) { px = -BORDER + t * (L + 2 * BORDER); py = -BORDER + r() * (BORDER - CUSH); } else if (side < .7) { px = -BORDER + t * (L + 2 * BORDER); py = W + CUSH + r() * (BORDER - CUSH); }
+  else if (side < .85) { px = -BORDER + r() * (BORDER - CUSH); py = t * W; } else { px = L + CUSH + r() * (BORDER - CUSH); py = t * W; } fn(px, py, r, i); } };
+const capCol = col => () => col;
+const goldCap = (x, P, pr) => { const g = x.createRadialGradient(P.x - pr * .4, P.y - pr * .5, 0, P.x, P.y, pr + 0.026); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.5, '#d9ad45'); g.addColorStop(1, '#7a5612'); return g; };
+Object.assign(TABLE_X, {
+  // ----- light -----
+  beach: () => themedTable({ railDark: '#a8834a', rail: vGrad('#f0d49a', '#c9a464'),
+    railArt: x => { x.strokeStyle = 'rgba(120,80,30,.35)'; x.lineWidth = 0.004; for (let k = 0; k < 16; k++) { const a = -BORDER + k * (L + 2 * BORDER) / 15; x.beginPath(); x.moveTo(a, -BORDER); x.lineTo(a, -CUSH); x.moveTo(a, W + CUSH); x.lineTo(a, W + BORDER); x.stroke(); } for (let k = 0; k < 8; k++) { const a = k * W / 7; x.beginPath(); x.moveTo(-BORDER, a); x.lineTo(-CUSH, a); x.moveTo(L + CUSH, a); x.lineTo(L + BORDER, a); x.stroke(); } },
+    lip: 'rgba(255,245,210,.7)', cushBack: '#1b7f93', felt: ['#6fe0dc', '#1f9ab4'],
+    feltArt: x => { x.strokeStyle = 'rgba(255,255,255,.18)'; x.lineWidth = 0.005; const r = seeded(4); for (let i = 0; i < 18; i++) { const y0 = r() * W, x0 = r() * L; x.beginPath(); for (let k = 0; k <= 12; k++) { const px = x0 + k * 0.03, py = y0 + Math.sin(k * 0.9) * 0.012; k ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); } },
+    cush: ['#58d0d0', '#1a8ea4'], nose: 'rgba(255,255,255,.75)', cap: capCol('#f1d9a6'), hole: '#0f4c5c', dots: '#fff7dc' }),
+  sakura: () => themedTable({ railDark: '#c9a99a', rail: vGrad('#fbf4ef', '#e6d2c6'),
+    railArt: x => railScatter(x, 46, 8, (px, py, r) => { x.save(); x.translate(px, py); x.rotate(r() * 6.3); x.fillStyle = r() < .5 ? '#f7a8c4' : '#fbc8d9'; x.beginPath(); x.ellipse(0, 0, 0.012, 0.007, 0, 0, 7); x.fill(); x.restore(); }),
+    lip: 'rgba(255,255,255,.8)', cushBack: '#c97a99', felt: ['#fbd6e3', '#ec9fbd'],
+    feltArt: x => scatter(x, 26, 13, (px, py, r) => { x.save(); x.translate(px, py); x.rotate(r() * 6.3); x.fillStyle = 'rgba(255,255,255,.55)'; for (let k = 0; k < 5; k++) { x.rotate(Math.PI * 2 / 5); x.beginPath(); x.ellipse(0.009, 0, 0.008, 0.005, 0, 0, 7); x.fill(); } x.restore(); }),
+    cush: ['#f2b3cb', '#cf7fa0'], nose: 'rgba(255,255,255,.85)', cap: capCol('#fbe1ea'), hole: '#6b2e45', dots: '#e58fb0' }),
+  sky: () => themedTable({ railDark: '#b9cbe0', rail: vGrad('#ffffff', '#dfe9f5'), round: 0.12,
+    railArt: x => railScatter(x, 60, 2, (px, py, r) => { x.fillStyle = `rgba(200,215,235,${0.4 + r() * 0.4})`; x.beginPath(); x.arc(px, py, 0.02 + r() * 0.025, 0, 7); x.fill(); }),
+    lip: 'rgba(255,255,255,.9)', cushBack: '#4a8fca', felt: ['#bfe6ff', '#5fb2ee'],
+    feltArt: x => scatter(x, 9, 31, (px, py, r) => { x.fillStyle = 'rgba(255,255,255,.35)'; for (let k = 0; k < 4; k++) { x.beginPath(); x.ellipse(px + k * 0.035, py + (k % 2) * 0.01, 0.045, 0.025, 0, 0, 7); x.fill(); } }),
+    cush: ['#9fd6fb', '#4a9ad6'], nose: 'rgba(255,255,255,.95)', cap: capCol('#ffffff'), hole: '#1d4d7a', dots: '#7fb8e8' }),
+  lemon: () => themedTable({ railDark: '#c9a41e', rail: vGrad('#ffe466', '#f2c42a'),
+    railArt: x => { x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 0.008; rrect(x, -BORDER + 0.02, -BORDER + 0.02, L + 2 * BORDER - 0.04, W + 2 * BORDER - 0.04, 0.06); x.stroke(); },
+    lip: 'rgba(255,255,230,.8)', cushBack: '#c9a43a', felt: ['#fff8d2', '#f3e08c'],
+    feltArt: x => scatter(x, 12, 17, (px, py, r) => { const rr = 0.03 + r() * 0.015; x.globalAlpha = .35; x.fillStyle = '#ffd52e'; x.beginPath(); x.arc(px, py, rr, 0, 7); x.fill(); x.fillStyle = '#fff6b8'; x.beginPath(); x.arc(px, py, rr * 0.8, 0, 7); x.fill(); x.strokeStyle = '#ffd52e'; x.lineWidth = 0.003; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * rr * 0.8, py + Math.sin(a) * rr * 0.8); x.stroke(); } x.globalAlpha = 1; }),
+    cush: ['#f7ea9e', '#d9bd52'], nose: 'rgba(255,255,255,.8)', cap: capCol('#7fcf5a'), hole: '#5a4a10', dots: '#ffffff' }),
+  pastel: () => themedTable({ railDark: '#8f78d8', rail: vGrad('#d9cbff', '#a990f2'), round: 0.11,
+    lip: 'rgba(255,255,255,.6)', cushBack: '#d98a6c', felt: ['#ffe2d0', '#f6b79b'],
+    feltArt: x => { x.fillStyle = 'rgba(255,255,255,.45)'; for (let i = 0.06; i < L; i += 0.1) for (let j = 0.06; j < W; j += 0.1) { x.beginPath(); x.arc(i + ((j * 10 | 0) % 2) * 0.05, j, 0.006, 0, 7); x.fill(); } },
+    cush: ['#ffc8ad', '#e8987a'], nose: 'rgba(255,255,255,.85)', cap: capCol('#b6f0d9'), hole: '#5b3f7a', dots: '#ffffff' }),
+  paper: () => themedTable({ railDark: '#9c7a4e', rail: vGrad('#d7b98c', '#b8935e'),
+    railArt: x => { x.strokeStyle = 'rgba(60,40,20,.5)'; x.lineWidth = 0.004; railScatter(x, 30, 12, (px, py, r) => { const k = r(); x.beginPath(); if (k < .33) { x.arc(px, py, 0.012, 0, 7); } else if (k < .66) { x.moveTo(px - 0.012, py); x.lineTo(px + 0.012, py); x.moveTo(px, py - 0.012); x.lineTo(px, py + 0.012); } else { x.moveTo(px - 0.012, py + 0.008); x.lineTo(px, py - 0.01); x.lineTo(px + 0.012, py + 0.008); x.closePath(); } x.stroke(); }); },
+    lip: 'rgba(255,255,255,.4)', cushBack: '#b9b4a2', felt: ['#fdfdf8', '#eeece2'],
+    feltArt: x => { x.strokeStyle = 'rgba(80,130,220,.28)'; x.lineWidth = 0.003; for (let y = 0.06; y < W; y += 0.06) { x.beginPath(); x.moveTo(-CUSH, y); x.lineTo(L + CUSH, y); x.stroke(); } x.strokeStyle = 'rgba(230,70,70,.45)'; x.beginPath(); x.moveTo(0.16, -CUSH); x.lineTo(0.16, W + CUSH); x.stroke(); },
+    cush: ['#ecebe2', '#cdc8b6'], nose: 'rgba(40,60,120,.45)', cap: capCol('#ffffff'), hole: '#2a2a35', dots: '#2a4a9a' }),
+  icecream: () => themedTable({ railDark: '#3e2416', rail: vGrad('#7a4a2e', '#4e2c1a'),
+    railArt: x => { const cols = ['#ff6fa8', '#ffd84d', '#6fd6ff', '#9cff8a', '#ffffff']; railScatter(x, 90, 6, (px, py, r, i) => { x.save(); x.translate(px, py); x.rotate(r() * 6.3); x.fillStyle = cols[i % cols.length]; x.fillRect(-0.007, -0.002, 0.014, 0.004); x.restore(); }); },
+    lip: 'rgba(255,220,190,.3)', cushBack: '#5fb08a', felt: ['#d2f5e2', '#94dcb9'],
+    feltArt: x => scatter(x, 60, 19, (px, py, r) => { x.fillStyle = 'rgba(70,40,25,.55)'; x.beginPath(); x.moveTo(px, py - 0.008); x.lineTo(px + 0.007, py + 0.006); x.lineTo(px - 0.007, py + 0.006); x.fill(); }),
+    cush: ['#b3ebd0', '#6fc39d'], nose: 'rgba(255,255,255,.75)', cap: capCol('#f6c1d6'), hole: '#3a2115', dots: '#ffe9a8' }),
+  // ----- dark -----
+  midnight: () => themedTable({ railDark: '#060a1c', rail: vGrad('#26306a', '#0b1026'),
+    lip: 'rgba(210,220,255,.5)', cushBack: '#050a1e', felt: ['#1e4594', '#091634'],
+    feltArt: x => { x.fillStyle = 'rgba(230,236,255,.16)'; x.beginPath(); x.arc(L * .78, W * .3, 0.1, 0, 7); x.fill(); x.fillStyle = '#0f2a66'; x.beginPath(); x.arc(L * .78 + 0.04, W * .3 - 0.02, 0.09, 0, 7); x.fill();
+      scatter(x, 70, 23, (px, py, r) => { x.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.6})`; x.beginPath(); x.arc(px, py, 0.002 + r() * 0.003, 0, 7); x.fill(); }); },
+    cush: ['#1b3c80', '#07112b'], nose: 'rgba(210,225,255,.7)', cap: (x, P, pr) => { const g = x.createRadialGradient(P.x - pr * .4, P.y - pr * .5, 0, P.x, P.y, pr + 0.026); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#aab6cf'); g.addColorStop(1, '#4a5570'); return g; }, hole: '#000', dots: '#dfe7ff' }),
+  vampire: () => themedTable({ railDark: '#050203', rail: vGrad('#2a0c10', '#070203'),
+    railArt: x => { x.strokeStyle = 'rgba(200,30,46,.6)'; x.lineWidth = 0.004; rrect(x, -BORDER + 0.025, -BORDER + 0.025, L + 2 * BORDER - 0.05, W + 2 * BORDER - 0.05, 0.055); x.stroke(); },
+    lip: 'rgba(255,80,80,.35)', cushBack: '#150203', felt: ['#9a1020', '#360306'],
+    feltArt: x => { x.strokeStyle = 'rgba(0,0,0,.14)'; x.lineWidth = 0.004; for (let i = 0.1; i < L; i += 0.2) for (let j = 0.1; j < W; j += 0.2) { x.beginPath(); x.moveTo(i, j - 0.04); x.quadraticCurveTo(i + 0.04, j, i, j + 0.04); x.quadraticCurveTo(i - 0.04, j, i, j - 0.04); x.stroke(); }
+      x.fillStyle = 'rgba(90,0,8,.55)'; const r = seeded(14); for (let i = 0; i < 9; i++) { const px = 0.1 + r() * (L - 0.2), h = 0.02 + r() * 0.07; x.beginPath(); x.moveTo(px - 0.008, 0); x.lineTo(px + 0.008, 0); x.lineTo(px + 0.004, h); x.arc(px, h, 0.006, 0, Math.PI); x.fill(); } },
+    cush: ['#6e0a16', '#1c0204'], nose: 'rgba(255,60,60,.6)', cap: capCol('#2a0508'), hole: '#000', dots: '#c81e2e' }),
+  matrix: () => themedTable({ railDark: '#000', rail: vGrad('#0b140d', '#020503'),
+    railArt: x => { x.fillStyle = 'rgba(60,255,120,.45)'; x.font = '0.02px monospace'; x.textAlign = 'center'; railScatter(x, 120, 9, (px, py, r) => x.fillText(r() < .5 ? '0' : '1', px, py)); },
+    lip: 'rgba(60,255,120,.4)', cushBack: '#010402', felt: ['#0e3018', '#020904'],
+    feltArt: x => { const r = seeded(41); x.font = '0.024px monospace'; x.textAlign = 'center'; for (let c = 0.03; c < L; c += 0.05) { const top = r() * W, len = 6 + r() * 14 | 0; for (let k = 0; k < len; k++) { x.fillStyle = `rgba(60,255,120,${(1 - k / len) * 0.4})`; x.fillText(String.fromCharCode(0x30A0 + (r() * 90 | 0)), c, top - k * 0.03); } } },
+    cush: ['#0a2410', '#010502'], nose: '#3cff7a', noseGlow: '#3cff7a', pocketGlow: '#3cff7a', hole: '#000', dots: '#3cff7a' }),
+  synthwave: () => themedTable({ railDark: '#0e0320', rail: vGrad('#3a1366', '#14052a'),
+    lip: 'rgba(255,90,220,.6)', cushBack: '#0b0220', felt: ['#4d1b80', '#14052a'],
+    feltArt: x => { const sx = L / 2, sy = W / 2, g = x.createLinearGradient(0, sy - 0.22, 0, sy + 0.22); g.addColorStop(0, 'rgba(255,220,90,.35)'); g.addColorStop(1, 'rgba(255,60,180,.35)');
+      x.fillStyle = g; x.beginPath(); x.arc(sx, sy, 0.22, 0, 7); x.fill(); x.fillStyle = '#2a0c50'; for (let k = 0; k < 5; k++) x.fillRect(sx - 0.25, sy + 0.03 + k * 0.04, 0.5, 0.01 + k * 0.003);
+      x.strokeStyle = 'rgba(90,240,255,.22)'; x.lineWidth = 0.003; for (let i = 0; i <= L; i += L / 20) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, W); x.stroke(); } for (let j = 0; j <= W; j += W / 10) { x.beginPath(); x.moveTo(0, j); x.lineTo(L, j); x.stroke(); } },
+    cush: ['#3a1060', '#0e0320'], nose: '#ff4fd8', noseGlow: '#ff4fd8', pocketGlow: '#5cf2ff', hole: '#05010e', dots: '#5cf2ff' }),
+  ocean: () => themedTable({ railDark: '#03141a', rail: vGrad('#16505e', '#062026'),
+    lip: 'rgba(160,240,255,.35)', cushBack: '#021a26', felt: ['#127c98', '#03253a'],
+    feltArt: x => { for (let k = 0; k < 6; k++) { const a = 0.1 + k * 0.35; const g = x.createLinearGradient(a, 0, a + 0.3, W); g.addColorStop(0, 'rgba(200,250,255,.12)'); g.addColorStop(1, 'rgba(200,250,255,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(a, 0); x.lineTo(a + 0.12, 0); x.lineTo(a + 0.42, W); x.lineTo(a + 0.3, W); x.fill(); }
+      scatter(x, 40, 27, (px, py, r) => { x.strokeStyle = 'rgba(200,250,255,.3)'; x.lineWidth = 0.002; x.beginPath(); x.arc(px, py, 0.004 + r() * 0.01, 0, 7); x.stroke(); }); },
+    cush: ['#0e6a84', '#032030'], nose: 'rgba(160,240,255,.6)', cap: capCol('#b89a5a'), hole: '#021018', dots: '#9ff0ff' }),
+  jungle: () => themedTable({ railDark: '#140d06', rail: vGrad('#4a3018', '#22150a'),
+    railArt: x => railScatter(x, 40, 15, (px, py, r) => { x.save(); x.translate(px, py); x.rotate(r() * 6.3); x.fillStyle = r() < .5 ? 'rgba(90,170,60,.85)' : 'rgba(50,120,40,.85)'; x.beginPath(); x.ellipse(0, 0, 0.022, 0.009, 0, 0, 7); x.fill(); x.restore(); }),
+    lip: 'rgba(200,255,160,.25)', cushBack: '#0e1f08', felt: ['#4a8a34', '#1a3a12'],
+    feltArt: x => scatter(x, 22, 35, (px, py, r) => { x.save(); x.translate(px, py); x.rotate(r() * 6.3); x.fillStyle = 'rgba(10,40,5,.16)'; x.beginPath(); x.ellipse(0, 0, 0.06, 0.022, 0, 0, 7); x.fill(); x.restore(); }),
+    cush: ['#3c7429', '#122a0c'], nose: 'rgba(200,255,160,.45)', cap: capCol('#5a3a1e'), hole: '#0a0a05', dots: '#d8ffb0' }),
+  carbon: () => themedTable({ railDark: '#0b0c0e', rail: () => '#1c1e22',
+    railArt: x => { for (let i = -BORDER; i < L + BORDER; i += 0.016) for (let j = -BORDER; j < W + BORDER; j += 0.016) { x.fillStyle = (((i * 62.5 | 0) + (j * 62.5 | 0)) % 2) ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.25)'; x.fillRect(i, j, 0.016, 0.008); } },
+    lip: 'rgba(255,255,255,.25)', cushBack: '#3a0408', felt: ['#e02a36', '#7a0a12'],
+    feltArt: x => { x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(-CUSH, W / 2 - 0.07, L + 2 * CUSH, 0.03); x.fillRect(-CUSH, W / 2 + 0.04, L + 2 * CUSH, 0.03); },
+    cush: ['#b81c26', '#4a050a'], nose: 'rgba(255,255,255,.5)', cap: capCol('#2a2d33'), hole: '#000', dots: '#e6e9ef' }),
+  holiday: () => themedTable({ railDark: '#0d2a18', rail: vGrad('#2a7044', '#123a22'),
+    railArt: x => { const cols = ['#ffd34d', '#e2262f', '#ffffff', '#6fc8ff']; railScatter(x, 34, 18, (px, py, r, i) => { x.fillStyle = cols[i % cols.length]; x.beginPath(); x.arc(px, py, 0.009, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.arc(px - 0.003, py - 0.003, 0.003, 0, 7); x.fill(); }); },
+    lip: 'rgba(255,215,90,.5)', cushBack: '#4d080d', felt: ['#d23a44', '#7a1018'],
+    feltArt: x => scatter(x, 30, 51, (px, py, r) => { const s2 = 0.012 + r() * 0.012; x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 0.003; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; x.beginPath(); x.moveTo(px - Math.cos(a) * s2, py - Math.sin(a) * s2); x.lineTo(px + Math.cos(a) * s2, py + Math.sin(a) * s2); x.stroke(); } }),
+    cush: ['#a8262f', '#4d080d'], nose: 'rgba(255,255,255,.6)', cap: goldCap, hole: '#140405', dots: '#ffd34d' }),
+});
 function shadeHex(h, k) { const n = parseInt(h.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
 function rrect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
 
@@ -1287,12 +1407,39 @@ function legalFirst(pl, n) {
 }
 // ---------- cues ----------
 // bands: [from, to, colour] along the cue (0 = tip, 1 = butt); 'ring' bands are a touch wider
+const stripes = (from, to, n, col, w) => Array.from({ length: n }, (_, i) => { const a = from + (to - from) * i / n; return [a, a + (to - from) / n * (w || 0.5), col]; });
 const CUE_DEFS = {
   classic: { bands: [[0.03, 0.6, '#f3dcae'], [0.6, 0.72, '#b8723f'], [0.72, 0.995, '#7a3f22'], [0.74, 0.8, '#3b3540']], ferrule: '#fbf7ee', tip: '#5a9be6', shine: .28 },
   ebony: { bands: [[0.03, 0.995, '#1c1b20'], [0.3, 0.31, '#e2b84a'], [0.6, 0.62, '#e2b84a'], [0.74, 0.8, '#e2b84a'], [0.97, 0.995, '#e2b84a']], ferrule: '#f3e7c2', tip: '#2a63c9', shine: .2 },
   neon: { bands: [[0.03, 0.995, '#0e1424'], [0.06, 0.08, '#2ef0ff'], [0.35, 0.37, '#ff3ecf'], [0.6, 0.62, '#2ef0ff'], [0.75, 0.9, '#ff3ecf']], ferrule: '#c9f9ff', tip: '#2ef0ff', shine: .15, glow: '#2ef0ff' },
   candy: { bands: [[0.03, 0.995, '#ffffff']].concat(Array.from({ length: 16 }, (_, i) => [0.05 + i * 0.058, 0.05 + i * 0.058 + 0.028, '#e2262f'])), ferrule: '#ffffff', tip: '#2f8f4f', shine: .25 },
   fire: { grad: [[0, '#fff1a8'], [0.25, '#ffb12b'], [0.55, '#ff4b1f'], [0.8, '#7a0d06'], [1, '#1c0a08']], bands: [[0.72, 0.74, '#ffcf4d']], ferrule: '#fff6d8', tip: '#ff4b1f', shine: .22, glow: '#ff6a1a' },
+  maple: { bands: [[0.03, 0.995, '#f6e4c0'], [0.6, 0.62, '#3a2a1c'], [0.72, 0.995, '#d8b98a'], [0.97, 0.995, '#3a2a1c']], ferrule: '#ffffff', tip: '#3f7fd6', shine: .3 },
+  oak: { bands: [[0.03, 0.995, '#d9a96a'], [0.3, 0.31, '#7a4a22'], [0.6, 0.62, '#7a4a22'], [0.72, 0.995, '#a86f3a'], [0.8, 0.82, '#3a2414']], ferrule: '#fbf3e2', tip: '#3f7fd6', shine: .25 },
+  walnut: { bands: [[0.03, 0.995, '#8a5a36'], [0.6, 0.62, '#e8d3a8'], [0.72, 0.995, '#4e2e1a'], [0.97, 0.995, '#e8d3a8']], ferrule: '#f5ecda', tip: '#3f7fd6', shine: .22 },
+  cherry: { bands: [[0.03, 0.995, '#c9663e'], [0.6, 0.63, '#f2d7a0'], [0.72, 0.995, '#7a2a1a'], [0.78, 0.8, '#f2d7a0']], ferrule: '#ffffff', tip: '#2a63c9', shine: .3 },
+  stealth: { bands: [[0.03, 0.995, '#2b2e33'], [0.6, 0.62, '#5a6068'], [0.72, 0.995, '#15171a'], [0.74, 0.9, '#3a3e44']], ferrule: '#8a9098', tip: '#15171a', shine: .12 },
+  camo: { bands: [[0.03, 0.995, '#5e6b3a'], [0.08, 0.14, '#3a4424'], [0.2, 0.24, '#8a8f5a'], [0.3, 0.38, '#2e3520'], [0.45, 0.5, '#8a8f5a'], [0.56, 0.64, '#3a4424'], [0.7, 0.76, '#2e3520'], [0.82, 0.9, '#8a8f5a']], ferrule: '#e8e3c8', tip: '#3a4424', shine: .15 },
+  zebra: { bands: [[0.03, 0.995, '#f8f8f4']].concat(stripes(0.06, 0.98, 14, '#141414', 0.45)), ferrule: '#ffffff', tip: '#141414', shine: .25 },
+  ruby: { bands: [[0.03, 0.995, '#8a0f1e'], [0.3, 0.31, '#ffd34d'], [0.6, 0.62, '#ffd34d'], [0.72, 0.995, '#4a0610'], [0.8, 0.82, '#ffd34d']], ferrule: '#ffe9ee', tip: '#ff2e4a', shine: .35, sparkle: '#ff8095' },
+  sapphire: { bands: [[0.03, 0.995, '#123c9a'], [0.3, 0.31, '#d8e2f0'], [0.6, 0.62, '#d8e2f0'], [0.72, 0.995, '#08205a'], [0.8, 0.82, '#d8e2f0']], ferrule: '#eaf2ff', tip: '#3f8cff', shine: .35, sparkle: '#9cc4ff' },
+  emerald: { bands: [[0.03, 0.995, '#0f6a3e'], [0.3, 0.31, '#ffd34d'], [0.6, 0.62, '#ffd34d'], [0.72, 0.995, '#053a20'], [0.8, 0.82, '#ffd34d']], ferrule: '#eafff2', tip: '#2ee08a', shine: .35, sparkle: '#9cffcc' },
+  amethyst: { bands: [[0.03, 0.995, '#6a2a9a'], [0.3, 0.31, '#d8e2f0'], [0.6, 0.62, '#d8e2f0'], [0.72, 0.995, '#3a0f5a'], [0.8, 0.82, '#d8e2f0']], ferrule: '#f4eaff', tip: '#c77dff', shine: .35, sparkle: '#e0b8ff' },
+  tiger: { bands: [[0.03, 0.995, '#f28a1c']].concat(stripes(0.08, 0.98, 11, '#1a1208', 0.35)), ferrule: '#fff6e0', tip: '#1a1208', shine: .25 },
+  pixel: { bands: [[0.03, 0.2, '#ff5d5d'], [0.2, 0.37, '#ffb13b'], [0.37, 0.54, '#ffe14d'], [0.54, 0.71, '#5ee08a'], [0.71, 0.86, '#4da6ff'], [0.86, 0.995, '#a66bff']], ferrule: '#ffffff', tip: '#222', shine: 0, square: true },
+  ocean: { grad: [[0, '#d8fbff'], [0.4, '#2ec4d6'], [1, '#063a5a']], bands: stripes(0.15, 0.7, 6, 'rgba(255,255,255,.35)', 0.25), ferrule: '#ffffff', tip: '#2ec4d6', shine: .3 },
+  rainbow: { grad: [[0, '#ff5d5d'], [0.2, '#ffb13b'], [0.4, '#ffe14d'], [0.6, '#5ee08a'], [0.8, '#4da6ff'], [1, '#a66bff']], bands: [[0.72, 0.74, '#ffffff']], ferrule: '#ffffff', tip: '#ffffff', shine: .3, glow: '#ff9bd2' },
+  lava: { grad: [[0, '#2a0a04'], [1, '#0a0302']], bands: [[0.1, 0.16, '#ff6a1a'], [0.3, 0.33, '#ffb12b'], [0.48, 0.56, '#ff4b1f'], [0.68, 0.71, '#ffb12b'], [0.82, 0.9, '#ff6a1a']], ferrule: '#ffcf8a', tip: '#ff6a1a', shine: .12, glow: '#ff5a10' },
+  galaxy: { grad: [[0, '#3a1a7a'], [0.5, '#151040'], [1, '#05031a']], bands: [[0.72, 0.74, '#9cc4ff']], ferrule: '#e8e0ff', tip: '#9cc4ff', shine: .2, sparkle: '#ffffff', glow: '#7a5cff' },
+  thunder: { grad: [[0, '#2a2f3a'], [1, '#0a0c12']], bands: [[0.1, 0.13, '#ffe14d'], [0.13, 0.2, '#ffe14d'], [0.4, 0.43, '#ffe14d'], [0.43, 0.5, '#ffe14d'], [0.7, 0.73, '#ffe14d']], ferrule: '#fff6b8', tip: '#ffe14d', shine: .15, glow: '#ffe14d' },
+  gold: { grad: [[0, '#fff3c0'], [0.35, '#e2b84a'], [0.7, '#b98a24'], [1, '#6a4a10']], bands: [[0.6, 0.62, '#fff3c0'], [0.8, 0.82, '#fff3c0']], ferrule: '#fff8e0', tip: '#e2b84a', shine: .45, sparkle: '#fffbe8', glow: '#ffd34d' },
+  blood: { grad: [[0, '#c4101e'], [0.5, '#6a0610'], [1, '#120103']], bands: [[0.3, 0.31, '#0a0a0a'], [0.6, 0.66, '#0a0a0a'], [0.66, 0.67, '#c4101e'], [0.9, 0.995, '#0a0a0a']], ferrule: '#ffd6da', tip: '#c4101e', shine: .3, glow: '#c4101e', drips: '#8a0610' },
+  ghost: { grad: [[0, 'rgba(240,248,255,.95)'], [1, 'rgba(200,220,255,.35)']], bands: [[0.6, 0.62, 'rgba(255,255,255,.8)']], ferrule: '#ffffff', tip: '#e8f4ff', shine: .5, glow: '#cfe6ff' },
+  diamond: { grad: [[0, '#ffffff'], [0.5, '#dff4ff'], [1, '#9fd8f5']], bands: stripes(0.1, 0.9, 8, 'rgba(120,200,240,.45)', 0.15).concat([[0.72, 0.74, '#ffffff']]), ferrule: '#ffffff', tip: '#7fe0ff', shine: .6, sparkle: '#ffffff', glow: '#bff0ff' },
+  dragon: { grad: [[0, '#ffd34d'], [0.4, '#e2262f'], [0.8, '#5a0610'], [1, '#1a0204']], bands: stripes(0.08, 0.7, 12, 'rgba(255,210,80,.35)', 0.4).concat([[0.72, 0.75, '#ffd34d'], [0.95, 0.995, '#ffd34d']]), ferrule: '#fff0c0', tip: '#ffd34d', shine: .3, glow: '#ff4b1f', sparkle: '#ffe9a0' },
+  sakura: { bands: [[0.03, 0.995, '#fbf1ec'], [0.3, 0.33, '#f39ac0'], [0.55, 0.6, '#f39ac0'], [0.72, 0.995, '#e57aa6'], [0.8, 0.82, '#ffffff']], ferrule: '#ffffff', tip: '#f39ac0', shine: .35 },
+  matrix: { bands: [[0.03, 0.995, '#050a06'], [0.1, 0.12, '#3cff7a'], [0.3, 0.31, '#3cff7a'], [0.5, 0.52, '#3cff7a'], [0.72, 0.9, '#0f3a1c']], ferrule: '#b8ffd0', tip: '#3cff7a', shine: .12, glow: '#3cff7a' },
+  holiday: { bands: [[0.03, 0.995, '#1f6a3e'], [0.2, 0.26, '#e2262f'], [0.4, 0.46, '#e2262f'], [0.6, 0.62, '#ffd34d'], [0.72, 0.995, '#b3202c'], [0.8, 0.82, '#ffd34d']], ferrule: '#ffffff', tip: '#ffd34d', shine: .25 },
   ice: { grad: [[0, '#ffffff'], [0.5, '#cfeeff'], [1, '#6fb6e6']], bands: [[0.6, 0.62, '#c9d6e0'], [0.74, 0.8, '#9fb2c2'], [0.97, 0.995, '#c9d6e0']], ferrule: '#ffffff', tip: '#5ad1ff', shine: .35 },
 };
 function paintCue(c, tipX, tipY, dx, dy, len, w0, w1, style) {
@@ -1302,10 +1449,12 @@ function paintCue(c, tipX, tipY, dx, dy, len, w0, w1, style) {
   c.save(); c.lineCap = 'round';
   if (def.glow) { c.shadowColor = def.glow; c.shadowBlur = w1 * 1.6; }
   if (def.grad) { const [x1, y1] = at(0.03), [x2, y2] = at(0.995), g = c.createLinearGradient(x1, y1, x2, y2); def.grad.forEach(([o, col]) => g.addColorStop(o, col)); band(0.03, 0.995, g, null, 'round'); }
-  def.bands.forEach(([a, b, col], i) => { if (i === 0 && !def.grad) band(a, b, col, null, 'round'); });
+  def.bands.forEach(([a, b, col], i) => { if (i === 0 && !def.grad) band(a, b, col, null, def.square ? 'butt' : 'round'); });
   c.shadowBlur = 0;
   def.bands.forEach(([a, b, col], i) => { if (i > 0 || def.grad) band(a, b, col); });
   band(0.012, 0.03, def.ferrule, w0 * 1.02); band(0, 0.014, def.tip, w0, 'round');
+  if (def.sparkle) { const r = seeded(7); c.fillStyle = def.sparkle; for (let i = 0; i < 26; i++) { const t = 0.05 + r() * 0.9, [qx, qy] = at(t), off = (r() - .5) * 1.4 * wd(t); c.globalAlpha = 0.4 + r() * 0.6; c.beginPath(); c.arc(qx + px * off, qy + py * off, Math.max(0.6, wd(t) * 0.22), 0, 7); c.fill(); } c.globalAlpha = 1; }
+  if (def.drips) { c.fillStyle = def.drips; for (const t of [0.08, 0.2, 0.36]) { const [qx, qy] = at(t), wv = wd(t); c.beginPath(); c.ellipse(qx + px * wv * 1.05, qy + py * wv * 1.05, wv * 0.35, wv * 0.6, Math.atan2(py, px), 0, 7); c.fill(); } }
   c.strokeStyle = `rgba(255,255,255,${def.shine})`; c.lineWidth = Math.max(1, w0 * 0.6);
   const [s1, s2] = at(0.05), [e1, e2] = at(0.95);
   c.beginPath(); c.moveTo(s1 + px * w0 * 0.35, s2 + py * w0 * 0.35); c.lineTo(e1 + px * w1 * 0.35, e2 + py * w1 * 0.35); c.stroke();
@@ -1321,7 +1470,7 @@ function drawCue() {
   // soft shadow
   ctx.lineCap = 'round';
   ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = w1 * 2.2; ctx.beginPath(); ctx.moveTo(tipX + 5, tipY + 8); ctx.lineTo(endX + 5, endY + 8); ctx.stroke();
-  paintCue(ctx, tipX, tipY, dx, dy, len, w0, w1, SV.cue);
+  paintCue(ctx, tipX, tipY, dx, dy, len, w0, w1, TRY_CUE || SV.cue);
 }
 
 // =====================================================================
@@ -1399,11 +1548,12 @@ function gameOver(win, why) {
   SV.games++;
   if (G.mode === 'bot') { const bot = G.players.find(p => p.bot).bot, r = SV.rec[bot.id] || (SV.rec[bot.id] = { w: 0, l: 0 }); youWin ? r.w++ : r.l++; }
   save(); renderMenu();
+  const earned = 15; if (AR) AR.addTickets(earned);
   sound(youWin === false ? 'lose' : 'win');
   setTimeout(() => {
     const ov = document.createElement('div'); ov.className = 'ov';
     const title = G.mode === 'bot' ? (youWin ? 'You win!' : `${esc(w.name)} wins`) : `${esc(w.name)} wins!`;
-    ov.innerHTML = `<div class="card"><div class="winball"><canvas width="140" height="140"></canvas></div><h3>${title}</h3><p>${esc(why)}</p>${G.mode === 'bot' ? `<p>Vs ${esc(G.players.find(p => p.bot).name)}: ${SV.rec[G.players.find(p => p.bot).bot.id].w}W ${SV.rec[G.players.find(p => p.bot).bot.id].l}L</p>` : ''}<div class="btns"><button class="btn alt" data-a="menu">Menu</button><button class="btn" data-a="again">Rematch</button></div></div>`;
+    ov.innerHTML = `<div class="card"><div class="winball"><canvas width="140" height="140"></canvas></div><h3>${title}</h3><p>${esc(why)}</p><p class="earn">+${earned} 🎟 tickets${TRY_CUE && !cueOwned(TRY_CUE) ? ` · liked the ${CUE_SHOP.find(c => c[0] === TRY_CUE)[1]} cue? Buy it in Customize` : ''}</p>${G.mode === 'bot' ? `<p>Vs ${esc(G.players.find(p => p.bot).name)}: ${SV.rec[G.players.find(p => p.bot).bot.id].w}W ${SV.rec[G.players.find(p => p.bot).bot.id].l}L</p>` : ''}<div class="btns"><button class="btn alt" data-a="menu">Menu</button><button class="btn" data-a="again">Rematch</button></div></div>`;
     drawIcon(ov.querySelector('canvas'), 8);
     ov.onclick = e => {
       const a = e.target.closest('[data-a]'); if (!a) return; ov.remove();
@@ -1752,24 +1902,57 @@ function previewCue(style) {
   paintCue(x, 228, 30, 1, 0, 216, 5, 11, style);
   return (PREV[k] = c.toDataURL());
 }
+function previewCueBig(style) {
+  const k = 'C' + style; if (PREV[k]) return PREV[k];
+  const c = document.createElement('canvas'); c.width = 520; c.height = 150; const x = c.getContext('2d');
+  const g = x.createRadialGradient(260, 75, 20, 260, 75, 300); g.addColorStop(0, '#4cb87a'); g.addColorStop(1, '#1f6a44');
+  x.fillStyle = g; x.fillRect(0, 0, 520, 150);
+  x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(250, 92, 230, 10, -0.06, 0, 7); x.fill();
+  const b = newBall(0, 0, 0); b.m = rotate(ident(), [1, 0, 0], -0.5); const sp = ballSprite(b, 16, false); x.drawImage(sp, 486 - sp.width / 2, 60 - sp.height / 2);
+  const ang = -0.06, dx = Math.cos(ang), dy = Math.sin(ang);
+  paintCue(x, 462, 62, dx, dy, 440, 6, 13, style);
+  return (PREV[k] = c.toDataURL());
+}
+const tickets = () => AR ? AR.profile().tickets : 0;
+function buyCue(id) {
+  const item = CUE_SHOP.find(c => c[0] === id); if (!item || !AR) return { ok: false, msg: 'Shop unavailable' };
+  const p = AR.profile();
+  if (cueOwned(id)) return { ok: false, msg: 'Already yours' };
+  if (p.tickets < item[3]) return { ok: false, msg: `You need ${item[3] - p.tickets} more tickets` };
+  p.tickets -= item[3]; p.owned.push('cue_' + id); AR.saveProfile(p); return { ok: true };
+}
 function openCustomize(tab) {
   const ov = document.createElement('div'); ov.className = 'ov';
-  let cur = tab || 'table';
+  let cur = tab || 'table', pick = null;
+  TRY_CUE = null;
   const tabs = [['table', 'Table'], ['balls', 'Balls'], ['cue', 'Cue'], ['cloth', 'Cloth']];
   const draw = () => {
     let grid = '';
-    if (cur === 'table') grid = TABLE_STYLES.map(([k, n]) => `<button class="opt2${SV.style === k ? ' on' : ''}" data-k="style" data-v="${k}"><img src="${previewTable(k)}" alt=""><span>${n}${['space', 'lava', 'ice', 'candy', 'gold'].includes(k) ? ' <i>own cloth</i>' : ''}</span></button>`).join('');
+    const tile = ([k, n]) => `<button class="opt2${SV.style === k ? ' on' : ''}" data-k="style" data-v="${k}"><img src="${previewTable(k)}" alt="" loading="lazy"><span>${n}${TABLE_X[k] ? ' <i>own cloth</i>' : ''}</span></button>`;
+    if (cur === 'table') grid = `<h4 class="osec">Light</h4>` + TABLE_STYLES.filter(t => LIGHT_TABLES.includes(t[0])).map(tile).join('') + `<h4 class="osec">Dark</h4>` + TABLE_STYLES.filter(t => !LIGHT_TABLES.includes(t[0])).map(tile).join('');
     if (cur === 'balls') grid = BALL_STYLES.map(([k, n]) => `<button class="opt2${SV.balls === k ? ' on' : ''}" data-k="balls" data-v="${k}"><img src="${previewBalls(k)}" alt=""><span>${n}</span></button>`).join('');
-    if (cur === 'cue') grid = CUE_STYLES.map(([k, n]) => `<button class="opt2 cue${SV.cue === k ? ' on' : ''}" data-k="cue" data-v="${k}"><img src="${previewCue(k)}" alt=""><span>${n}</span></button>`).join('');
+    if (cur === 'cue') {
+      const sel = CUE_SHOP.find(c => c[0] === pick) || CUE_SHOP.find(c => c[0] === SV.cue) || CUE_SHOP[0];
+      const [id, name, rar, cost] = sel, owned = cueOwned(id), eq = SV.cue === id, can = tickets() >= cost;
+      grid = `<div class="cuebig"><img src="${previewCueBig(id)}" alt=""><div class="cuerow"><div><b>${name}</b> <span class="rar" style="color:${RARITY[rar][1]};border-color:${RARITY[rar][1]}">${RARITY[rar][0]}</span></div>
+        <div class="cuebtns">${owned ? (eq ? `<button class="btn alt" disabled>Equipped</button>` : `<button class="btn" data-cue="equip" data-id="${id}">Equip</button>`)
+          : `<button class="btn alt" data-cue="try" data-id="${id}">Try it</button><button class="btn${can ? '' : ' poor'}" data-cue="buy" data-id="${id}">🎟 ${cost}</button>`}</div></div>
+        ${!owned && !can ? `<small class="need">You need ${cost - tickets()} more tickets · finish 8 Ball games (+15 each) or do Chess quests</small>` : ''}</div>`
+        + CUE_SHOP.map(([k, n, r, c]) => { const own = cueOwned(k); return `<button class="opt2 cue${k === id ? ' on' : ''}${SV.cue === k ? ' eq' : ''}" data-pick="${k}"><img src="${previewCue(k)}" alt="" loading="lazy"><span>${n}</span><em style="color:${RARITY[r][1]}">${SV.cue === k ? '✓ Equipped' : own ? 'Owned' : '🎟 ' + c}</em></button>`; }).join('');
+    }
     if (cur === 'cloth') grid = Object.entries(FELTS).map(([k, v]) => `<button class="opt2 cloth${SV.felt === k ? ' on' : ''}" data-k="felt" data-v="${k}"><i style="background:radial-gradient(circle at 40% 35%, ${v[0]}, ${v[2]})"></i><span>${k[0].toUpperCase() + k.slice(1)}</span></button>`).join('')
-      + (['space', 'lava', 'ice', 'candy', 'gold'].includes(SV.style) ? `<p class="note2">The ${TABLE_STYLES.find(t => t[0] === SV.style)[1]} table has its own cloth, so this shows on the other tables.</p>` : '');
-    ov.innerHTML = `<div class="card cust"><h3>Customize</h3><div class="seg ctabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="ogrid${cur === 'cloth' ? ' small' : ''}">${grid}</div><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
+      + (TABLE_X[SV.style] ? `<p class="note2">The ${TABLE_STYLES.find(t => t[0] === SV.style)[1]} table has its own cloth, so this shows on the other tables.</p>` : '');
+    ov.innerHTML = `<div class="card cust"><h3>Customize <span class="tkt">🎟 ${tickets()}</span></h3><div class="seg ctabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="ogrid${cur === 'cloth' ? ' small' : ''}">${grid}</div><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
   };
   ov.onclick = e => {
     const t = e.target.closest('button');
     if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); return; }
     if (!t) return;
     if (t.dataset.tab) { cur = t.dataset.tab; draw(); return; }
+    if (t.dataset.pick) { pick = t.dataset.pick; draw(); ov.querySelector('.ogrid').scrollTop = 0; return; }
+    if (t.dataset.cue === 'equip') { SV.cue = t.dataset.id; save(); draw(); return; }
+    if (t.dataset.cue === 'buy') { const r = buyCue(t.dataset.id); if (r.ok) { SV.cue = t.dataset.id; save(); sound('win'); } else toast(r.msg, 'bad'); draw(); return; }
+    if (t.dataset.cue === 'try') { TRY_CUE = t.dataset.id; ov.remove(); toast(`Trying the ${CUE_SHOP.find(c => c[0] === TRY_CUE)[1]} cue · buy it in Customize to keep it`, 'good'); if (!G) $('pvpGo').click(); return; }
     if (t.dataset.k) {
       SV[t.dataset.k] = t.dataset.v; save();
       if (t.dataset.k === 'style' || t.dataset.k === 'felt') tableCanvas = null;
