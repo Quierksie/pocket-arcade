@@ -302,6 +302,7 @@ html.float .fmgrip:active { cursor: grabbing; }
 html.float .fmgrip.fcard { margin: -18px -18px 8px; top: -18px; border-radius: 20px 20px 0 0; background: #1d4680; }
 html.float .fmgrip i { font-style: normal; font-size: 15px; letter-spacing: 0; opacity: .8; }
 #camRot [data-cv].on { background: #e9b949; color: #2a1a00; }
+#camRot [data-cv].lock { box-shadow: 0 0 0 3px #fff, 0 0 14px #e9b949; }
 .tkl { display: grid; gap: 3px; max-width: 270px; margin: 2px auto 8px; font-size: 13px; font-weight: 800; color: var(--soft); }
 .tkl span { display: flex; justify-content: space-between; gap: 12px; }
 .tkl b { color: #ffd34d; }
@@ -918,7 +919,7 @@ function layout() {
   const aw = st.width - (port || mini ? col + gap * 2 : desk ? col * 2 + gap * 5 : col * 2 + gap * 4), ah = st.height - (mini ? 6 : 12);
   let S, tw, th, left, top;
   VIEW.iso = SV.view === 'iso';
-  if (!VIEW.iso) VIEW.cueOn = null;
+  if (!VIEW.iso) { VIEW.cueOn = null; VIEW.cueLock = false; }
   G3.on = false; if (VIEW.iso) { if (window.THREE) G3.on = g3Init(); else g3Load(); }
   $('gl').hidden = !G3.on; if (G3.on) { G3.r.setPixelRatio(dpr); G3.r.setSize(Math.max(1, st0.width), Math.max(1, st0.height), false); G3.rk = ''; }
   const A = VIEW.area = { port, desk, col, gap, aw, ah, sh: st.height, areaL: (port || mini || desk ? gap : col + gap * 2) + OX, oy: OY };
@@ -2510,7 +2511,7 @@ function startTurn() {
   }
   SPIN = { x: 0, y: 0 }; drawSpinMini(); aimLock = false; G.clock = performance.now(); G.clockUsed = 0;
   renderHud(); setControls();
-  if (VIEW.cueOn && !pl.bot) requestAnimationFrame(cueAim);
+  if (VIEW.cueOn && !VIEW.cueLock && !pl.bot) requestAnimationFrame(cueAim);
   if (pl.bot) runBot();
   else if (needCall(G)) toast('On the 8: tap a pocket to call it', 'good');
 }
@@ -2662,6 +2663,7 @@ function loop(t) {
     fxQ = [];
     if (!moving(G.balls) && G.ev) { acc = 0; G.phase = 'judging'; setTimeout(afterShot, 250 / FF()); }
   } else acc = 0;
+  if (VIEW.cueLock) cueLockStep(dt);
   if (VIEW.iso && VIEW.area && VIEW.area.base != null) {   // ease the camera toward where it's been turned
     const want = VIEW.area.base + (SV.yawOff || 0), dif = want - VIEW.yaw;
     if (Math.abs(dif) > 1e-4) { VIEW.yaw += Math.abs(dif) < 0.002 ? dif : dif * (1 - Math.pow(0.0005, dt)); camera(); }
@@ -2736,8 +2738,9 @@ cv.addEventListener('pointermove', e => {
     const k = G.isBreak; const x = clamp(tx, R, k ? L / 4 : L - R), y = clamp(ty, R, W - R);
     c.x = x; c.y = y; c.dirty = true; G.badPlace = !canPlace(G.balls, x, y, k);
   } else if (drag.kind === 'aim') {
-    if (!drag.moved && Math.hypot(sx - drag.sx, sy - drag.sy) > 6) { drag.moved = true; drag.f0 = Math.atan2(ty - c.y, tx - c.x); drag.a0 = AIM; }
-    if (drag.moved && Math.hypot(tx - c.x, ty - c.y) > R * 1.5) { const f = Math.atan2(ty - c.y, tx - c.x); AIM = drag.a0 + Math.atan2(Math.sin(f - drag.f0), Math.cos(f - drag.f0)); }
+    if (!drag.moved && Math.hypot(sx - drag.sx, sy - drag.sy) > 6) { drag.moved = true; drag.f0 = Math.atan2(ty - c.y, tx - c.x); drag.a0 = AIM; drag.sx = sx; }
+    if (drag.moved && VIEW.cueLock) AIM = drag.a0 + (sx - drag.sx) * 0.0035 * (e.shiftKey ? 0.2 : 1);
+    else if (drag.moved && Math.hypot(tx - c.x, ty - c.y) > R * 1.5) { const f = Math.atan2(ty - c.y, tx - c.x); AIM = drag.a0 + Math.atan2(Math.sin(f - drag.f0), Math.cos(f - drag.f0)); }
   } else if (drag.kind === 'pull') {
     const [rx, ry] = TD(Math.cos(AIM), Math.sin(AIM)), fq = Math.hypot(rx, ry), dx = rx / fq, dy = ry / fq;
     const back = -((sx - drag.sx) * dx + (sy - drag.sy) * dy);
@@ -2798,10 +2801,29 @@ function turnCam(d) { SV.yawOff = (SV.yawOff || 0) + d; }
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('#camRot [data-r]'); if (!b) return; e.preventDefault();
   const d = +b.dataset.r * 0.035, tick = () => { turnCam(d); rotT = setTimeout(tick, 16); }; tick(); });
 // cue view: the camera drops down behind the cue ball and looks along the shot. C or 🎯 again goes back
-function cueViewToggle() {
+// Alt + C: lock the cue camera. It stays behind the cue ball looking along the aim as you turn it, holds still while the balls roll,
+// then lines up behind the cue ball again for the next shot. Alt + C (or C) again unlocks and goes back to your camera
+function cueLockToggle() {
   if (!G || $('game').hidden || document.querySelector('.ov')) return;
+  if (!VIEW.iso) { toast('The cue camera needs the 3D camera (Settings → Camera → 3D)', ''); return; }
+  if (VIEW.cueLock) { VIEW.cueLock = false; VIEW.cueOn = VIEW.cueOn || { prev: VIEW.lockPrev, aim: AIM }; $('camRot').querySelector('[data-cv]').classList.remove('lock'); cueViewToggle(true); toast('Cue camera unlocked', ''); return; }
+  if (!VIEW.cueOn) VIEW.cueOn = { prev: { yawOff: SV.yawOff || 0, pitch: curPitch(), zoom: SV.zoom || 1, pan: { ...(VIEW.pan || { x: 0, y: 0 }) } }, aim: AIM };
+  VIEW.lockPrev = VIEW.cueOn.prev; VIEW.cueLock = true;
+  const b = $('camRot').querySelector('[data-cv]'); b.classList.add('on', 'lock');
+  cueAim(); toast('Cue camera locked · drag left/right to aim · Alt+C to unlock', 'good');
+}
+let camRun = false;
+function cueLockStep(dt) {
+  if (!VIEW.iso || !G || !VIEW.area || camRun || G.phase === 'moving' || G.phase === 'judging' || !G.balls[0].on || (drag && drag.kind === 'place')) return;
+  const TAU = Math.PI * 2, cur = SV.yawOff || 0; let yo = -Math.PI / 2 - AIM - VIEW.area.base; yo += Math.round((cur - yo) / TAU) * TAU; SV.yawOff = yo;
+  const A = VIEW.area, goal = [A.left + A.tw / 2, A.top + A.th * 0.74], [x, y] = T(G.balls[0].x, G.balls[0].y), k = 1 - Math.pow(0.002, dt), pn = VIEW.pan || { x: 0, y: 0 };
+  if (Math.abs(goal[0] - x) + Math.abs(goal[1] - y) > 0.5) { VIEW.pan = { x: pn.x + (goal[0] - x) * k, y: pn.y + (goal[1] - y) * k }; camera(); }
+}
+function cueViewToggle(force) {
+  if (!force && VIEW.cueLock) return cueLockToggle();
+  if (!force && (!G || $('game').hidden || document.querySelector('.ov'))) return;
   if (!VIEW.iso) { toast('Cue view needs the 3D camera (Settings → Camera → 3D)', ''); return; }
-  if (VIEW.cueOn && Math.abs(Math.atan2(Math.sin(AIM - VIEW.cueOn.aim), Math.cos(AIM - VIEW.cueOn.aim))) > 0.03) return cueAim();   // aim moved: line up again
+  if (!force && VIEW.cueOn && Math.abs(Math.atan2(Math.sin(AIM - VIEW.cueOn.aim), Math.cos(AIM - VIEW.cueOn.aim))) > 0.03) return cueAim();   // aim moved: line up again
   if (VIEW.cueOn) { const pv = VIEW.cueOn.prev; VIEW.cueOn = null; camAnim(pv, false); $('camRot').querySelector('[data-cv]').classList.remove('on'); return; }
   VIEW.cueOn = { prev: { yawOff: SV.yawOff || 0, pitch: curPitch(), zoom: SV.zoom || 1, pan: { ...(VIEW.pan || { x: 0, y: 0 }) } }, aim: AIM };
   $('camRot').querySelector('[data-cv]').classList.add('on');
@@ -2818,9 +2840,9 @@ let camT = 0;
 function camAnim(to, anchor) {
   const A = VIEW.area, from = { pitch: curPitch(), zoom: SV.zoom || 1, pan: { ...(VIEW.pan || { x: 0, y: 0 }) } }, t0 = performance.now(), id = ++camT;
   const c0 = G && G.balls[0] ? T(G.balls[0].x, G.balls[0].y) : [0, 0], goal = [A.left + A.tw / 2, A.top + A.th * 0.74];
-  SV.yawOff = to.yawOff;
+  SV.yawOff = to.yawOff; camRun = true;
   const step = () => {
-    if (id !== camT || !VIEW.area) return;
+    if (id !== camT || !VIEW.area) { if (id === camT) camRun = false; return; }
     const t = Math.min(1, (performance.now() - t0) / 650), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
     SV.pitch = from.pitch + (to.pitch - from.pitch) * e; SV.zoom = from.zoom + (to.zoom - from.zoom) * e;
     if (anchor && G) {   // keep the cue ball gliding to its spot near the bottom while everything turns
@@ -2829,12 +2851,16 @@ function camAnim(to, anchor) {
     } else VIEW.pan = { x: from.pan.x + (to.pan.x - from.pan.x) * e, y: from.pan.y + (to.pan.y - from.pan.y) * e };
     camera();
     const yawLeft = Math.abs(A.base + SV.yawOff - VIEW.yaw);
-    if (t < 1 || (yawLeft > 0.002 && performance.now() - t0 < 2000)) requestAnimationFrame(step); else save();
+    if (t < 1 || (yawLeft > 0.002 && performance.now() - t0 < 2000)) requestAnimationFrame(step); else { camRun = false; save(); }
   };
   requestAnimationFrame(step);
 }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#camRot [data-cv]')) cueViewToggle(); });
-document.addEventListener('keydown', e => { if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target && e.target.matches && e.target.matches('input,textarea'))) cueViewToggle(); });
+document.addEventListener('keydown', e => {
+  if (e.target && e.target.matches && e.target.matches('input,textarea')) return;
+  if (e.code === 'KeyC' && e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); cueLockToggle(); }
+  else if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && !e.altKey) cueViewToggle();
+});
 const rotStop = () => { if (rotT) { clearTimeout(rotT); rotT = null; save(); } };
 document.addEventListener('pointerup', rotStop); document.addEventListener('pointercancel', rotStop);
 cv.addEventListener('contextmenu', e => { if (VIEW.iso) e.preventDefault(); });
@@ -3023,7 +3049,7 @@ $('setBtn').onclick = () => {
     ov.innerHTML = `<div class="card"><h3>Settings</h3>
       <button class="rowbtn" data-a="cust" style="margin-top:12px">Customize table, balls, cue &amp; cloth<i>›</i></button>
       <div class="lbl">Shot timer</div><div class="seg">${[[0, 'Off'], [30, '30s'], [60, '60s']].map(([v, n]) => `<button data-tm="${v}" class="${SV.timer === v ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Flat</button><button data-cam="iso" class="${SV.view === 'iso' ? 'on' : ''}">3D</button></div>${SV.view === 'iso' ? '<p style="font-size:12.5px;margin:6px 0 0;text-align:left">Right-drag to spin and tilt · Shift + right-drag to move · Ctrl + scroll to zoom · C or 🎯 for cue view</p>' : ''}
+      <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Flat</button><button data-cam="iso" class="${SV.view === 'iso' ? 'on' : ''}">3D</button></div>${SV.view === 'iso' ? '<p style="font-size:12.5px;margin:6px 0 0;text-align:left">Right-drag to spin and tilt · Shift + right-drag to move · Ctrl + scroll to zoom · C or 🎯 for cue view, Alt + C to lock it</p>' : ''}
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide !== 'off' ? 'on' : ''}">Short</button><button data-g="off" class="${SV.guide === 'off' ? 'on' : ''}">Off</button></div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
       <div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
@@ -3494,7 +3520,7 @@ function startMove(k, e, resize) {
 function renderFPanel() {
   $('fpanel').innerHTML = `<b>SHOW</b>${FPIECES.map(([k, n]) => `<label><input type="checkbox" data-p="${k}" ${FS.off[k] ? '' : 'checked'}> ${n}</label>`).join('')}
     <hr><label><input type="checkbox" data-v ${SV.view === 'iso' ? 'checked' : ''}> 3D table</label>
-    ${SV.view === 'iso' ? '<small style="margin-top:2px">Right-drag to spin and tilt it, Shift + right-drag to move the view, Ctrl + scroll to zoom. C or 🎯 looks along your shot.</small>' : ''}
+    ${SV.view === 'iso' ? '<small style="margin-top:2px">Right-drag to spin and tilt it, Shift + right-drag to move the view, Ctrl + scroll to zoom. C or 🎯 looks along your shot, Alt + C locks it there.</small>' : ''}
     <button data-r>Reset positions</button>
     <small>Hold <b style="display:inline;font-size:inherit;letter-spacing:0;color:#f3e6cf">Alt</b> and drag the table or anything else to move it. Alt + scroll on the table resizes it.${FS.off.power ? '<br>⚠ With Power hidden you can\'t shoot.' : ''}</small>`;
 }
