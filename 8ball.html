@@ -388,8 +388,9 @@ const CUE_SHOP = [
   ['bloom', 'Bloom', 'epic', 400], ['butterfly', 'Butterfly', 'epic', 420], ['moon', 'Moonlight', 'epic', 500], ['trident', 'Trident', 'epic', 550], ['sword', 'Knight Sword', 'epic', 580], ['staff', 'Crystal Staff', 'epic', 600],
   ['gold', 'Solid Gold', 'legendary', 900], ['blood', 'Blood', 'legendary', 1000], ['ghost', 'Ghost', 'legendary', 1100], ['diamond', 'Diamond', 'legendary', 1200], ['dragon', 'Dragon', 'legendary', 1500],
   ['syringe', 'Syringe', 'epic', 500], ['bunnycue', 'Mochi Bunny', 'epic', 450], ['pandacue', 'Sleepy Panda', 'epic', 450], ['kittycue', 'Kitty Café', 'epic', 450], ['bearcue', 'Honey Bear', 'epic', 450],
-  ['thornvine', 'Thornvine', 'epic', 550], ['bloodsigilcue', 'Blood Sigil', 'epic', 600], ['chromehalo', 'Chrome Halo', 'legendary', 1100], ['sigilblade', 'Sigil Blade', 'legendary', 1300], ['neonsigilcue', 'Neon Sigil', 'legendary', 1400], ['steelwings', 'Steel Wings', 'legendary', 1500],
-  ['moonthorn', 'Moon Thorn', 'epic', 650], ['blackwidow', 'Black Widow', 'legendary', 1200], ['cathedral', 'Cathedral', 'legendary', 1400], ['watchercue', 'The Watcher', 'legendary', 1600],
+  ['thornvine', 'Thornvine', 'epic', 550, 1], ['bloodsigilcue', 'Blood Sigil', 'epic', 600, 1], ['chromehalo', 'Chrome Halo', 'legendary', 1100, 1], ['sigilblade', 'Sigil Blade', 'legendary', 1300, 1], ['neonsigilcue', 'Neon Sigil', 'legendary', 1400, 1], ['steelwings', 'Steel Wings', 'legendary', 1500, 1],
+  ['filigree', 'Filigree', 'epic', 700], ['thornmoon', 'Thorn Moon', 'epic', 800], ['wraith', 'Wraith', 'legendary', 1300], ['vesica', 'Vesica', 'legendary', 1400], ['chained', 'Chained Cathedral', 'legendary', 1600],
+  ['moonthorn', 'Moon Thorn', 'epic', 650, 1], ['blackwidow', 'Black Widow', 'legendary', 1200, 1], ['cathedral', 'Cathedral', 'legendary', 1400, 1], ['watchercue', 'The Watcher', 'legendary', 1600, 1],
   ['fairy', 'Fairy Star', 'legendary', 1000], ['angel', 'Angel', 'legendary', 1200], ['demon', 'Demon', 'legendary', 1200], ['kraken', 'Kraken', 'legendary', 1300], ['phoenix', 'Phoenix', 'legendary', 1400], ['scepter', 'Royal Scepter', 'legendary', 1500],
 ];
 const CUE_STYLES = CUE_SHOP.map(c => [c[0], c[1]]);
@@ -2041,7 +2042,73 @@ function legalFirst(pl, n) {
 // ---------- cues ----------
 // bands: [from, to, colour] along the cue (0 = tip, 1 = butt); 'ring' bands are a touch wider
 const stripes = (from, to, n, col, w) => Array.from({ length: n }, (_, i) => { const a = from + (to - from) * i / n; return [a, a + (to - from) / n * (w || 0.5), col]; });
+// ---- sigil cues: the cue IS the sigil, drawn along its length (u: tip 0 -> butt len, v: across, unit S = butt half-width) ----
+function sigilCue(kind) {
+  return (c, at, wd, px, py, S) => {
+    const [x0, y0] = at(0), [x1, y1] = at(1), len = Math.hypot(x1 - x0, y1 - y0); c.save(); c.translate(x0, y0); c.rotate(Math.atan2(y1 - y0, x1 - x0)); c.lineCap = 'round'; c.lineJoin = 'round';
+    const r = seeded(kind.length * 97 + 5), U = t => t * len;
+    // draw every shape twice: a contrasting outline, then the colour, so it reads on any cloth
+    const two = (draw, col, out, lw) => { c.strokeStyle = out; c.lineWidth = lw + Math.max(1.2, S * 0.18); draw(); c.stroke(); c.strokeStyle = col; c.lineWidth = lw; draw(); c.stroke(); };
+    const fill2 = (draw, col, out) => { c.beginPath(); draw(); c.strokeStyle = out; c.lineWidth = Math.max(1.2, S * 0.18); c.stroke(); c.fillStyle = col; c.fill(); };
+    const thorn = (a0, b0, a1, b1, w, bend) => thornPath(c, a0, b0, a1, b1, w, bend);
+    const curl = (u, v, rad, dir, turns) => { for (let i = 0; i <= 26; i++) { const a = i / 26 * turns * Math.PI * 2, q = rad * (1 - i / 30); const X = u + Math.cos(a * dir) * q, Y = v + Math.sin(a * dir) * q; i ? c.lineTo(X, Y) : c.moveTo(X, Y); } };
+    const orb = (u, rad, col, out) => fill2(() => { for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, l = rad * (i % 2 ? 1.5 : 2.4); thorn(u + Math.cos(a) * rad * 0.5, Math.sin(a) * rad * 0.5, u + Math.cos(a) * l, Math.sin(a) * l, rad * 0.22, 0); } c.moveTo(u + rad * 0.7, 0); c.arc(u, 0, rad * 0.7, 0, 7); }, col, out);
+    if (kind === 'filigree') {
+      const col = '#eef1f6', out = 'rgba(10,12,16,.75)';
+      fill2(() => thorn(U(0.5), 0, 0, 0, S * 0.22, 0), col, out);                                   // the long needle
+      two(() => { c.beginPath(); c.moveTo(U(0.48), 0); c.lineTo(U(0.98), 0); }, col, out, S * 0.32);
+      two(() => { c.beginPath(); for (let i = 0; i < 7; i++) { const u = U(0.62 + i * 0.045), a = S * (0.9 + r() * 1.3), b = S * (0.5 + r() * 0.8); for (const sg of [1, -1]) { c.moveTo(u - a, 0); c.bezierCurveTo(u - a * 0.4, sg * b * 1.6, u + a * 0.6, sg * b * 1.4, u + a * 0.2, 0); } } }, col, out, S * 0.14);
+      two(() => { c.beginPath(); for (let i = 0; i < 5; i++) { const u = U(0.66 + i * 0.06); for (const sg of [1, -1]) curl(u, sg * S * (1.3 + r()), S * (0.45 + r() * 0.3), sg, 1.4); } }, col, out, S * 0.12);
+      fill2(() => { for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.32; thorn(U(0.95), 0, U(0.95) + Math.cos(a) * S * (2.2 + (i % 2) * 1.2), Math.sin(a) * S * 2.6, S * 0.16, (i - 3) * 0.06); } }, col, out);   // crown
+      two(() => { c.beginPath(); for (let i = 0; i < 4; i++) { const u = U(0.6 + i * 0.04), sg = i % 2 ? 1 : -1; c.moveTo(u, sg * S * 0.5); c.quadraticCurveTo(u - U(0.05), sg * S * 1.6, u - U(0.12 + r() * 0.08), sg * S * (0.6 + r())); } }, col, out, S * 0.08);
+    } else if (kind === 'thornmoon') {
+      const col = '#2b2b30', hi = '#9a9aa2', out = 'rgba(235,235,240,.55)', wav = u => Math.sin(u / len * 9) * S * 0.35;
+      two(() => { c.beginPath(); for (let i = 0; i <= 60; i++) { const u = U(0.02 + i / 60 * 0.8); i ? c.lineTo(u, wav(u)) : c.moveTo(u, wav(u)); } }, col, out, S * 0.6);
+      fill2(() => { for (let i = 0; i < 28; i++) { const u = U(0.06 + i * 0.027), sg = i % 2 ? 1 : -1, l = S * (0.5 + r() * 0.6); thorn(u, wav(u) + sg * S * 0.2, u + S * 0.35, wav(u) + sg * l, S * 0.09, 0.1 * sg); } }, col, out);
+      c.strokeStyle = hi; c.lineWidth = Math.max(0.5, S * 0.05); c.beginPath(); for (let i = 0; i < 70; i++) { const u = U(0.03 + i / 70 * 0.78); c.moveTo(u, wav(u) - S * 0.2); c.lineTo(u + S * 0.12, wav(u) + S * 0.2); } c.stroke();   // pencil hatching
+      const cu = U(0.9), R0 = S * 3;
+      fill2(() => { c.arc(cu, 0, R0, -2.5, 2.5); c.arc(cu + R0 * 0.35, 0, R0 * 0.75, 2.25, -2.25, true); c.closePath(); }, col, out);
+      fill2(() => { for (let i = 0; i < 13; i++) { const a = -2.4 + i * 0.4, X = cu + Math.cos(a) * R0, Y = Math.sin(a) * R0; thorn(X, Y, X + Math.cos(a) * S * (0.9 + (i % 2) * 0.6), Y + Math.sin(a) * S * (0.9 + (i % 2) * 0.6), S * 0.12, 0.15); } }, col, out);
+      const lu = cu + R0 * 0.55, lv = R0 * 0.6;
+      fill2(() => { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.4; thorn(lu, lv, lu + Math.cos(a) * S * 1.9, lv + Math.sin(a) * S * 1.9, S * 0.38, 0.3); } }, '#e8e6e0', 'rgba(20,20,24,.8)');
+      c.fillStyle = col; c.beginPath(); c.arc(lu, lv, S * 0.3, 0, 7); c.fill();
+    } else if (kind === 'wraith') {
+      const col = '#ece6d6', out = 'rgba(14,12,10,.8)';
+      two(() => { c.beginPath(); c.moveTo(0, 0); c.lineTo(U(0.98), 0); }, col, out, S * 0.12);
+      for (let i = 0; i < 34; i++) { const t = 0.08 + i * 0.026, u = U(t), sz = S * (0.25 + t * 0.55);
+        fill2(() => { c.roundRect(u - sz * 0.55, -sz * 0.7, sz * 1.1, sz * 1.4, sz * 0.35); thorn(u, -sz * 0.5, u - sz * 0.4, -sz * 1.4, sz * 0.18, 0.2); thorn(u, sz * 0.5, u - sz * 0.4, sz * 1.4, sz * 0.18, -0.2); }, col, out); }   // vertebrae
+      two(() => { c.beginPath(); for (let i = 0; i < 9; i++) { const u = U(0.66 + i * 0.033), a = S * (2.2 + Math.sin(i / 8 * Math.PI) * 1.6); for (const sg of [1, -1]) { c.moveTo(u, sg * S * 0.5); c.bezierCurveTo(u - S * 0.6, sg * a * 0.8, u - S * 2.2, sg * a, u - S * 3.0, sg * a * 0.65); } } }, col, out, S * 0.2);   // ribs
+      two(() => { c.beginPath(); for (let i = 0; i < 5; i++) { const sg = i % 2 ? 1 : -1, l = U(0.25 + r() * 0.3); c.moveTo(U(0.97), sg * S * 0.6); c.bezierCurveTo(U(0.97) - l * 0.3, sg * S * (3 + i), U(0.97) - l * 0.7, sg * S * (4 + r() * 2), U(0.97) - l, sg * S * (1.5 + r() * 2)); } }, col, out, S * 0.07);   // wisps
+      fill2(() => { c.ellipse(U(0.985), 0, S * 0.9, S * 1.1, 0, 0, 7); }, col, out);
+    } else if (kind === 'vesica') {
+      const col = '#121214', out = 'rgba(235,238,244,.6)', mu = U(0.62), A = U(0.17), B = S * 2.6;
+      two(() => { c.beginPath(); c.moveTo(0, 0); c.lineTo(U(0.99), 0); }, col, out, S * 0.22);
+      two(() => { c.beginPath(); for (const sg of [1, -1]) { c.moveTo(mu - A, 0); c.bezierCurveTo(mu - A * 0.5, sg * B * 1.25, mu + A * 0.5, sg * B * 1.25, mu + A, 0); } }, col, out, S * 0.42);   // the almond
+      two(() => { c.beginPath(); for (const k of [0.75, 0.5, 0.28]) for (const sg of [1, -1]) { c.moveTo(mu - A * k, 0); c.bezierCurveTo(mu - A * k * 0.5, sg * B * k * 1.2, mu + A * k * 0.5, sg * B * k * 1.1, mu + A * k, 0); } }, col, out, S * 0.12);   // veins inside
+      fill2(() => { for (const sg of [1, -1]) { thorn(mu - A * 0.2, 0, mu + A * 1.6, sg * B * 2.2, S * 0.16, 0.04 * sg); thorn(mu + A * 0.2, 0, mu - A * 1.6, -sg * B * 2.0, S * 0.14, -0.04 * sg); }
+        for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, X = mu + Math.cos(a) * A, Y = Math.sin(a) * B * 0.95; thorn(X, Y, X + Math.cos(a) * S * 1.1, Y + Math.sin(a) * S * 1.1, S * 0.12, 0.2); } }, col, out);
+      orb(U(0.25), S * 0.7, col, out); orb(U(0.94), S * 0.9, col, out);
+      c.fillStyle = col; for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(U(0.32 + i * 0.016), 0, S * 0.28, 0, 7); c.fill(); }
+    } else if (kind === 'chained') {
+      const col = '#e3e7ee', out = 'rgba(8,8,12,.8)';
+      fill2(() => thorn(U(0.45), 0, 0, 0, S * 0.3, 0), '#1a1b20', 'rgba(220,226,234,.6)');
+      two(() => { c.beginPath(); c.moveTo(U(0.44), 0); c.lineTo(U(0.99), 0); }, '#1a1b20', 'rgba(220,226,234,.6)', S * 0.8);
+      two(() => { c.beginPath(); for (let i = 0; i < 9; i++) { const u = U(0.5 + i * 0.055); for (const sg of [1, -1]) curl(u, sg * S * 0.9, S * 0.55, sg, 1.2); } }, col, out, S * 0.12);   // filigree
+      fill2(() => { for (let i = 0; i < 8; i++) { const u = U(0.52 + i * 0.06), h = S * (1.6 + (i % 3) * 0.9); for (const sg of [1, -1]) { thorn(u, sg * S * 0.5, u, sg * h, S * 0.16, 0); thorn(u - S * 0.4, sg * h * 0.7, u + S * 0.4, sg * h * 0.7, S * 0.08, 0); } } }, col, out);   // spires with crosses
+      c.fillStyle = col; for (let k = 0; k < 4; k++) { const ua = U(0.5 + k * 0.12), ub = ua + U(0.11), sg = k % 2 ? 1 : -1;   // hanging bead chains
+        for (let i = 0; i <= 14; i++) { const t = i / 14, u = ua + (ub - ua) * t, v = sg * (S * 0.6 + Math.sin(t * Math.PI) * S * 2.4); c.beginPath(); c.arc(u, v, S * 0.16, 0, 7); c.fill(); } }
+      const cu = U(0.95), R0 = S * 2.1; fill2(() => { c.arc(cu, -S * 0.6, R0, 1.4, 4.9); c.arc(cu - R0 * 0.35, -S * 0.6, R0 * 0.78, 4.6, 1.7, true); c.closePath(); }, col, out);
+      fill2(() => { for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.3; thorn(U(0.985), 0, U(0.985) + Math.cos(a) * S * 2.2, Math.sin(a) * S * 2.2, S * 0.14, 0); } }, col, out);
+    }
+    c.restore();
+  };
+}
 const CUE_DEFS = {
+  filigree: { set: 'sigil', deco: [], bands: [], draw: sigilCue('filigree') },
+  thornmoon: { set: 'sigil', deco: [], bands: [], draw: sigilCue('thornmoon') },
+  wraith: { set: 'sigil', deco: [], bands: [], draw: sigilCue('wraith') },
+  vesica: { set: 'sigil', deco: [], bands: [], draw: sigilCue('vesica') },
+  chained: { set: 'sigil', deco: [], bands: [], draw: sigilCue('chained') },
   // cyber sigil set
   moonthorn: { set: 'sigil', bands: [[0.03, 0.995, '#e9e4d8'], [0.72, 0.74, '#1a1816']], ferrule: '#ffffff', tip: '#1a1816', shine: .25,
     deco: [{ k: 'thorn', row: [0.3, 0.85, 6], r: 1.2, side: 0, col: '#1a1816' }, { k: 'moonthorn', t: 1.0, r: 3.2, col: '#1a1816', col2: '#f4f0e8' }] },
@@ -2290,7 +2357,7 @@ function drawCue() {
   if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
   const cs = TRY_CUE || SV.cue, shaped = !!(CUE_DEFS[cs] && CUE_DEFS[cs].deco);
   renderPowerCue();
-  const gap = R * S * (VIEW.hz ? 1.25 : 1.25 * fq) + pull * 0.28 * S * fq, len = (shaped ? 0.95 : 1.2) * S * (VIEW.hz ? Math.max(0.6, fq) : 1);
+  const gap = R * S * (VIEW.hz ? 1.25 : 1.25 * fq) + pull * 0.28 * S * fq, len = (CUE_DEFS[cs] && CUE_DEFS[cs].draw && CUE_DEFS[cs].set === 'sigil' ? 0.72 : shaped ? 0.95 : 1.2) * S * (VIEW.hz ? Math.max(0.6, fq) : 1);
   const tipX = cx - dx * gap, tipY = cy - dy * gap, endX = tipX - dx * len, endY = tipY - dy * len;
   const px = -dy, py = dx, w0 = 0.008 * S, w1 = 0.018 * S;
   // soft shadow
@@ -2869,7 +2936,7 @@ function openCustomize(tab) {
         <div class="cuebtns">${owned ? (eq ? `<button class="btn alt" disabled>Equipped</button>` : `<button class="btn" data-cue="equip" data-id="${id}">Equip</button>`)
           : `<button class="btn alt" data-cue="try" data-id="${id}">Try it</button><button class="btn${can ? '' : ' poor'}" data-cue="buy" data-id="${id}">🎟 ${cost}</button>`}</div></div>
         ${!owned && !can ? `<small class="need">You need ${cost - tickets()} more tickets · finish 8 Ball games (+15 each) or do Chess quests</small>` : ''}</div>`
-        + [['Cues', c => !(CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco)], ['Cyber Sigil ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].set === 'sigil'], ['Special shapes ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco && CUE_DEFS[c[0]].set !== 'sigil']].map(([h, f]) => `<h4 class="osec">${h}</h4>` + CUE_SHOP.filter(f).map(([k, n, r, c]) => { const own = cueOwned(k); return `<button class="opt2 cue${k === id ? ' on' : ''}${SV.cue === k ? ' eq' : ''}" data-pick="${k}"><img src="${previewCue(k)}" alt="" loading="lazy"><span>${n}</span><em style="color:${RARITY[r][1]}">${SV.cue === k ? '✓ Equipped' : own ? 'Owned' : '🎟 ' + c}</em></button>`; }).join('')).join('');
+        + [['Cues', c => !(CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco)], ['Cyber Sigil ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].set === 'sigil'], ['Special shapes ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco && CUE_DEFS[c[0]].set !== 'sigil']].map(([h, f]) => `<h4 class="osec">${h}</h4>` + CUE_SHOP.filter(c => f(c) && (!c[4] || cueOwned(c[0]))).map(([k, n, r, c]) => { const own = cueOwned(k); return `<button class="opt2 cue${k === id ? ' on' : ''}${SV.cue === k ? ' eq' : ''}" data-pick="${k}"><img src="${previewCue(k)}" alt="" loading="lazy"><span>${n}</span><em style="color:${RARITY[r][1]}">${SV.cue === k ? '✓ Equipped' : own ? 'Owned' : '🎟 ' + c}</em></button>`; }).join('')).join('');
     }
     if (cur === 'cloth') grid = Object.entries(FELTS).map(([k, v]) => `<button class="opt2 cloth${SV.felt === k ? ' on' : ''}" data-k="felt" data-v="${k}"><i style="background:radial-gradient(circle at 40% 35%, ${v[0]}, ${v[2]})"></i><span>${k[0].toUpperCase() + k.slice(1)}</span></button>`).join('')
       + (TABLE_X[SV.style] ? `<p class="note2">The ${TABLE_STYLES.find(t => t[0] === SV.style)[1]} table has its own cloth, so this shows on the other tables.</p>` : '');
