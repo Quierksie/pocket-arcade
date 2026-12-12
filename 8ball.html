@@ -306,6 +306,9 @@ html.float .fmgrip i { font-style: normal; font-size: 15px; letter-spacing: 0; o
 .tkl span { display: flex; justify-content: space-between; gap: 12px; }
 .tkl b { color: #ffd34d; }
 .btn.refund.arm { background: #b8432f; color: #fff; }
+.pcb { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 7px 8px; border-radius: 14px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.1); font-weight: 800; font-size: 12.5px; color: var(--soft); margin-top: -2px; }
+.pcb img { width: 100%; height: 26px; object-fit: cover; object-position: left center; border-radius: 6px; }
+.pcb:hover { border-color: rgba(255,255,255,.3); }
 .foff { display: none !important; }
 #fbar { position: fixed; z-index: 40; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(20,15,12,.92); border: 1px solid #5a4636; box-shadow: 0 8px 22px rgba(0,0,0,.45); font-size: 13px; font-weight: 800; color: #f3e6cf; }
 #fbar button { padding: 6px 9px; border-radius: 10px; background: rgba(255,255,255,.06); white-space: nowrap; }
@@ -338,6 +341,7 @@ html.falt, html.falt * { cursor: move !important; }
       <div class="bots" id="bots"></div>
       <h2>Play with a friend</h2>
       <div class="pvp"><input id="p1" maxlength="14" placeholder="Player 1" aria-label="Player 1 name"><input id="p2" maxlength="14" placeholder="Player 2" aria-label="Player 2 name"></div>
+      <div class="pvp" id="pvpCues"></div>
       <button class="big" id="pvpGo">Play on this device</button>
       <button class="rowbtn" id="custBtn">Customize table, balls &amp; cue<i>›</i></button>
       <button class="rowbtn" id="rulesBtn">How to play<i>›</i></button>
@@ -2034,7 +2038,7 @@ function frame() {
     });
   }
   // cue stick
-  if ((showAim || strikeAnim) && G.balls[0].on) drawCue();
+  if ((showAim || strikeAnim) && G.balls[0].on) { if (G3.on) renderPowerCue(); else drawCue(); }
 }
 function rayGuide(bs, sx, sy, ang) {
   // first ball (radius 2R) or cushion along the aim
@@ -2458,7 +2462,7 @@ function drawCue() {
   const c = G.balls[0], [cx, cy] = TB2(c.x, c.y), [rx, ry] = TD(Math.cos(AIM), Math.sin(AIM)), fq = Math.hypot(rx, ry), dx = rx / fq, dy = ry / fq, S = VIEW.S;
   let pull = pullShow;
   if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
-  const cs = TRY_CUE || SV.cue, shaped = !!(CUE_DEFS[cs] && CUE_DEFS[cs].deco);
+  const cs = curCue(), shaped = !!(CUE_DEFS[cs] && CUE_DEFS[cs].deco);
   renderPowerCue();
   const gap = R * S * (VIEW.hz ? 1.25 : 1.25 * fq) + pull * 0.28 * S * fq, len = (CUE_DEFS[cs] && CUE_DEFS[cs].draw && CUE_DEFS[cs].set ? 0.72 : shaped ? 0.95 : 1.2) * S * (VIEW.hz ? Math.max(0.6, fq) : 1);
   const tipX = cx - dx * gap, tipY = cy - dy * gap, endX = tipX - dx * len, endY = tipY - dy * len;
@@ -2473,6 +2477,14 @@ function drawCue() {
 // GAME FLOW
 // =====================================================================
 const curBot = () => G && G.players[G.turn].bot;
+// each bot plays with its own cue
+const BOT_CUES = { chalky: 'maple', kate: 'sapphire', bo: 'tiger', vex: 'blood' };
+// the cue of whoever is shooting: in pass & play each player picks any cue, bots have theirs, otherwise yours (or the one you're trying)
+function curCue() {
+  const pl = G && G.players[G.turn];
+  const id = pl && pl.cue ? pl.cue : pl && pl.bot ? BOT_CUES[pl.bot.id] : TRY_CUE || SV.cue;
+  return CUE_DEFS[id] || CUE_STYLES.some(t => t[0] === id) ? id : 'classic';
+}
 function newGame(players, breaker, mode) {
   G = { mode, players: players.map(p => ({ ...p, group: null })), turn: breaker || 0, balls: rack(), isBreak: true, ballInHand: true, phase: 'aim', over: null, breaker: breaker || 0, shots: 0 };
   AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = [];
@@ -2577,7 +2589,7 @@ function gameOver(win, why) {
     drawIcon(ov.querySelector('canvas'), 8);
     ov.onclick = e => {
       const a = e.target.closest('[data-a]'); if (!a) return; ov.remove();
-      if (a.dataset.a === 'again') newGame(G.players.map(p => ({ name: p.name, bot: p.bot, col: p.col })), 1 - G.breaker, G.mode);
+      if (a.dataset.a === 'again') newGame(G.players.map(p => ({ name: p.name, bot: p.bot, col: p.col, cue: p.cue })), 1 - G.breaker, G.mode);
       else showScreen('menu');
     };
     document.body.append(ov);
@@ -2755,7 +2767,7 @@ cv.addEventListener('wheel', e => { if (e.ctrlKey || !G || G.phase !== 'aim' || 
 })();
 let pcueKey = '';
 function renderPowerCue() {
-  const c = $('pcue'), r = c.getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1), style = TRY_CUE || SV.cue, key = style + '|' + Math.round(r.height) + '|' + dpr;
+  const c = $('pcue'), r = c.getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1), style = curCue(), key = style + '|' + Math.round(r.height) + '|' + dpr;
   if (key === pcueKey || r.height < 20) return; pcueKey = key;
   c.width = Math.round(44 * dpr); c.height = Math.round(r.height * dpr); const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
   const shaped = !!(CUE_DEFS[style] && CUE_DEFS[style].deco);
@@ -2943,7 +2955,7 @@ function openPause() {
     if (k === 'resume') close();
     else if (k === 'zin' || k === 'zout') setZoom((SV.zoom || 1) + (k === 'zin' ? 0.25 : -0.25));
     else if (k === 'ff') { $('ffBtn').click(); a.textContent = `⏩ ${FF()}×`; }
-    else if (k === 'restart') { close(); newGame(G.players.map(p => ({ name: p.name, bot: p.bot, col: p.col })), G.breaker, G.mode); }
+    else if (k === 'restart') { close(); newGame(G.players.map(p => ({ name: p.name, bot: p.bot, col: p.col, cue: p.cue })), G.breaker, G.mode); }
     else if (k === 'forfeit') { if (!confirm('Forfeit this game?')) return; close(); const loser = G.mode === 'bot' ? G.players.findIndex(p => !p.bot) : G.turn; G.forfeit = true; gameOver(1 - loser, `${G.players[loser].name} forfeited`); }
     else if (k === 'menu') { close(); G = null; showScreen('menu'); }
     else if (k === 'settings') { close(); $('setBtn').click(); }
@@ -2964,6 +2976,8 @@ function renderMenu() {
   $('bots').innerHTML = BOTS.map(b => { const r = SV.rec[b.id]; return `<button class="bot" data-b="${b.id}"><canvas width="80" height="80" data-n="${{ chalky: 1, kate: 2, bo: 13, vex: 8 }[b.id]}"></canvas><div><b>${b.name}</b><span class="lv" style="background:${b.col}33;color:${b.col}">${b.lv.toUpperCase()}</span><small style="display:block;margin-top:2px">${r ? `${r.w}W ${r.l}L` : 'Not played yet'} · win +${15 + b.bonus} 🎟</small></div></button>`; }).join('');
   $('bots').querySelectorAll('canvas').forEach(c => drawIcon(c, +c.dataset.n));
   $('p1').value = SV.names[0] || ''; $('p2').value = SV.names[1] || '';
+  const pc = SV.pvpCues || [];
+  $('pvpCues').innerHTML = [0, 1].map(i => { const id = pc[i] || (i ? 'classic' : SV.cue), it = CUE_SHOP.find(c => c[0] === id) || CUE_SHOP[0]; return `<button class="pcb" data-pc="${i}" title="Pick a cue for ${i ? 'player 2' : 'player 1'}"><img src="${previewCue(it[0])}" alt=""><span>${esc(it[1])} ›</span></button>`; }).join('');
   const tw = Object.values(SV.rec).reduce((a, r) => a + r.w, 0), tl = Object.values(SV.rec).reduce((a, r) => a + r.l, 0);
   $('recLine').textContent = SV.games ? `Games played: ${SV.games} · vs bots ${tw}W ${tl}L` : '';
 }
@@ -2975,9 +2989,24 @@ $('bots').onclick = e => {
 };
 $('pvpGo').onclick = () => {
   SV.names = [$('p1').value.trim(), $('p2').value.trim()]; save();
-  newGame([{ name: SV.names[0] || 'Player 1', col: '#e9b949' }, { name: SV.names[1] || 'Player 2', col: '#5aa9e6' }], 0, 'pvp');
+  const pc = SV.pvpCues || [];
+  newGame([{ name: SV.names[0] || 'Player 1', col: '#e9b949', cue: pc[0] || SV.cue }, { name: SV.names[1] || 'Player 2', col: '#5aa9e6', cue: pc[1] || 'classic' }], 0, 'pvp');
 };
 $('custBtn').onclick = () => openCustomize();
+// pass & play: both players can use any cue in the game, owned or not (just for games on this device)
+$('pvpCues').onclick = e => { const b = e.target.closest('[data-pc]'); if (b) openPvpCue(+b.dataset.pc); };
+function openPvpCue(i) {
+  if (anyOv()) return;
+  const pc = SV.pvpCues || (SV.pvpCues = [SV.cue, 'classic']), name = ($(i ? 'p2' : 'p1').value || '').trim() || (i ? 'Player 2' : 'Player 1');
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="card cust"><h3>${esc(name)}'s cue</h3><p>Pass & play: every cue is free to use here.</p><div class="ogrid">${CUE_SHOP.map(([k, n, r]) => `<button class="opt2 cue${pc[i] === k ? ' on eq' : ''}" data-pk="${k}"><img src="${previewCue(k)}" alt="" loading="lazy"><span>${esc(n)}</span><em style="color:${RARITY[r][1]}">${pc[i] === k ? '✓ Picked' : RARITY[r][0]}</em></button>`).join('')}</div><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
+  ov.onclick = e => {
+    const t = e.target.closest('[data-pk]');
+    if (t) { pc[i] = t.dataset.pk; save(); ov.remove(); renderMenu(); return; }
+    if (e.target === ov || e.target.closest('[data-a]')) ov.remove();
+  };
+  document.body.append(ov);
+}
 $('rulesBtn').onclick = () => {
   if (anyOv()) return;
   const ov = document.createElement('div'); ov.className = 'ov';
@@ -3276,11 +3305,47 @@ function g3Ball(b) {
   }
   return o;
 }
+// the cue in 3D: its usual picture (any skin, shapes and all) on a strip that lies along the cue and turns to face you,
+// tilted up at the butt like a real stroke, so rails and balls hide it properly when the table is turned
+const CUE_LEN = cs => CUE_DEFS[cs] && CUE_DEFS[cs].draw && CUE_DEFS[cs].set ? 0.72 : CUE_DEFS[cs] && CUE_DEFS[cs].deco ? 0.95 : 1.2;
+function g3CueTex(cs) {
+  G3.cueTex = G3.cueTex || {};
+  if (G3.cueTex[cs]) return G3.cueTex[cs];
+  const T3 = THREE, LP = 1400, H = 300, pad = 16, c = document.createElement('canvas'); c.width = LP + pad * 2; c.height = H;
+  const x = c.getContext('2d'), w0 = 0.008 / 1.2 * LP, w1 = 0.018 / 1.2 * LP;
+  paintCue(x, pad, H / 2, -1, 0, LP, w0, w1, cs, 1);
+  const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; t.anisotropy = 8;
+  return (G3.cueTex[cs] = { t, w: c.width, h: H, pad, LP });
+}
+function g3Cue(show) {
+  const T3 = THREE;
+  if (!G3.cue) { G3.cue = new T3.Mesh(new T3.PlaneGeometry(1, 1), new T3.MeshBasicMaterial({ transparent: true, alphaTest: 0.35, side: T3.DoubleSide })); G3.cue.matrixAutoUpdate = false; G3.cue.frustumCulled = false; G3.cue.renderOrder = 3; }
+  if (G3.cue.parent !== G3.scene) G3.scene.add(G3.cue);
+  G3.cue.visible = !!show; if (!show) return 'nocue';
+  const cs = curCue(), tx = G3.cueTex && G3.cueTex[cs] || g3CueTex(cs), len = CUE_LEN(cs), m = len / tx.LP;
+  if (G3.cue.material.map !== tx.t) { G3.cue.material.map = tx.t; G3.cue.material.needsUpdate = true; }
+  let pull = pullShow; if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
+  const c = G.balls[0], E = 0.1, gap = R * 1.25 + pull * 0.28;
+  const ux = -Math.cos(AIM) * Math.cos(E), uy = Math.sin(E), uz = -Math.sin(AIM) * Math.cos(E);   // tip -> butt
+  const tip = new T3.Vector3(c.x - Math.cos(AIM) * gap, R + gap * Math.sin(E), c.y - Math.sin(AIM) * gap), u = new T3.Vector3(ux, uy, uz);
+  // face the camera: the strip's flat side points back along the view, square to the cue
+  const f = new T3.Vector3(0, 0, -1).transformDirection(G3.cam.matrixWorld).negate(), n = f.clone().addScaledVector(u, -f.dot(u));
+  if (n.lengthSq() < 1e-6) n.set(0, 1, 0); n.normalize(); const v = new T3.Vector3().crossVectors(n, u).normalize();
+  const W = tx.w * m, Hh = tx.h * m, mid = tip.clone().addScaledVector(u, W / 2 - tx.pad * m);
+  G3.cue.matrix.makeBasis(u.clone().multiplyScalar(W), v.clone().multiplyScalar(Hh), n).setPosition(mid);
+  G3.cue.matrixWorldNeedsUpdate = true;
+  return cs + AIM.toFixed(5) + pull.toFixed(4);
+}
 function g3Render() {
   if (!G3.on || !G3.r) return;
   const T3 = THREE, key = SV.style + SV.felt + (TPAD[SV.style] || '');
   if (!G3.scene || G3.key !== key) { g3Build(); G3.key = key; G3.rk = ''; }
   const M = VIEW.M, S = VIEW.S, k = VIEW.k || 1, hz = VIEW.hz || 0, d = VIEW.dpr, rpx = R * S, now = performance.now();
+  // camera: the game's own table -> screen mapping, made 3D (up goes up the screen by hz, depth toward you)
+  const cam = G3.cam;
+  cam.matrixWorldInverse.set(M[0], 0, M[2], M[4], -M[1], hz * S, -M[3], -M[5], hz / k * M[1], k * S, hz / k * M[3], -30000, 0, 0, 0, 1);
+  cam.matrixWorld.copy(cam.matrixWorldInverse).invert();
+  cam.left = 0; cam.right = VIEW.w; cam.top = 0; cam.bottom = -VIEW.h; cam.near = 1; cam.far = 60000; cam.updateProjectionMatrix();
   // where each ball is: on the table, or dropping into its pocket
   const at = new Map();
   if (G) {
@@ -3300,13 +3365,10 @@ function g3Render() {
     o.sh.visible = p[1] > R * 0.6; o.sh.position.set(p[0] + 0.012, 0.0015, p[2] + 0.02);
     rk += '|' + p[0].toFixed(4) + ',' + p[1].toFixed(4) + ',' + p[2].toFixed(4) + ',' + b.ver;
   }
+  const showAim = G && G.phase === 'aim' && G.balls[0].on && (!curBot() || G.botAim);
+  rk += '|' + g3Cue(G && (showAim || strikeAnim) && G.balls[0].on);
   if (rk === G3.rk) return;   // nothing moved: the last picture is still right
   G3.rk = rk;
-  // camera: the game's own table -> screen mapping, made 3D (up goes up the screen by hz, depth toward you)
-  const cam = G3.cam;
-  cam.matrixWorldInverse.set(M[0], 0, M[2], M[4], -M[1], hz * S, -M[3], -M[5], hz / k * M[1], k * S, hz / k * M[3], -30000, 0, 0, 0, 1);
-  cam.matrixWorld.copy(cam.matrixWorldInverse).invert();
-  cam.left = 0; cam.right = VIEW.w; cam.top = 0; cam.bottom = -VIEW.h; cam.near = 1; cam.far = 60000; cam.updateProjectionMatrix();
   G3.r.render(G3.scene, cam);
 }
 // =====================================================================
@@ -3319,7 +3381,7 @@ window.__poolSnap = () => new Promise(res => {
     if (!G || G.over || $('game').hidden) { try { localStorage.removeItem(RKEY); } catch (e) { } return res(false); }
     if (G.phase !== 'aim') return performance.now() - t0 < 12000 ? setTimeout(tick, 150) : res(false);
     const s = { t: Date.now(), mode: G.mode, turn: G.turn, breaker: G.breaker, isBreak: G.isBreak, ballInHand: G.ballInHand, shots: G.shots,
-      players: G.players.map(p => ({ name: p.name, col: p.col, bot: p.bot ? p.bot.id : null, group: p.group || null })), balls: G.balls.map(b => ({ n: b.n, x: b.x, y: b.y, on: b.on })) };
+      players: G.players.map(p => ({ name: p.name, col: p.col, bot: p.bot ? p.bot.id : null, group: p.group || null, cue: p.cue || null })), balls: G.balls.map(b => ({ n: b.n, x: b.x, y: b.y, on: b.on })) };
     try { localStorage.setItem(RKEY, JSON.stringify(s)); } catch (e) { return res(false); }
     res(true);
   };
@@ -3330,7 +3392,7 @@ function tryResume() {
   let s = null; try { s = JSON.parse(localStorage.getItem(RKEY) || 'null'); localStorage.removeItem(RKEY); } catch (e) { }
   try { history.replaceState(null, '', location.pathname + (FLOAT ? '?float=1' : '')); } catch (e) { }
   if (!s || Date.now() - s.t > 864e5 || !Array.isArray(s.balls) || s.balls.length !== 16 || !Array.isArray(s.players)) return false;
-  const players = s.players.map(p => { const o = { name: p.name, col: p.col, group: p.group || null }; if (p.bot) o.bot = BOTS.find(b => b.id === p.bot); return o; });
+  const players = s.players.map(p => { const o = { name: p.name, col: p.col, group: p.group || null }; if (p.cue) o.cue = p.cue; if (p.bot) o.bot = BOTS.find(b => b.id === p.bot); return o; });
   if (players.some((p, i) => s.players[i].bot && !p.bot)) return false;
   G = { mode: s.mode, players, turn: s.turn, balls: s.balls.map(b => { const o = newBall(b.n, b.x, b.y); o.on = !!b.on; return o; }), isBreak: !!s.isBreak, ballInHand: !!s.ballInHand, phase: 'aim', over: null, breaker: s.breaker || 0, shots: s.shots || 0 };
   AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = [];
