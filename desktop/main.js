@@ -19,7 +19,7 @@ if (process.platform === 'win32') app.setAppUserModelId('io.github.quierksie.poc
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|pocket-arcade-desktop|Pocket Arcade|Arcade)\/\S+/g, '');
 
 let st = {};
-let win = null, view = null, wc = null;
+let win = null, view = null, wc = null, beeWin = null;
 let mode = null;     // null | 'board' (page shows only the board, window kept square) | 'crop'
 let pre = null;      // window bounds before board/crop, restored afterwards
 let crop = null;     // { x, y, w, h, bw, bh, zoom } in window pixels of the original layout
@@ -199,6 +199,23 @@ function restartToUpdate() {
 // ---------- pin, title, sizes, menu ----------
 function setPin(on) { win.setAlwaysOnTop(on, 'floating'); buildMenu(); refreshTitle(); saveState(); }
 const togglePin = () => setPin(!win.isAlwaysOnTop());
+// ---------- Hive: a bee meadow that lives on the real desktop (transparent, always on top, clicks go through except on the meadow) ----------
+function openBees() {
+  if (beeWin) return;
+  const wa = screen.getPrimaryDisplay().workArea, H = 400;
+  beeWin = new BrowserWindow({ x: wa.x, y: wa.y + wa.height - H, width: wa.width, height: H, transparent: true, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false,
+    skipTaskbar: true, alwaysOnTop: true, hasShadow: false, backgroundColor: '#00000000', title: 'Hive', icon: path.join(__dirname, 'icon.png'),
+    webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'preload.js') } });
+  beeWin.setAlwaysOnTop(true, 'floating'); beeWin.setIgnoreMouseEvents(true, { forward: true }); beeWin.setMenu(null);
+  beeWin.loadURL(SITE + 'bees.html?overlay=1');
+  beeWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  beeWin.on('closed', () => { beeWin = null; st.bees = false; saveState(); buildMenu(); });
+  st.bees = true; saveState(); buildMenu();
+}
+const toggleBees = () => beeWin ? beeWin.close() : openBees();
+ipcMain.on('bees-clickable', (e, on) => { if (beeWin && e.sender === beeWin.webContents) beeWin.setIgnoreMouseEvents(!on, { forward: true }); });
+ipcMain.on('bees-close', e => { if (beeWin && e.sender === beeWin.webContents) beeWin.close(); });
+ipcMain.on('bees-width', () => { });
 // reload with the newest version of the site: drop the offline copy (cache + service worker), keep saves (localStorage, sign-in)
 async function freshReload() {
   try { await wc.session.clearStorageData({ storages: ['cachestorage', 'serviceworkers'] }); } catch (e) { }
@@ -227,6 +244,7 @@ function onKey(e, input) {
   if (f) { e.preventDefault(); f(); }
 }
 function buildMenu() {
+  if (!win || win.isDestroyed()) return;
   const pinned = !!(win && win.isAlwaysOnTop());
   const go = p => () => wc.loadURL(SITE + p);
   const k = a => ({ accelerator: a, registerAccelerator: false });
@@ -234,6 +252,7 @@ function buildMenu() {
     ...(updReady ? [{ label: '⬆ Restart to update', click: restartToUpdate }] : []),
     { label: pinned ? '📌 Unpin' : '📌 Pin on top', click: togglePin },
     { label: '⟳ Reload', click: freshReload },
+    { label: beeWin ? '🐝 Hide bees' : '🐝 Bees', click: toggleBees },
     { label: mode === 'crop' ? '✂ Uncrop' : '✂ Crop', click: toggleCrop },
     { label: 'Go', submenu: [
       { label: 'Chess', ...k('CmdOrCtrl+1'), click: go('chess.html') },
@@ -280,6 +299,8 @@ function createWindow() {
   win.on('page-title-updated', e => e.preventDefault());
   wc.on('page-title-updated', refreshTitle);
   wc.on('before-input-event', onKey);
+  ipcMain.removeAllListeners('board-only'); ipcMain.removeAllListeners('crop');
+  win.on('closed', () => { win = null; view = null; wc = null; });   // the bees can stay on the desktop without it
   ipcMain.on('board-only', (e, on) => { if (e.sender === wc) boardOnly(on); });
   ipcMain.on('crop', (e, r) => { if (e.sender === wc) applyCrop(r); });
   wc.on('did-navigate', (_e, url) => { if (mode === 'board') leaveCompact(); if (ours(url)) { st.url = url; saveState(); } });
@@ -306,7 +327,7 @@ function createWindow() {
 if (process.env.PA_TEST) global.__pa = () => ({ win, view, wc, mode, crop, pre });
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { createWindow(); setupUpdates(); });
+  app.on('second-instance', () => { if (!win) { createWindow(); return; } if (win.isMinimized()) win.restore(); win.focus(); });
+  app.whenReady().then(() => { createWindow(); setupUpdates(); if (st.bees) setTimeout(openBees, 1500); });
   app.on('window-all-closed', () => app.quit());
 }

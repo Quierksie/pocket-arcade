@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hive · Pocket Arcade</title>
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<script src="arcade.js"></script>
+<style>
+:root { --ink: #fff6e4; --soft: #e8d4a8; --gold: #ffc93c; --panel: rgba(42, 30, 14, .94); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font-family: Nunito, system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+body { background: radial-gradient(120% 90% at 50% 0%, #2a3c6a, #121a33 70%); overflow: hidden; }
+body.overlay { background: transparent; }
+header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+header a { color: #fff; text-decoration: none; font-weight: 800; background: rgba(255,255,255,.1); padding: 8px 14px; border-radius: 999px; }
+header h1 { margin: 0; font-size: 22px; flex: 1; text-align: center; }
+body.overlay header, body.overlay .intro, body.overlay .app-hint { display: none; }
+.intro { text-align: center; color: var(--soft); font-size: 14px; margin: 0 16px 10px; }
+#wrap { position: relative; margin: 0 auto; border-radius: 22px; overflow: hidden; }
+body:not(.overlay) #wrap { width: min(1100px, 96vw); height: 360px; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+body.overlay #wrap { position: fixed; inset: 0; border-radius: 0; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* the little bar: honey count, shop, settings */
+#bar { position: absolute; display: flex; gap: 6px; align-items: center; z-index: 3; }
+#bar .pill { background: var(--panel); border: 2px solid #6a4a1a; border-radius: 999px; padding: 4px 12px 4px 8px; font-weight: 900; font-size: 15px; display: flex; gap: 6px; align-items: center; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+#bar button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #6a4a1a; background: var(--panel); color: #fff; font-size: 16px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,.35); padding: 0; }
+#bar button:hover { background: #5a3e12; }
+#rate { color: var(--soft); font-size: 12px; font-weight: 800; }
+/* shop / settings */
+.panel { position: absolute; z-index: 4; width: 330px; max-height: 250px; overflow-y: auto; background: var(--panel); border: 2px solid #6a4a1a; border-radius: 16px; padding: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+.panel[hidden] { display: none; }
+.panel h3 { margin: 2px 4px 8px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+.panel h3 button { background: none; border: 0; color: var(--soft); font-size: 18px; cursor: pointer; }
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.tabs button { flex: 1; border: 0; border-radius: 10px; padding: 6px 4px; font-weight: 900; font-size: 12px; background: rgba(255,255,255,.08); color: var(--soft); cursor: pointer; }
+.tabs button.on { background: var(--gold); color: #3a2400; }
+.item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 12px; background: rgba(255,255,255,.06); margin-bottom: 5px; }
+.item .ic { font-size: 22px; width: 28px; text-align: center; }
+.item .tx { flex: 1; min-width: 0; }
+.item b { display: block; font-size: 13.5px; }
+.item small { color: var(--soft); font-size: 11.5px; }
+.item button { border: 0; border-radius: 10px; padding: 7px 10px; font-weight: 900; font-size: 13px; background: var(--gold); color: #3a2400; cursor: pointer; white-space: nowrap; }
+.item button:disabled { background: rgba(255,255,255,.12); color: rgba(255,255,255,.45); cursor: default; }
+.row { display: flex; gap: 6px; margin: 6px 0; }
+.row button { flex: 1; border: 0; border-radius: 10px; padding: 8px; font-weight: 900; background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
+.row button.on { background: var(--gold); color: #3a2400; }
+.float { position: absolute; z-index: 5; pointer-events: none; font-weight: 900; font-size: 15px; color: var(--gold); text-shadow: 0 2px 4px rgba(0,0,0,.7); transition: transform 1.1s ease-out, opacity 1.1s; }
+.toast { position: absolute; z-index: 6; left: 50%; transform: translateX(-50%); background: var(--panel); border: 2px solid #6a4a1a; border-radius: 14px; padding: 8px 14px; font-weight: 800; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+.toast.on { opacity: 1; }
+.app-hint { text-align: center; color: var(--soft); font-size: 13px; margin: 12px; }
+</style>
+</head>
+<body>
+<header><a href="./">‹ Arcade</a><h1>🐝 Hive</h1><span style="width:80px"></span></header>
+<p class="intro">Your bees fly to the flowers, bring back nectar and fill the hives. Click a hive to collect the honey, then grow your meadow.</p>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="bar"><span class="pill">🍯 <span id="honey">0</span> <span id="rate"></span></span><button id="shopBtn" title="Shop">🛒</button><button id="setBtn" title="Settings">⚙</button></div>
+  <div class="panel" id="shop" hidden></div>
+  <div class="panel" id="set" hidden></div>
+  <div class="toast" id="toast"></div>
+</div>
+<p class="app-hint" id="appHint">In the Arcade Windows app, press <b>🐝 Bees</b> in the menu bar to put this meadow on your real desktop.</p>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const OVERLAY = /overlay=1/.test(location.search), DESK = window.pocketDesktop;
+if (OVERLAY) document.body.classList.add('overlay');
+if (DESK) $('appHint').innerHTML = 'Press <b>🐝 Bees</b> in the menu bar to put this meadow on your real desktop.';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : Math.floor(n).toLocaleString();
+
+// ---------------------------------------------------------------- save
+const KEY = 'pocketArcade.bees.v1';
+let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } })();
+if (!S) S = { honey: 0, total: 0, bees: 3, plots: 1, hives: [{ stored: 0 }], flowers: [{ slot: 0, t: 'daisy' }, { slot: 2, t: 'daisy' }, { slot: 4, t: 'daisy' }], up: {}, side: 'left', sound: true, last: Date.now(), bought: {} };
+S.up = S.up || {}; S.bought = S.bought || {};
+const save = () => { S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+
+// ---------------------------------------------------------------- the meadow
+const PLOT = 260, MAXPLOTS = 6, SLOTS = 6;
+const FLOWERS = {
+  daisy: { n: 'Daisy', ic: '🌼', nectar: 1, cost: 12 },
+  clover: { n: 'Clover', ic: '🍀', nectar: 1.4, cost: 60 },
+  lavender: { n: 'Lavender', ic: '💜', nectar: 1.9, cost: 220 },
+  sunflower: { n: 'Sunflower', ic: '🌻', nectar: 2.6, cost: 700 },
+  cherry: { n: 'Cherry blossom', ic: '🌸', nectar: 3.6, cost: 2400 },
+};
+const FORDER = ['daisy', 'clover', 'lavender', 'sunflower', 'cherry'];
+const landW = () => S.plots * PLOT + 24;
+const hiveX = i => 12 + i * PLOT + 52;
+const slotX = s => 12 + Math.floor(s / SLOTS) * PLOT + 122 + (s % SLOTS) * 22;
+const beeCap = () => S.hives.length * 6 + (S.up.hive || 0) * S.hives.length * 2;
+const hiveCap = () => Math.round(40 * (1 + 0.6 * (S.up.hive || 0)));
+const speed = () => 70 * (1 + 0.2 * (S.up.wings || 0)) * (night() ? 0.6 : 1);
+const carry = () => 1 + 0.5 * (S.up.basket || 0);
+const night = () => { const h = new Date().getHours(); return h >= 20 || h < 6; };
+// rough honey per second, for the counter and for time away
+function rate() {
+  if (!S.flowers.length) return 0;
+  const avgN = S.flowers.reduce((a, f) => a + FLOWERS[f.t].nectar, 0) / S.flowers.length, dist = 2 * 140, trip = dist / speed() + 1.3 + 0.8;
+  return S.bees * avgN * carry() / trip;
+}
+
+// ---------------------------------------------------------------- view
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, SC = 1, OX = 0, GY = 0;   // canvas size, scale, where the land starts, ground line
+function layout() {
+  const r = $('wrap').getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  SC = Math.min(OVERLAY ? 1.3 : 1.6, (W - 20) / landW());
+  const lw = landW() * SC; OX = S.side === 'right' && OVERLAY ? W - lw - 8 : OVERLAY ? 8 : (W - lw) / 2;
+  GY = H - (OVERLAY ? 4 : 26);
+  const bar = $('bar'), hiveTop = 30 + (1 + Math.min(3, S.up.hive || 0)) * 17 + 12;
+  if (OVERLAY) {   // on the desktop: the bar sits just above the hives, panels open above it
+    const bt = GY - hiveTop * SC - 44; bar.style.left = (OX + 6) + 'px'; bar.style.top = bt + 'px';
+    for (const p of [$('shop'), $('set')]) { p.style.left = clamp(OX + 6, 6, W - 340) + 'px'; p.style.top = ''; p.style.bottom = (H - bt + 6) + 'px'; p.style.maxHeight = Math.max(120, bt - 10) + 'px'; }
+  } else {         // on the page: bar in the top corner of the sky, panels under it
+    bar.style.left = '12px'; bar.style.top = '12px';
+    for (const p of [$('shop'), $('set')]) { p.style.left = '12px'; p.style.bottom = ''; p.style.top = '56px'; p.style.maxHeight = (H - 70) + 'px'; }
+  }
+}
+// world (land px, y up from the ground) -> screen
+const X = x => OX + x * SC, Y = y => GY - y * SC;
+
+// ---------------------------------------------------------------- bees
+let BEES = [];
+function syncBees() {
+  while (BEES.length < S.bees) { const h = BEES.length % S.hives.length; BEES.push({ h, st: 'rest', t: Math.random() * 2, x: hiveX(h), y: 26, fx: 0, fy: 0, f: null, load: 0, ph: Math.random() * 6 }); }
+  BEES.length = S.bees; BEES.forEach((b, i) => { if (b.h >= S.hives.length) b.h = i % S.hives.length; });
+}
+function pickFlower() { const f = S.flowers[Math.floor(Math.random() * S.flowers.length)]; return f; }
+function stepBee(b, dt) {
+  const hx = hiveX(b.h), hy = 26;
+  b.ph += dt * 30;
+  if (b.st === 'rest') { b.t -= dt; b.x = hx; b.y = hy; if (b.t <= 0) { const f = pickFlower(); if (!f) { b.t = 2; return; } b.f = f; b.st = 'out'; b.sx = hx; b.sy = hy; b.tx = slotX(f.slot) + rnd(-3, 3); b.ty = flowerTop(f.t); b.k = 0; b.arc = rnd(30, 70); } return; }
+  if (b.st === 'out' || b.st === 'back') {
+    const d = Math.hypot(b.tx - b.sx, b.ty - b.sy) + b.arc; b.k += speed() * dt / d;
+    const k = Math.min(1, b.k); b.x = b.sx + (b.tx - b.sx) * k + Math.sin(b.ph * 0.15) * 2; b.y = b.sy + (b.ty - b.sy) * k + Math.sin(k * Math.PI) * b.arc + Math.sin(b.ph * 0.21) * 1.5;
+    b.dir = b.tx >= b.sx ? 1 : -1;
+    if (b.k >= 1) {
+      if (b.st === 'out') { b.st = 'gather'; b.t = 1.3; }
+      else { const hv = S.hives[b.h], cap = hiveCap(); if (hv.stored < cap) { hv.stored = Math.min(cap, hv.stored + b.load); b.load = 0; } b.st = 'rest'; b.t = hv.stored >= cap ? 3 : 0.8; }
+    }
+    return;
+  }
+  if (b.st === 'gather') { b.t -= dt; b.x = b.tx + Math.sin(b.ph * 0.3) * 2; b.y = b.ty + 2 + Math.sin(b.ph * 0.4) * 1.5; if (b.t <= 0) { b.load = FLOWERS[b.f.t].nectar * carry(); b.st = 'back'; b.sx = b.x; b.sy = b.y; b.tx = hx; b.ty = 26; b.k = 0; b.arc = rnd(25, 60); } }
+}
+const flowerTop = t => ({ daisy: 30, clover: 27, lavender: 40, sunflower: 62, cherry: 92 })[t] || 30;
+
+// ---------------------------------------------------------------- drawing
+function drawGround() {
+  const lw = landW(), x0 = X(0), x1 = X(lw), gh = 30 * SC;
+  ctx.save();
+  // soil
+  ctx.fillStyle = night() ? '#3a2614' : '#6b4424'; ctx.beginPath(); ctx.roundRect(x0, Y(14), x1 - x0, 14 * SC + 4, [0, 0, 10 * SC, 10 * SC]); ctx.fill();
+  // grass with a bumpy top
+  const g = ctx.createLinearGradient(0, Y(30), 0, Y(10)); g.addColorStop(0, night() ? '#2f6a34' : '#6cc24a'); g.addColorStop(1, night() ? '#1e4a24' : '#3f9a34');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0, Y(10)); ctx.lineTo(x0, Y(22));
+  for (let x = 0; x <= lw; x += 14) ctx.quadraticCurveTo(X(x + 7), Y(30 + Math.sin(x * 0.7) * 3), X(Math.min(lw, x + 14)), Y(24 + Math.sin(x) * 2));
+  ctx.lineTo(x1, Y(10)); ctx.closePath(); ctx.fill();
+  // blades
+  ctx.strokeStyle = night() ? 'rgba(120,200,120,.35)' : 'rgba(200,255,150,.6)'; ctx.lineWidth = Math.max(1, SC); ctx.beginPath();
+  for (let x = 6; x < lw; x += 9) { const h = 5 + (x * 7 % 5); ctx.moveTo(X(x), Y(22)); ctx.lineTo(X(x + 2 + Math.sin(T + x) * 1.5), Y(22 + h)); } ctx.stroke();
+  // plot fence posts between plots
+  ctx.fillStyle = '#8a5a2e'; for (let p = 1; p < S.plots; p++) { const x = 12 + p * PLOT - 6; ctx.fillRect(X(x), Y(44), 4 * SC, 22 * SC); ctx.fillRect(X(x - 10), Y(38), 24 * SC, 3 * SC); }
+  ctx.restore();
+}
+function drawFlower(f) {
+  const x = slotX(f.slot), sw = Math.sin(T * 1.6 + f.slot) * 2, top = flowerTop(f.t);
+  ctx.save(); ctx.lineCap = 'round';
+  if (f.t === 'cherry') {
+    ctx.strokeStyle = '#6a3a1e'; ctx.lineWidth = 6 * SC; ctx.beginPath(); ctx.moveTo(X(x), Y(20)); ctx.quadraticCurveTo(X(x - 4), Y(55), X(x + sw * 0.3), Y(70)); ctx.stroke();
+    for (const [dx, dy, r] of [[-12, 76, 16], [10, 80, 15], [0, 92, 16], [-18, 92, 11], [18, 94, 11]]) { ctx.fillStyle = '#f7a8c8'; ctx.beginPath(); ctx.arc(X(x + dx + sw * 0.4), Y(dy), r * SC, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#ffd6e6'; for (let i = 0; i < 10; i++) { ctx.beginPath(); ctx.arc(X(x - 16 + (i * 7) % 34 + sw * 0.4), Y(74 + (i * 11) % 26), 2.5 * SC, 0, 7); ctx.fill(); }
+    ctx.restore(); return;
+  }
+  ctx.strokeStyle = '#3c8a2e'; ctx.lineWidth = 2.2 * SC; ctx.beginPath(); ctx.moveTo(X(x), Y(20)); ctx.quadraticCurveTo(X(x + sw * 0.5), Y((20 + top) / 2), X(x + sw), Y(top)); ctx.stroke();
+  ctx.fillStyle = '#4a9a34'; ctx.beginPath(); ctx.ellipse(X(x + 4), Y(28), 5 * SC, 2.2 * SC, -0.5, 0, 7); ctx.fill();
+  const cx = X(x + sw), cy = Y(top);
+  if (f.t === 'daisy') { ctx.fillStyle = '#fff'; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.ellipse(cx + Math.cos(a) * 4.5 * SC, cy + Math.sin(a) * 4.5 * SC, 3.2 * SC, 1.6 * SC, a, 0, 7); ctx.fill(); } ctx.fillStyle = '#ffc93c'; ctx.beginPath(); ctx.arc(cx, cy, 2.6 * SC, 0, 7); ctx.fill(); }
+  else if (f.t === 'clover') { ctx.fillStyle = '#4a9a34'; for (const a of [-2.2, -0.9]) { ctx.beginPath(); ctx.ellipse(cx + Math.cos(a) * 5 * SC, Y(24), 3.2 * SC, 2.2 * SC, a, 0, 7); ctx.fill(); } ctx.fillStyle = '#ff8fb8'; for (let i = 0; i < 11; i++) { ctx.beginPath(); ctx.arc(cx + Math.cos(i * 2.4) * 3.4 * SC, cy + Math.sin(i * 2.4) * 3.4 * SC, 2.6 * SC, 0, 7); ctx.fill(); } ctx.fillStyle = '#ffd0e2'; ctx.beginPath(); ctx.arc(cx - SC, cy - SC, 1.6 * SC, 0, 7); ctx.fill(); }
+  else if (f.t === 'lavender') { ctx.fillStyle = '#a77be0'; for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.ellipse(cx + (i % 2 ? 1.6 : -1.6) * SC, cy + i * 2.6 * SC, 2.2 * SC, 1.6 * SC, 0, 0, 7); ctx.fill(); } }
+  else if (f.t === 'sunflower') { ctx.fillStyle = '#ffcc1a'; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; ctx.beginPath(); ctx.ellipse(cx + Math.cos(a) * 7 * SC, cy + Math.sin(a) * 7 * SC, 4.5 * SC, 2 * SC, a, 0, 7); ctx.fill(); } ctx.fillStyle = '#6a3a12'; ctx.beginPath(); ctx.arc(cx, cy, 4.8 * SC, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+function drawHive(i) {
+  const hv = S.hives[i], x = hiveX(i), lvl = 1 + Math.min(3, S.up.hive || 0), full = hv.stored >= hiveCap(), hov = HOVER && HOVER.k === 'hive' && HOVER.i === i;
+  ctx.save();
+  // stand
+  ctx.fillStyle = '#5a3a1e'; ctx.fillRect(X(x - 26), Y(26), 6 * SC, 8 * SC); ctx.fillRect(X(x + 20), Y(26), 6 * SC, 8 * SC); ctx.fillRect(X(x - 28), Y(30), 56 * SC, 5 * SC);
+  // stacked boxes, one more per hive upgrade
+  for (let k = 0; k < lvl; k++) { const y0 = 30 + k * 17;
+    ctx.fillStyle = k % 2 ? '#f2c45a' : '#f7d27a'; ctx.strokeStyle = '#9a6a1e'; ctx.lineWidth = 1.5 * SC; ctx.beginPath(); ctx.roundRect(X(x - 24), Y(y0 + 17), 48 * SC, 17 * SC, 2 * SC); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(154,106,30,.5)'; ctx.beginPath(); ctx.moveTo(X(x - 20), Y(y0 + 8.5)); ctx.lineTo(X(x + 20), Y(y0 + 8.5)); ctx.stroke(); }
+  const top = 30 + lvl * 17;
+  // roof
+  ctx.fillStyle = '#e9e2d4'; ctx.strokeStyle = '#8a8070'; ctx.beginPath(); ctx.moveTo(X(x - 29), Y(top)); ctx.lineTo(X(x - 22), Y(top + 8)); ctx.lineTo(X(x + 22), Y(top + 8)); ctx.lineTo(X(x + 29), Y(top)); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // entrance
+  ctx.fillStyle = '#2a1a08'; ctx.fillRect(X(x - 10), Y(33.5), 20 * SC, 3 * SC);
+  // honey gauge
+  const k = hv.stored / hiveCap(); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.roundRect(X(x + 30), Y(top + 4), 6 * SC, (top - 30) * SC, 3 * SC); ctx.fill();
+  ctx.fillStyle = full ? '#ffb000' : '#ffc93c'; const gh = (top - 34) * k; ctx.beginPath(); ctx.roundRect(X(x + 31), Y(32 + gh), 4 * SC, gh * SC, 2 * SC); ctx.fill();
+  if (full) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(T * 5); ctx.fillStyle = '#ffd34d'; ctx.font = `900 ${Math.round(13 * SC)}px Nunito, sans-serif`; ctx.textAlign = 'center'; ctx.fillText('FULL – click!', X(x), Y(top + 14)); ctx.globalAlpha = 1; }
+  if (hov) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.roundRect(X(x - 32), Y(top + 10), 72 * SC, (top - 16) * SC, 6 * SC); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(12 * SC)}px Nunito, sans-serif`; ctx.textAlign = 'center'; ctx.fillText(`🍯 ${Math.floor(hv.stored)} / ${hiveCap()}`, X(x), Y(top + 24)); }
+  ctx.restore();
+}
+function drawBee(b, gold) {
+  const x = X(b.x), y = Y(b.y), s = (gold ? 1.6 : 1) * SC, dir = b.dir || 1, flap = Math.sin(b.ph) * 0.5 + 0.5;
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(-1 * s, -4.2 * s, 3.2 * s, (1.2 + flap * 1.6) * s, -0.4, 0, 7); ctx.ellipse(1.6 * s, -4 * s, 2.6 * s, (1 + flap * 1.3) * s, 0.3, 0, 7); ctx.fill();
+  ctx.fillStyle = gold ? '#ffd34d' : '#ffc21a'; ctx.beginPath(); ctx.ellipse(0, 0, 5 * s, 3.4 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1e1a14'; ctx.fillRect(-1.6 * s, -3.2 * s, 1.5 * s, 6.4 * s); ctx.fillRect(1.2 * s, -3.1 * s, 1.4 * s, 6.2 * s);
+  ctx.beginPath(); ctx.arc(4.4 * s, -0.4 * s, 2 * s, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(-5 * s, 0); ctx.lineTo(-7 * s, 0.5 * s); ctx.lineTo(-5 * s, 1 * s); ctx.fill();
+  if (b.load) { ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(-1 * s, 3.4 * s, 1.4 * s, 0, 7); ctx.arc(1.6 * s, 3.4 * s, 1.4 * s, 0, 7); ctx.fill(); }
+  if (gold) { ctx.globalAlpha = 0.5; ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 9 * s, 0, 7); ctx.stroke(); }
+  ctx.restore();
+}
+function drawWasp(w) {
+  const x = X(w.x), y = Y(w.y), s = 1.4 * SC, flap = Math.sin(T * 40) * 0.5 + 0.5;
+  ctx.save(); ctx.translate(x, y); ctx.scale(w.dir || 1, 1);
+  ctx.fillStyle = 'rgba(220,230,255,.7)'; ctx.beginPath(); ctx.ellipse(0, -5 * s, 4 * s, (1.2 + flap * 1.6) * s, -0.3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd400'; ctx.beginPath(); ctx.ellipse(-2 * s, 0, 5.5 * s, 2.6 * s, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(4 * s, -0.5 * s, 2.8 * s, 2.2 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#111'; for (const k of [-4.5, -2, 0.5]) ctx.fillRect(k * s, -2.4 * s, 1.3 * s, 4.8 * s); ctx.beginPath(); ctx.moveTo(-7.5 * s, 0); ctx.lineTo(-10 * s, 0.6 * s); ctx.lineTo(-7.5 * s, 1.2 * s); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#ff5a4a'; ctx.font = `900 ${Math.round(12 * SC)}px Nunito, sans-serif`; ctx.textAlign = 'center'; ctx.fillText('SWAT!', x, y - 16 * SC);
+}
+let FIRE = Array.from({ length: 14 }, () => ({ x: Math.random(), y: Math.random(), p: Math.random() * 6 }));
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (!OVERLAY) { const g = ctx.createLinearGradient(0, 0, 0, H); if (night()) { g.addColorStop(0, '#0e1430'); g.addColorStop(1, '#2a2a5a'); } else { g.addColorStop(0, '#7cc6ff'); g.addColorStop(1, '#d8f0ff'); } ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (!night()) { ctx.fillStyle = 'rgba(255,255,255,.85)'; for (const [cx, cy, r] of [[0.15, 0.2, 26], [0.2, 0.22, 20], [0.7, 0.14, 30], [0.76, 0.16, 22]]) { ctx.beginPath(); ctx.arc(((cx + T * 0.004) % 1.2 - 0.1) * W, cy * H, r, 0, 7); ctx.fill(); } }
+    else { ctx.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { ctx.globalAlpha = 0.4 + 0.4 * Math.sin(T + i); ctx.fillRect((i * 97 % 100) / 100 * W, (i * 53 % 60) / 100 * H, 1.5, 1.5); } ctx.globalAlpha = 1; } }
+  // land shadow so it reads on any desktop
+  if (OVERLAY) { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(X(landW() / 2), Y(6), landW() / 2 * SC, 10 * SC, 0, 0, 7); ctx.fill(); }
+  drawGround();
+  S.hives.forEach((h, i) => drawHive(i));
+  S.flowers.forEach(drawFlower);
+  for (const b of BEES) if (b.st !== 'rest') drawBee(b);
+  if (GOLD) drawBee(GOLD, true);
+  if (WASP) drawWasp(WASP);
+  if (night()) { for (const f of FIRE) { const x = X(f.x * landW()), y = Y(20 + f.y * 90 + Math.sin(T + f.p) * 8); ctx.globalAlpha = 0.4 + 0.6 * Math.max(0, Math.sin(T * 2 + f.p)); ctx.fillStyle = '#eaff7a'; ctx.beginPath(); ctx.arc(x + Math.sin(T * 0.7 + f.p) * 6, y, 2, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
+}
+
+// ---------------------------------------------------------------- events: golden bee, wasp
+let GOLD = null, WASP = null, nextGold = 240 + Math.random() * 240, nextWasp = 360 + Math.random() * 300, keeperT = 0, queenT = 0;
+function events(dt) {
+  nextGold -= dt; nextWasp -= dt;
+  if (nextGold <= 0 && !GOLD) { nextGold = 240 + Math.random() * 300; GOLD = { x: -20, y: 60 + Math.random() * 50, ph: 0, dir: 1, life: 0 }; }
+  if (GOLD) { GOLD.life += dt; GOLD.ph += dt * 30; GOLD.x += 32 * dt; GOLD.y += Math.sin(GOLD.life * 2) * 0.4; if (GOLD.x > landW() + 30) GOLD = null; }
+  if (nextWasp <= 0 && !WASP && S.total > 60) { nextWasp = 360 + Math.random() * 360; const h = Math.floor(Math.random() * S.hives.length); WASP = { h, x: landW() + 20, y: 90, t: 0, dir: -1 }; }
+  if (WASP) { WASP.t += dt; const tx = hiveX(WASP.h) + 10, ty = 70; WASP.x += (tx - WASP.x) * Math.min(1, dt * 0.8); WASP.y = ty + Math.sin(WASP.t * 3) * 6;
+    if (WASP.t > 12) { const hv = S.hives[WASP.h], took = Math.floor(hv.stored * 0.3); hv.stored -= took; toast(took ? `A wasp stole ${took} honey!` : 'The wasp flew off'); WASP = null; } }
+  if (S.up.keeper) { keeperT += dt; if (keeperT > 20) { keeperT = 0; let got = 0; S.hives.forEach(h => { got += h.stored; h.stored = 0; }); if (got) addHoney(got); } }
+  if (S.up.queen) { queenT += dt; if (queenT > 120) { queenT = 0; if (S.bees < beeCap()) { S.bees++; syncBees(); toast('The queen raised a new bee 🐝'); } } }
+}
+
+// ---------------------------------------------------------------- honey, toasts, sounds
+function addHoney(n, at) { S.honey += n; S.total += n; if (at) floatText('+' + fmt(n) + ' 🍯', at[0], at[1]); refresh(); save(); }
+function floatText(t, x, y) { const d = document.createElement('div'); d.className = 'float'; d.textContent = t; d.style.left = (x - 30) + 'px'; d.style.top = (y - 20) + 'px'; $('wrap').append(d); requestAnimationFrame(() => { d.style.transform = 'translateY(-40px)'; d.style.opacity = '0'; }); setTimeout(() => d.remove(), 1200); }
+let toastT = 0; function toast(m) { const t = $('toast'); t.textContent = m; t.style.top = Math.max(6, GY - 230 * SC) + 'px'; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2800); }
+let AC = null; function blip(f = 660, d = 0.08) { if (!S.sound) return; try { AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = 'triangle'; g.gain.value = 0.05; g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + d); } catch (e) { } }
+function refresh() { $('honey').textContent = fmt(S.honey); $('rate').textContent = `· ${rate().toFixed(1)}/s`; if (!$('shop').hidden) renderShop(); }
+
+// ---------------------------------------------------------------- shop
+let tab = 'bees';
+const price = { bee: () => Math.round(8 * Math.pow(1.13, S.bees - 3)), hive: () => Math.round(150 * Math.pow(3, S.hives.length - 1)), plot: () => Math.round(500 * Math.pow(4, S.plots - 1)),
+  wings: () => Math.round(150 * Math.pow(2.3, S.up.wings || 0)), basket: () => Math.round(250 * Math.pow(2.6, S.up.basket || 0)), hiveup: () => Math.round(200 * Math.pow(2.5, S.up.hive || 0)),
+  flower: t => Math.round(FLOWERS[t].cost * Math.pow(1.18, S.flowers.filter(f => f.t === t).length)) };
+function renderShop() {
+  const p = $('shop'), H2 = (ic, n, d, cost, can, act, done) => `<div class="item"><span class="ic">${ic}</span><span class="tx"><b>${n}</b><small>${d}</small></span>${done ? `<button disabled>${done}</button>` : `<button data-a="${act}" ${S.honey >= cost && can ? '' : 'disabled'}>🍯 ${fmt(cost)}</button>`}</div>`;
+  let h = `<h3>Shop <button data-a="close">✕</button></h3><div class="tabs">${[['bees', 'Bees'], ['flowers', 'Flowers'], ['land', 'Land'], ['up', 'Upgrades']].map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  if (tab === 'bees') {
+    h += H2('🐝', 'Worker bee', `${S.bees} / ${beeCap()} bees`, price.bee(), S.bees < beeCap(), 'bee', S.bees >= beeCap() ? 'Hives full' : '');
+    h += H2('🏠', 'New hive', `Room for 6 more bees · ${S.hives.length} / ${S.plots} (one per plot)`, price.hive(), S.hives.length < S.plots, 'hive', S.hives.length >= S.plots ? 'Need more land' : '');
+  } else if (tab === 'flowers') {
+    const free = S.plots * SLOTS - S.flowers.length;
+    h += `<small style="display:block;color:var(--soft);margin:0 4px 6px">${free ? free + ' empty spots' : 'Meadow full: new flowers replace the weakest'}</small>`;
+    for (const t of FORDER) { const f = FLOWERS[t]; h += H2(f.ic, f.n, `${f.nectar}× nectar · ${S.flowers.filter(x => x.t === t).length} planted`, price.flower(t), free > 0 || S.flowers.some(x => FLOWERS[x.t].nectar < f.nectar), 'fl:' + t); }
+  } else if (tab === 'land') {
+    h += H2('🌱', 'Next plot of land', S.plots >= MAXPLOTS ? 'All the land is yours' : `Plot ${S.plots + 1} of ${MAXPLOTS}: room for a hive and 6 flowers`, price.plot(), S.plots < MAXPLOTS, 'plot', S.plots >= MAXPLOTS ? 'Maxed' : '');
+    h += `<div class="item"><span class="ic">🎟</span><span class="tx"><b>Sell honey to the arcade</b><small>500 honey → 10 arcade tickets (for cues & more)</small></span><button data-a="sell" ${S.honey >= 500 && window.Arcade ? '' : 'disabled'}>🍯 500</button></div>`;
+  } else {
+    h += H2('💨', 'Faster wings', `Level ${S.up.wings || 0} / 5 · +20% flying speed`, price.wings(), (S.up.wings || 0) < 5, 'wings', (S.up.wings || 0) >= 5 ? 'Maxed' : '');
+    h += H2('🧺', 'Bigger baskets', `Level ${S.up.basket || 0} / 5 · +50% nectar per trip`, price.basket(), (S.up.basket || 0) < 5, 'basket', (S.up.basket || 0) >= 5 ? 'Maxed' : '');
+    h += H2('📦', 'Bigger hives', `Level ${S.up.hive || 0} / 5 · more honey per hive, +2 bees each`, price.hiveup(), (S.up.hive || 0) < 5, 'hiveup', (S.up.hive || 0) >= 5 ? 'Maxed' : '');
+    h += H2('🧑‍🌾', 'Beekeeper', 'Collects all the honey every 20 seconds', 1500, !S.up.keeper, 'keeper', S.up.keeper ? 'Hired' : '');
+    h += H2('👑', 'Queen bee', 'Raises a free bee every 2 minutes', 3000, !S.up.queen, 'queen', S.up.queen ? 'Crowned' : '');
+  }
+  p.innerHTML = h;
+}
+function buy(a) {
+  const pay = c => { if (S.honey < c) return false; S.honey -= c; blip(880); return true; };
+  if (a === 'bee' && S.bees < beeCap() && pay(price.bee())) { S.bees++; syncBees(); }
+  else if (a === 'hive' && S.hives.length < S.plots && pay(price.hive())) { S.hives.push({ stored: 0 }); syncBees(); }
+  else if (a === 'plot' && S.plots < MAXPLOTS && pay(price.plot())) { S.plots++; layout(); resizeOverlay(); toast('More land! 🌱'); }
+  else if (a === 'wings' && pay(price.wings())) S.up.wings = (S.up.wings || 0) + 1;
+  else if (a === 'basket' && pay(price.basket())) S.up.basket = (S.up.basket || 0) + 1;
+  else if (a === 'hiveup' && pay(price.hiveup())) { S.up.hive = (S.up.hive || 0) + 1; layout(); }
+  else if (a === 'keeper' && !S.up.keeper && pay(1500)) S.up.keeper = 1;
+  else if (a === 'queen' && !S.up.queen && pay(3000)) S.up.queen = 1;
+  else if (a === 'sell' && window.Arcade && S.honey >= 500) { S.honey -= 500; Arcade.addTickets(10); toast('+10 arcade tickets 🎟'); blip(990); }
+  else if (a.startsWith('fl:')) { const t = a.slice(3), used = new Set(S.flowers.map(f => f.slot)); let slot = -1;
+    for (let s = 0; s < S.plots * SLOTS; s++) if (!used.has(s)) { slot = s; break; }
+    if (slot < 0) { const weak = S.flowers.slice().sort((p, q) => FLOWERS[p.t].nectar - FLOWERS[q.t].nectar)[0]; if (!weak || FLOWERS[weak.t].nectar >= FLOWERS[t].nectar) return; if (!pay(price.flower(t))) return; weak.t = t; }
+    else { if (!pay(price.flower(t))) return; S.flowers.push({ slot, t }); } }
+  refresh(); save();
+}
+$('shop').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tab) { tab = b.dataset.tab; renderShop(); return; } if (b.dataset.a === 'close') { $('shop').hidden = true; return; } if (b.dataset.a) buy(b.dataset.a); });
+$('shopBtn').onclick = () => { $('set').hidden = true; $('shop').hidden = !$('shop').hidden; renderShop(); };
+function renderSet() {
+  $('set').innerHTML = `<h3>Settings <button data-s="close">✕</button></h3>
+    ${OVERLAY ? `<small style="color:var(--soft);display:block;margin:0 4px">Corner</small><div class="row"><button data-s="left" class="${S.side !== 'right' ? 'on' : ''}">Bottom left</button><button data-s="right" class="${S.side === 'right' ? 'on' : ''}">Bottom right</button></div>` : ''}
+    <div class="row"><button data-s="sound" class="${S.sound ? 'on' : ''}">Sound ${S.sound ? 'on' : 'off'}</button></div>
+    <small style="display:block;color:var(--soft);margin:4px">Honey made so far: ${fmt(S.total)} · Bees work at half speed at night.</small>
+    ${OVERLAY ? `<div class="row"><button data-s="hide">Put the bees away</button></div>` : ''}`;
+}
+$('setBtn').onclick = () => { $('shop').hidden = true; $('set').hidden = !$('set').hidden; renderSet(); };
+$('set').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.s;
+  if (k === 'close') $('set').hidden = true; else if (k === 'left' || k === 'right') { S.side = k; save(); layout(); renderSet(); } else if (k === 'sound') { S.sound = !S.sound; save(); renderSet(); } else if (k === 'hide' && DESK && DESK.beesClose) DESK.beesClose(); });
+
+// ---------------------------------------------------------------- clicking things in the meadow
+let HOVER = null;
+function hitTest(sx, sy) {
+  if (GOLD && Math.hypot(sx - X(GOLD.x), sy - Y(GOLD.y)) < 18) return { k: 'gold' };
+  if (WASP && Math.hypot(sx - X(WASP.x), sy - Y(WASP.y)) < 20) return { k: 'wasp' };
+  for (let i = 0; i < S.hives.length; i++) { const x = hiveX(i), top = 30 + (1 + Math.min(3, S.up.hive || 0)) * 17 + 10; if (sx > X(x - 30) && sx < X(x + 40) && sy > Y(top) && sy < Y(20)) return { k: 'hive', i }; }
+  return null;
+}
+$('wrap').addEventListener('pointermove', e => { const r = $('wrap').getBoundingClientRect(); HOVER = hitTest(e.clientX - r.left, e.clientY - r.top); cv.style.cursor = HOVER ? 'pointer' : 'default'; clickable(e); });
+cv.addEventListener('pointerdown', e => {
+  const r = $('wrap').getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, h = hitTest(sx, sy); if (!h) return;
+  if (h.k === 'hive') { const hv = S.hives[h.i]; if (hv.stored >= 1) { const n = Math.floor(hv.stored); hv.stored -= n; addHoney(n, [sx, sy]); blip(700 + Math.min(500, n * 4)); } }
+  else if (h.k === 'gold') { const n = Math.max(30, Math.round(rate() * 90)); GOLD = null; addHoney(n, [sx, sy]); toast('Golden bee! ✨'); blip(1200, 0.2); }
+  else if (h.k === 'wasp') { WASP = null; addHoney(15, [sx, sy]); toast('Swatted! 🪰'); blip(300, 0.12); }
+});
+
+// ---------------------------------------------------------------- on the real desktop: only the meadow and its buttons catch the mouse
+let clickOn = null;
+function clickable(e) {
+  if (!OVERLAY || !DESK || !DESK.beesClickable) return;
+  const r = $('wrap').getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+  const inEl = el => { if (el.hidden) return false; const q = el.getBoundingClientRect(); return e.clientX >= q.left - 4 && e.clientX <= q.right + 4 && e.clientY >= q.top - 4 && e.clientY <= q.bottom + 4; };
+  const on = !!(hitTest(sx, sy) || inEl($('bar')) || inEl($('shop')) || inEl($('set')) || (sx > X(0) && sx < X(landW()) && sy > Y(32) && sy < H));
+  if (on !== clickOn) { clickOn = on; DESK.beesClickable(on); }
+}
+function resizeOverlay() { if (OVERLAY && DESK && DESK.beesWidth) DESK.beesWidth(Math.ceil(landW() + 360)); }
+
+// ---------------------------------------------------------------- time away
+(() => {
+  const away = clamp((Date.now() - (S.last || Date.now())) / 1000, 0, 8 * 3600);
+  if (away < 30) return;
+  let made = rate() * away;
+  if (S.up.keeper) { made *= 0.8; addHoney(Math.floor(made)); }
+  else { let left = made; S.hives.forEach(h => { const add = Math.min(hiveCap() - h.stored, left / S.hives.length * 1.0); h.stored += Math.max(0, add); }); made = Math.min(made, S.hives.length * hiveCap()); }
+  setTimeout(() => toast(`While you were away the bees made ${fmt(made)} honey 🍯`), 600);
+})();
+
+// ---------------------------------------------------------------- loop
+let T = 0, last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt;
+  for (const b of BEES) stepBee(b, dt);
+  events(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+syncBees(); layout(); refresh(); resizeOverlay();
+new ResizeObserver(layout).observe($('wrap'));
+setInterval(() => { save(); refresh(); }, 5000);
+window.addEventListener('beforeunload', save);
+requestAnimationFrame(loop);
+window.__bees = { S, BEES, rate, buy, get GOLD() { return GOLD; }, set GOLD(v) { GOLD = v; }, get WASP() { return WASP; }, events };
+</script>
+</body>
+</html>

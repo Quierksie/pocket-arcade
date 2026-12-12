@@ -468,6 +468,14 @@ a.cab { color: inherit; text-decoration: none; box-sizing: border-box; }
           <span class="chip play">PLAY</span><span class="best" id="cab-chess-best"></span>
         </div>
       </a>
+      <a class="cab" style="--c:#e9a81c" data-tag="Idle bees, real honey" id="cab-bees" href="./bees.html">
+        <canvas width="16" height="16" id="thumb-bees"></canvas>
+        <div>
+          <h2>HIVE</h2>
+          <p>Keep bees, grow a meadow and collect the honey. In the Windows app it can live on your real desktop.</p>
+          <span class="chip play">PLAY</span><span class="best" id="cab-bees-best"></span>
+        </div>
+      </a>
       <a class="cab" style="--c:#2a9d5c" data-tag="Stripes or solids with a friend" id="cab-pool" href="./8ball.html">
         <canvas width="16" height="16" id="thumb-pool"></canvas>
         <div>
@@ -2118,6 +2126,8 @@ function gameStats() {
   const mmss = t => t ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '–';
   if (sw) played++;
   let pool = {}; try { pool = JSON.parse(localStorage.getItem('pocketArcade.8ball.v1') || '{}') || {}; } catch (e) { }
+  const bees = (() => { try { return JSON.parse(localStorage.getItem('pocketArcade.bees.v1')); } catch (e) { return null; } })();
+  out.push({ id: 'bees', name: 'HIVE', href: './bees.html', thumb: 'thumb-bees', rows: bees ? [['Honey made', fmt(Math.floor(bees.total || 0))], ['Bees', bees.bees]] : null });
   out.push({ id: 'pool', name: '8 BALL', href: './8ball.html', thumb: 'thumb-pool', rows: pool.games ? [['Games played', fmt(pool.games)]] : null });
   out.push({ id: 'sudoku', name: 'SUDOKU', href: './sudoku.html', thumb: 'thumb-sudoku', rows: sw ? [['Solved', sw], ...['easy', 'medium', 'hard', 'expert'].map(k => [k[0].toUpperCase() + k.slice(1), `${(sud.wins || {})[k] || 0} · best ${mmss((sud.best || {})[k])}`])] : null });
   // Card Shop
@@ -2200,6 +2210,7 @@ window.addEventListener('pagehide', save);
   drawMap($('thumb-sudoku').getContext('2d'), ['1111111111111111', '1222222222222221', '1233343334333321', '1235343335333321', '1233343334353321', '1244444444444421', '1233343534333321', '1233343334335321', '1253343334333321', '1244444444444421', '1233353334333321', '1233343334353321', '1233343354333321', '1222222222222221', '1111111111111111', '1111111111111111'], { 1: '#151a2e', 2: '#8a92c4', 3: '#1f2540', 4: '#8a92c4', 5: '#7fb8ff' });
   try { const t = JSON.parse(localStorage.getItem('pocketArcade.sudoku.v1') || '{}'); const w = Object.values(t.wins || {}).reduce((a, b) => a + b, 0); if (w) $('cab-sudoku-best').textContent = `${w} solved`; } catch (e) {}
   drawMap($('thumb-chess').getContext('2d'), ['1122112OO1221122', '112211OKKO221122', '22112OKKKKO12211', '22112OOKKOO12211', '1122OKKKKKKO1122', '112OKKKKKKKKO122', '221OKKKKKKKKO211', '2211OKKKKKKO2211', '11221OKKKKO21122', '11221OKKKKO21122', '2211OKKKKKKO2211', '221OKKKKKKKKO211', '11OKKKKKKKKKKO22', '11OKKKKKKKKKKO22', '221OOOOOOOOOO211', '2211221122112211'], { 1: '#ebecd0', 2: '#779556', K: '#fafaf7', O: '#1c1b19' });
+  drawMap($('thumb-bees').getContext('2d'), ['3333333333333333', '3333WW33WW333333', '333WWWW3WWWW3333', '3333WWWWWWW33333', '333333YYYKY33333', '3333YKYKYKKY3333', '333YYKYKYKYKY333', '333YYKYKYKYKY333', '3333YKYKYKYY3333', '33333YYYYYY33333', '3333333K33333333', '3333333333333333', '1111111111111111', '1G1G11G11G1G11G1', '2222222222222222', '2222222222222222'], { 3: '#7cc6ff', W: '#f4f8ff', Y: '#ffc21a', K: '#1e1a14', 1: '#6cc24a', G: '#ffd34d', 2: '#6b4424' });
   drawMap($('thumb-pool').getContext('2d'), ['1111111111111111', '11111BBBBBB11111', '111BBBBBBBBBB111', '11BBSBBBBBBBBB11', '11BSSBBWWWBBBB11', '1BBSBBWKKKWBBBB1', '1BBBBWWKWKWWBBB1', '1BBBBWWKKKWWBBB1', '1BBBBWWKWKWWBBB1', '1BBBBBWKKKWBBBB1', '11BBBBBWWWBBBB11', '11BBBBBBBBBBBB11', '111BBBBBBBBBB111', '11111BBBBBB11111', '1112222222222111', '1111111111111111'], { 1: '#1f7a4a', 2: '#155635', B: '#151517', W: '#f4f2ea', K: '#151517', S: '#6a6a70' });
   try { const t = JSON.parse(localStorage.getItem('pocketArcade.chess.v1') || '{}'); if (t.games || Object.keys(t.rec || {}).length) { const w = Object.values(t.rec || {}).reduce((a, r) => a + r.w, 0); $('cab-chess-best').textContent = `Rating ${Math.round(t.rating || 150)}` + (w ? ` · ${w} wins` : ''); } } catch (e) {}
   drawMap($('coinIco').getContext('2d'), ICONS.coin.map, ICONS.coin.pal);

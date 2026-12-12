@@ -18,3 +18,4 @@ Local: `npm install`, then `npm start` to try it, `npm run dist` to build.
 
 - v1.2.2: ⟳ Reload in the menu bar (also F5): clears the offline copy and reloads the newest version of the site; saves and sign-in are kept.
 - v1.2.3: "Restart to update" reopens the app after installing (clean quit before the installer runs, plus a hidden PowerShell helper that starts Arcade if the installer didn't).
+- v1.2.4: 🐝 Bees in the menu bar: opens Hive as a transparent, always-on-top meadow along the bottom of the screen (clicks pass through except on the meadow). Remembers if it was open. The bees can stay out when the main window is closed; opening Arcade again brings the window back.
