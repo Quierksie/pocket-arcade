@@ -301,7 +301,7 @@ const TB = {
   paper: { n: 'Notebook', pal: [[240, 190, 40], [40, 90, 200], [220, 50, 50], [120, 60, 170], [240, 120, 30], [30, 150, 80], [130, 40, 40]], e: [40, 40, 50], cue: [250, 250, 242], wh: [250, 250, 240], fin: 'matte', mo: 'grid', mc: [140, 180, 230] },
   icecream: { n: 'Ice Cream', pal: [[250, 230, 160], [160, 210, 240], [250, 160, 180], [200, 170, 230], [250, 190, 130], [170, 230, 190], [150, 100, 80]], e: [96, 58, 42], cue: [255, 250, 240], wh: [255, 248, 236], fin: 'gloss', mo: 'sprinkles' },
   midnight: { n: 'Midnight', pal: [[230, 190, 80], [60, 100, 220], [210, 60, 80], [130, 80, 210], [230, 120, 50], [40, 160, 120], [150, 40, 70]], e: [16, 18, 36], cue: [225, 230, 250], wh: [215, 222, 245], fin: 'gloss', mo: 'stars', mc: [255, 240, 180] },
-  vampire: { n: 'Vampire', pal: [[220, 180, 90], [70, 70, 150], [210, 20, 40], [120, 40, 120], [210, 90, 40], [50, 120, 70], [130, 10, 25]], e: [16, 10, 12], cue: [240, 230, 230], wh: [235, 225, 225], fin: 'gloss', mo: 'bats', mc: [30, 10, 14] },
+  vampire: { n: 'Vampire', pal: [[200, 190, 150], [70, 70, 150], [190, 18, 36], [110, 40, 110], [190, 90, 50], [50, 110, 70], [110, 10, 24]], e: [14, 10, 10], cue: [228, 232, 240], wh: [214, 220, 230], fin: 'metal', mo: 'bats', mc: [30, 10, 14] },
   matrix: { n: 'Matrix', pal: [[200, 255, 120], [60, 220, 255], [255, 90, 90], [200, 120, 255], [255, 170, 60], [60, 255, 140], [255, 80, 170]], e: [170, 255, 170], cue: [210, 255, 210], fin: 'glow', mo: 'grid' },
   synthwave: { n: 'Synthwave', pal: [[255, 220, 90], [80, 200, 255], [255, 70, 140], [190, 90, 255], [255, 140, 60], [60, 255, 200], [255, 100, 220]], e: [235, 210, 255], cue: [190, 235, 255], fin: 'glow', mo: 'grid' },
   ocean: { n: 'Ocean', pal: [[255, 220, 120], [40, 120, 200], [255, 120, 110], [130, 110, 210], [255, 160, 80], [40, 180, 160], [160, 70, 90]], e: [12, 42, 72], cue: [240, 252, 255], wh: [235, 250, 255], fin: 'gloss', mo: 'bubbles', mc: [220, 245, 255] },
@@ -763,11 +763,13 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 let VIEW = { S: 100, ox: 0, oy: 0, port: false, dpr: 1, w: 0, h: 0 };
 let tableCanvas = null;
 const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'], black: ['#3a3a42', '#2c2c33', '#1f1f25'], pink: ['#e88ab4', '#d6739f', '#bd5f89'], orange: ['#ef8c3c', '#db7a2e', '#c06724'], gray: ['#8a929c', '#77808a', '#646c76'], yellow: ['#e8c54a', '#d4b03a', '#b8952c'] };
+const TPAD = { vampire: [0.012, 0.09] };
+const tpad = st => TPAD[st || SV.style] || [0, 0];
 function layout() {
   const st = $('stage').getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1);
   VIEW.dpr = dpr; VIEW.w = st.width; VIEW.h = st.height;
   cv.width = Math.round(st.width * dpr); cv.height = Math.round(st.height * dpr);
-  const TL = L + 2 * BORDER, TW = W + 2 * BORDER;
+  const [pdx, pdy] = tpad(), TL = L + 2 * BORDER + 2 * pdx, TW = W + 2 * BORDER + 2 * pdy;
   const port = st.height > st.width * 1.05;
   VIEW.port = port;
   // controls get their own columns so nothing ever overlaps:
@@ -780,7 +782,7 @@ function layout() {
   const left = port ? gap + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2;
   const top = (st.height - th) / 2;
   VIEW.box = { left, top, w: tw, h: th };
-  VIEW.ox = left + BORDER * S; VIEW.oy = top + BORDER * S;   // screen point of table (0,0)
+  VIEW.ox = left + (BORDER + (port ? pdy : pdx)) * S; VIEW.oy = top + (BORDER + (port ? pdx : pdy)) * S;   // screen point of table (0,0)
   const pw = $('power'), fn = $('fine'), sb = $('spinBtn'), SPIN_H = 52 + 18, LABEL = 22;
   const place = (el, x, y, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (h != null) el.style.height = h + 'px'; };
   if (port) {
@@ -1195,32 +1197,33 @@ Object.assign(TABLE_X, {
       scatter(x, 70, 23, (px, py, r) => { x.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.6})`; x.beginPath(); x.arc(px, py, 0.002 + r() * 0.003, 0, 7); x.fill(); }); },
     cush: ['#1b3c80', '#07112b'], nose: 'rgba(210,225,255,.7)', cap: (x, P, pr) => { const g = x.createRadialGradient(P.x - pr * .4, P.y - pr * .5, 0, P.x, P.y, pr + 0.026); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#aab6cf'); g.addColorStop(1, '#4a5570'); return g; }, hole: '#000', dots: '#dfe7ff' }),
   // a coffin: narrow head, wide shoulders, tapering foot; dark wood, brass fittings, tufted red velvet lining
-  vampire: () => { const B = BORDER, sx = -B + 0.25 * (L + 2 * B), hi = 0.076, fi = 0.079;
-    const outline = (x, ins) => { const e = ins || 0, pts = [[-B + e, -B + hi + e], [sx, -B + e], [L + B - e, -B + fi + e], [L + B - e, W + B - fi - e], [sx, W + B - e], [-B + e, W + B - hi - e]];
+  vampire: () => { const B = BORDER, [PX, PY] = TPAD.vampire, HX = -B - PX, FX = L + B + PX, sx = -B + 0.25 * (L + 2 * B), EY = -B + 0.012, SY = -B - PY;
+    const edgeY = t => t < sx ? EY + (SY - EY) * (t - HX) / (sx - HX) : SY + (EY - SY) * (t - sx) / (FX - sx);
+    const outline = (x, ins) => { const e = ins || 0, pts = [[HX + e, EY + e * 0.7], [sx, SY + e], [FX - e, EY + e * 0.7], [FX - e, W - EY - e * 0.7], [sx, W - SY - e], [HX + e, W - EY - e * 0.7]];
       x.beginPath(); x.moveTo((pts[0][0] + pts[5][0]) / 2, (pts[0][1] + pts[5][1]) / 2); for (let k = 0; k < 6; k++) { const a = pts[k], b2 = pts[(k + 1) % 6]; x.arcTo(a[0], a[1], b2[0], b2[1], 0.02); } x.closePath(); };
-    const brass = (x, x0, y0, x1, y1) => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#f6dc8a'); g.addColorStop(0.5, '#b8862e'); g.addColorStop(1, '#6a4a14'); return g; };
-    return themedTable({ outline, railDark: '#030102', rail: x => { const g = x.createLinearGradient(0, -B, 0, W + B); g.addColorStop(0, '#3a1a12'); g.addColorStop(0.5, '#1c0a07'); g.addColorStop(1, '#0c0403'); return g; },
-      railArt: x => { const r = seeded(23); x.lineWidth = 0.0025; for (let i = 0; i < 70; i++) { const y = -B + r() * (W + 2 * B); x.strokeStyle = `rgba(${r() < .5 ? '110,50,30' : '0,0,0'},${0.15 + r() * 0.25})`; x.beginPath(); x.moveTo(-B, y); for (let k = 0; k <= 20; k++) x.lineTo(-B + k * (L + 2 * B) / 20, y + Math.sin(k * 0.9 + i) * 0.006); x.stroke(); }
-        x.strokeStyle = brass(x, 0, -B, 0, W + B); x.lineWidth = 0.008; outline(x, 0.005); x.stroke(); x.strokeStyle = 'rgba(210,170,80,.5)'; x.lineWidth = 0.003; outline(x, 0.03); x.stroke();
-        // brass nails around the lid
-        x.fillStyle = brass(x, 0, -B, 0, -B + 0.02); for (let k = 0; k < 26; k++) { const t = k / 26 * (L + 2 * B) - B; if (t > -0.06 && t < 0.03 || t > L - 0.03 && t < L + 0.06 || Math.abs(t - L / 2) < 0.1) continue;
-          const yT = t < sx ? -B + hi * (1 - (t + B) / (sx + B)) : -B + fi * (t - sx) / (L + B - sx); for (const yy of [yT + 0.016, W - yT - 0.016]) { x.beginPath(); x.arc(t, yy, 0.0055, 0, 7); x.fill(); } }
+    const silver = (x, x0, y0, x1, y1) => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#b4bac4'); g.addColorStop(1, '#4a505a'); return g; };
+    return themedTable({ outline, railDark: '#030102', rail: x => { const g = x.createLinearGradient(0, -B, 0, W + B); g.addColorStop(0, '#2c140c'); g.addColorStop(0.5, '#160804'); g.addColorStop(1, '#070302'); return g; },
+      railArt: x => { const r = seeded(23); x.lineWidth = 0.0025; for (let i = 0; i < 130; i++) { const y = SY + r() * (W - 2 * SY); x.strokeStyle = `rgba(${r() < .55 ? '120,64,38' : '0,0,0'},${0.18 + r() * 0.3})`; x.beginPath(); x.moveTo(HX, y); for (let k = 0; k <= 20; k++) x.lineTo(HX + k * (FX - HX) / 20, y + Math.sin(k * 0.9 + i) * 0.006); x.stroke(); }
+        x.strokeStyle = silver(x, 0, -B, 0, W + B); x.lineWidth = 0.008; outline(x, 0.005); x.stroke(); x.strokeStyle = 'rgba(200,206,216,.5)'; x.lineWidth = 0.003; outline(x, 0.03); x.stroke();
+        // silver nails around the lid
+        x.fillStyle = silver(x, 0, -B, 0, -B + 0.02); for (let k = 1; k < 28; k++) { const t = HX + k / 28 * (FX - HX); if (t > -0.06 && t < 0.03 || t > L - 0.03 && t < L + 0.06 || Math.abs(t - L / 2) < 0.1) continue;
+          const yT = edgeY(t); for (const yy of [yT + 0.018, W - yT - 0.018]) { x.beginPath(); x.arc(t, yy, 0.0055, 0, 7); x.fill(); } }
         // silver cross on the head end
-        x.fillStyle = '#c8ccd4'; x.fillRect(-B + 0.025, W / 2 - 0.006, 0.075, 0.012); x.fillRect(-B + 0.045, W / 2 - 0.03, 0.012, 0.06); },
-      lip: 'rgba(255,200,120,.18)', cushBack: '#1a0204', felt: ['#a8121f', '#3a0307'],
+        x.fillStyle = silver(x, HX, W / 2 - 0.04, HX + 0.1, W / 2 + 0.04); x.fillRect(HX + 0.03, W / 2 - 0.007, 0.08, 0.014); x.fillRect(HX + 0.052, W / 2 - 0.034, 0.014, 0.068); },
+      lip: 'rgba(220,226,236,.22)', cushBack: '#0a0403', felt: ['#6a0a14', '#1c0206'],
       feltArt: x => { // tufted velvet: diamond quilting with a button at every crossing
         const st = 0.16; x.lineWidth = 0.006;
         for (let a = -W; a < L + W; a += st) { x.strokeStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.moveTo(a, -CUSH); x.lineTo(a + W + 2 * CUSH, W + CUSH); x.stroke(); x.beginPath(); x.moveTo(a, W + CUSH); x.lineTo(a + W + 2 * CUSH, -CUSH); x.stroke(); }
         for (let i = -1; i < L / st + 2; i++) for (let j = -1; j < W / (st / 2) + 2; j++) { const cx = (i + (j % 2) * 0.5) * st, cy = j * st / 2 - CUSH;
-          const g = x.createRadialGradient(cx, cy + st * 0.25, 0, cx, cy + st * 0.25, st * 0.4); g.addColorStop(0, 'rgba(255,120,130,.12)'); g.addColorStop(1, 'rgba(255,120,130,0)'); x.fillStyle = g; x.fillRect(cx - st / 2, cy, st, st / 2);
-          x.fillStyle = '#3a0208'; x.beginPath(); x.arc(cx, cy, 0.009, 0, 7); x.fill(); x.fillStyle = 'rgba(255,140,150,.35)'; x.beginPath(); x.arc(cx - 0.003, cy - 0.003, 0.0035, 0, 7); x.fill(); } },
-      cush: ['#7a0c18', '#200205'], nose: 'rgba(255,90,90,.5)', hole: '#000', dots: 'rgba(0,0,0,0)',
-      cap: () => '#1c0a07',
-      capArt: (x, P, pr) => { x.strokeStyle = brass(x, P.x - 0.06, P.y - 0.06, P.x + 0.06, P.y + 0.06); x.lineWidth = 0.007; x.beginPath(); x.arc(P.x, P.y, pr + 0.006, 0, 7); x.stroke(); },
-      topArt: x => { // brass coffin handles on both long sides
-        for (const hx of [0.37, 1.63]) for (const [yy, s2] of [[-CUSH - RAIL * 0.42, -1], [W + CUSH + RAIL * 0.42, 1]]) {
-          x.fillStyle = brass(x, hx, yy - 0.02, hx, yy + 0.02); for (const mx of [hx - 0.085, hx + 0.085]) { x.beginPath(); x.roundRect(mx - 0.016, yy - 0.012, 0.032, 0.024, 0.006); x.fill(); }
-          x.strokeStyle = brass(x, hx, yy - 0.01, hx, yy + 0.02); x.lineWidth = 0.011; x.lineCap = 'round'; x.beginPath(); x.moveTo(hx - 0.085, yy); x.quadraticCurveTo(hx, yy + s2 * 0.026, hx + 0.085, yy); x.stroke(); } } }); },
+          const g = x.createRadialGradient(cx, cy + st * 0.25, 0, cx, cy + st * 0.25, st * 0.4); g.addColorStop(0, 'rgba(255,120,130,.08)'); g.addColorStop(1, 'rgba(255,120,130,0)'); x.fillStyle = g; x.fillRect(cx - st / 2, cy, st, st / 2);
+          x.fillStyle = '#c8ced8'; x.beginPath(); x.arc(cx, cy, 0.008, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.8)'; x.beginPath(); x.arc(cx - 0.003, cy - 0.003, 0.0035, 0, 7); x.fill(); } },
+      cush: ['#3a1a10', '#0c0503'], nose: 'rgba(210,216,226,.55)', hole: '#000', dots: 'rgba(0,0,0,0)',
+      cap: () => '#160804',
+      capArt: (x, P, pr) => { x.strokeStyle = silver(x, P.x - 0.06, P.y - 0.06, P.x + 0.06, P.y + 0.06); x.lineWidth = 0.007; x.beginPath(); x.arc(P.x, P.y, pr + 0.006, 0, 7); x.stroke(); },
+      topArt: x => { // silver coffin handles on both long sides
+        for (const hx of [0.37, 1.63]) for (const [yy, s2] of [[edgeY(hx) + 0.034, -1], [W - edgeY(hx) - 0.034, 1]]) {
+          x.fillStyle = silver(x, hx, yy - 0.02, hx, yy + 0.02); for (const mx of [hx - 0.085, hx + 0.085]) { x.beginPath(); x.roundRect(mx - 0.016, yy - 0.012, 0.032, 0.024, 0.006); x.fill(); }
+          x.strokeStyle = silver(x, hx, yy - 0.01, hx, yy + 0.02); x.lineWidth = 0.011; x.lineCap = 'round'; x.beginPath(); x.moveTo(hx - 0.085, yy); x.quadraticCurveTo(hx, yy + s2 * 0.026, hx + 0.085, yy); x.stroke(); } } }); },
   matrix: () => themedTable({ railDark: '#000', rail: vGrad('#0b140d', '#020503'),
     railArt: x => { x.fillStyle = 'rgba(60,255,120,.45)'; x.font = '0.02px monospace'; x.textAlign = 'center'; railScatter(x, 120, 9, (px, py, r) => x.fillText(r() < .5 ? '0' : '1', px, py)); },
     lip: 'rgba(60,255,120,.4)', cushBack: '#010402', felt: ['#0e3018', '#020904'],
@@ -2251,7 +2254,7 @@ $('setBtn').onclick = () => {
     if (t.dataset.a === 'cust') { ov.remove(); openCustomize(); return; }
     if (t.dataset.g) SV.guide = t.dataset.g;
     if (t.dataset.tm != null) { SV.timer = +t.dataset.tm; if (G) { G.clock = performance.now(); G.clockUsed = 0; renderHud(); } }
-    if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } if (SV.balls === 'match') drawIcon($('heroBall'), 8); }
+    if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; if (G) layout(); if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } if (SV.balls === 'match') drawIcon($('heroBall'), 8); }
     if (t.dataset.bs) { SV.balls = t.dataset.bs; if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } drawIcon($('heroBall'), 8); }
     if (t.dataset.f) { SV.felt = t.dataset.f; tableCanvas = null; }
     if (t.dataset.s) { SV.sound = t.dataset.s === '1'; $('sndBtn').classList.toggle('off', !SV.sound); }
@@ -2267,8 +2270,8 @@ const PREV = {};
 function previewTable(style) {
   const k = 't' + style + SV.felt + SV.balls; if (PREV[k]) return PREV[k];
   const saveV = { ...VIEW }, saveS = SV.style;
-  const w = 240, h = 136, TLn = L + 2 * BORDER, TWn = W + 2 * BORDER, S2 = Math.min((w - 8) / TLn, (h - 8) / TWn);
-  Object.assign(VIEW, { S: S2, port: false, dpr: 1, w, h, cw: w, ch: h, ox: (w - TLn * S2) / 2 + BORDER * S2, oy: (h - TWn * S2) / 2 + BORDER * S2 });
+  const [pdx, pdy] = tpad(style), w = 240, h = 136, TLn = L + 2 * BORDER + 2 * pdx, TWn = W + 2 * BORDER + 2 * pdy, S2 = Math.min((w - 8) / TLn, (h - 8) / TWn);
+  Object.assign(VIEW, { S: S2, port: false, dpr: 1, w, h, cw: w, ch: h, ox: (w - TLn * S2) / 2 + (BORDER + pdx) * S2, oy: (h - TWn * S2) / 2 + (BORDER + pdy) * S2 });
   SV.style = style;
   let url = '';
   try {
@@ -2382,6 +2385,7 @@ function openCustomize(tab) {
     if (t.dataset.k) {
       SV[t.dataset.k] = t.dataset.v; save();
       if (t.dataset.k === 'style' || t.dataset.k === 'felt') tableCanvas = null;
+      if (t.dataset.k === 'style' && G) layout();
       if (t.dataset.k === 'style' && SV.balls === 'match') { if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } drawIcon($('heroBall'), 8); }
       if (t.dataset.k === 'felt') for (const key of Object.keys(PREV)) if (key[0] === 't') delete PREV[key];
       if (t.dataset.k === 'balls') { if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } drawIcon($('heroBall'), 8); }
