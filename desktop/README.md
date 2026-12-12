@@ -15,3 +15,5 @@ The app itself is installed with `Arcade-Setup-<version>.exe` and updates itself
 
 Build: GitHub Actions builds `PocketArcade.exe` and publishes a release whenever anything in `desktop/` changes (bump `version` in package.json for a new release) (see `.github/workflows/desktop.yml`) and attaches it to a release.
 Local: `npm install`, then `npm start` to try it, `npm run dist` to build.
+
+- v1.2.2: ⟳ Reload in the menu bar (also F5): clears the offline copy and reloads the newest version of the site; saves and sign-in are kept.

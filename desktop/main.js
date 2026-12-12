@@ -183,6 +183,12 @@ function restartToUpdate() { if (updReady && canUpdate()) { saveState(); setImme
 // ---------- pin, title, sizes, menu ----------
 function setPin(on) { win.setAlwaysOnTop(on, 'floating'); buildMenu(); refreshTitle(); saveState(); }
 const togglePin = () => setPin(!win.isAlwaysOnTop());
+// reload with the newest version of the site: drop the offline copy (cache + service worker), keep saves (localStorage, sign-in)
+async function freshReload() {
+  try { await wc.session.clearStorageData({ storages: ['cachestorage', 'serviceworkers'] }); } catch (e) { }
+  try { await wc.session.clearCache(); } catch (e) { }
+  wc.reloadIgnoringCache();
+}
 function refreshTitle() { if (win && !win.isDestroyed()) win.setTitle('Arcade'); } // always the same name
 function resizeTo(k) {
   if (mode) leaveCompact();
@@ -199,7 +205,7 @@ function onKey(e, input) {
   if (input.type !== 'keyDown') return;
   if (input.key === 'Escape' && mode === 'crop') { e.preventDefault(); leaveCompact(); return; }
   if (input.key === 'F11' && !mode) { e.preventDefault(); win.setFullScreen(!win.isFullScreen()); return; }
-  if (input.key === 'F5') { e.preventDefault(); wc.reload(); return; }
+  if (input.key === 'F5') { e.preventDefault(); freshReload(); return; }
   if (input.alt && input.key === 'ArrowLeft') { e.preventDefault(); if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); return; }
   const f = (input.control || input.meta) && !input.alt && SHORTCUTS[input.key.toLowerCase()];
   if (f) { e.preventDefault(); f(); }
@@ -211,13 +217,14 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(updReady ? [{ label: '⬆ Restart to update', click: restartToUpdate }] : []),
     { label: pinned ? '📌 Unpin' : '📌 Pin on top', click: togglePin },
+    { label: '⟳ Reload', click: freshReload },
     { label: mode === 'crop' ? '✂ Uncrop' : '✂ Crop', click: toggleCrop },
     { label: 'Go', submenu: [
       { label: 'Chess', ...k('CmdOrCtrl+1'), click: go('chess.html') },
       { label: 'Arcade home', ...k('CmdOrCtrl+2'), click: go('') },
       { type: 'separator' },
       { label: 'Back', ...k('Alt+Left'), click: () => wc.navigationHistory.canGoBack() && wc.navigationHistory.goBack() },
-      { label: 'Reload', ...k('F5'), click: () => wc.reload() },
+      { label: 'Reload', ...k('F5'), click: freshReload },
     ] },
     { label: 'Window', submenu: [
       { label: 'Pin on top', type: 'checkbox', checked: pinned, ...k('CmdOrCtrl+T'), click: togglePin },
