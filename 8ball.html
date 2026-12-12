@@ -878,6 +878,8 @@ let tableCanvas = null, tcM = null;
 const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'], black: ['#3a3a42', '#2c2c33', '#1f1f25'], pink: ['#e88ab4', '#d6739f', '#bd5f89'], orange: ['#ef8c3c', '#db7a2e', '#c06724'], gray: ['#8a929c', '#77808a', '#646c76'], yellow: ['#e8c54a', '#d4b03a', '#b8952c'] };
 const TPAD = { vampire: [0.3, 0.44, 0.17] };   // extra room: head end, foot end, each side
 const tpad = st => TPAD[st || SV.style] || [0, 0, 0];
+// how far the turnable camera leans: 0 = looking straight down at the table (both sides look the same), 1 = the old angled look
+const isoTilt = () => clamp(SV.tilt == null ? 0 : +SV.tilt || 0, 0, 1);
 const isMini = () => !FLOAT && ((innerWidth < 470 && innerHeight < 720) || innerHeight < 330 || innerWidth < 330);
 function layout() {
   document.body.classList.toggle('mini', isMini());
@@ -901,7 +903,7 @@ function layout() {
   const A = VIEW.area = { port, desk, col, gap, aw, ah, sh: st.height, areaL: (port || mini || desk ? gap : col + gap * 2) + OX, oy: OY };
   if (VIEW.iso) {
     // angled camera: one fixed size that fits the table at every turn, so turning never zooms in and out
-    const k = port ? 0.62 : ISO_K, hz = Math.sqrt(1 - k * k), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy], Cx = (xs[0] + xs[1]) / 2, Cy = W / 2;
+    const k = 1 - isoTilt() * (1 - (port ? 0.62 : ISO_K)), hz = Math.sqrt(Math.max(0, 1 - k * k)), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy], Cx = (xs[0] + xs[1]) / 2, Cy = W / 2;
     let bwM = 0, bhM = 0;
     for (let i = 0; i < 48; i++) { const yw = i * Math.PI / 24, c = Math.cos(yw), sn = Math.sin(yw); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (const X of xs) for (const Y of ys) { const px = c * (X - Cx) - sn * (Y - Cy), py = k * (sn * (X - Cx) + c * (Y - Cy)); x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
@@ -1022,8 +1024,11 @@ function buildIsoTex() {
   for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K; rx.beginPath(); rx.arc(ox + P.x * texS, oy + P.y * texS, pr * texS, 0, 7); rx.fill(); }
   rx.globalCompositeOperation = 'source-over';
   const fx = full.getContext('2d'); fx.fillStyle = '#020203';
+  // where a pocket bites into the cloth, put cloth back: the hole is drawn once, at the top of the rail, so nothing pokes out below it
+  const fd = fx.getImageData(0, 0, w, h).data, px = (tx, ty) => { const i = (Math.round(oy + ty * texS) * w + Math.round(ox + tx * texS)) * 4; return `rgb(${fd[i]},${fd[i + 1]},${fd[i + 2]})`; };
   for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K; fx.beginPath(); fx.arc(ox + P.x * texS, oy + P.y * texS, pr * texS, 0, 7); fx.fill();
-    fx.save(); fx.beginPath(); fx.rect(ox, oy, L * texS, W * texS); fx.clip(); fx.beginPath(); fx.arc(ox + P.x * texS, oy + P.y * texS, (pr + 0.03) * texS, 0, 7); fx.fill(); fx.restore(); }
+    const ix = clamp(P.x, 0.03, L - 0.03) + (P.side ? 0.09 : 0), iy = P.y < W / 2 ? 0.07 : W - 0.07;
+    fx.save(); fx.beginPath(); fx.rect(ox, oy, L * texS, W * texS); fx.clip(); fx.fillStyle = px(clamp(ix, 0.03, L - 0.03), iy); fx.beginPath(); fx.arc(ox + P.x * texS, oy + P.y * texS, (pr + 0.004) * texS, 0, 7); fx.fill(); fx.restore(); fx.fillStyle = '#020203'; }
   const dark = (c, pct) => { const d = mk(), x = d.getContext('2d'); x.filter = `brightness(${pct}%)`; x.drawImage(c, 0, 0); return d; };
   const shadow = mk(), shx = shadow.getContext('2d'); shx.filter = `blur(${Math.round(texS * 0.03)}px) brightness(0)`; shx.drawImage(solid, 0, 0);
   isoTex = { key: SV.style + SV.felt, texS, ox, oy, full, side: dark(solid, 26), sideTop: dark(solid, 45), rail, wall: dark(rail, 38), wallTop: dark(rail, 60), shadow };
@@ -1040,17 +1045,15 @@ function drawIsoTable() {
     x.globalAlpha = 0.5; at(t.shadow, depth + 8); x.globalAlpha = 1;
     for (let o = depth; o > 1.5; o -= 1.5) at(t.side, o);                 // the table's outer sides
     at(t.sideTop, 1); at(t.full, 0);                                        // the top: cloth, pockets, rails
-    // pocket recesses: the far inside wall shows, the bottom is dark (seen from above at an angle)
-    const tt = (dy) => x.setTransform(M[0] * d, M[1] * d, M[2] * d, M[3] * d, M[4] * d, (M[5] + dy) * d), deep = VIEW.hz * 0.045 * VIEW.S;
-    for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K;
-      for (const pass of [0, 1]) {
-        x.save(); tt(0); x.beginPath();
-        if (pass === 0) { x.arc(P.x, P.y, pr, 0, 7); x.clip(); } else { x.rect(0, 0, L, W); x.clip(); x.beginPath(); x.arc(P.x, P.y, pr + 0.03, 0, 7); x.clip(); }
-        tt(0); const wg = x.createLinearGradient(P.x, P.y - pr, P.x, P.y + pr); wg.addColorStop(0, '#2a2a30'); wg.addColorStop(0.6, '#121215'); wg.addColorStop(1, '#060607'); x.fillStyle = wg; x.fillRect(P.x - 0.2, P.y - 0.2, 0.4, 0.4);
-        tt(deep); x.fillStyle = '#000'; x.beginPath(); x.arc(P.x, P.y, pr + (pass ? 0.03 : 0), 0, 7); x.fill();
-        x.restore(); } }
     for (let o = 1; o < railH; o += 1) at(o < railH - 2 ? t.wall : t.wallTop, -o);   // rails standing up off the cloth
     at(t.rail, -railH);
+    // the pocket openings, painted last as one clean hole: the opening in the rail top, joined straight down to the cloth
+    // (no jaw slot or step showing), lit a little on the far inside wall and black at the bottom
+    for (const P of POCKETS) {
+      const pr = (P.side ? 0.05 : 0.056) * K, [sx, sy] = T(P.x, P.y), ex = pr * Math.hypot(M[0], M[2]), ry = pr * Math.hypot(M[1], M[3]);
+      const paint = () => { x.setTransform(d, 0, 0, d, 0, 0); const g = x.createLinearGradient(0, sy - railH - ry, 0, sy + ry); g.addColorStop(0, '#2c2b31'); g.addColorStop(0.42, '#141417'); g.addColorStop(1, '#020203'); x.fillStyle = g; x.fillRect(sx - ex - ry - 4, sy - railH - ry * 2 - 4, (ex + ry) * 2 + 8, railH + ry * 4 + 8); };
+      x.save(); x.setTransform(M[0] * d, M[1] * d, M[2] * d, M[3] * d, M[4] * d, (M[5] - railH) * d); x.beginPath(); x.arc(P.x, P.y, pr, 0, 7); x.clip(); paint(); x.restore();
+    }
     isoCompKey = key;
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(isoComp, 0, 0);
@@ -2762,7 +2765,7 @@ function drawSpinMini() {
   x.fillStyle = '#d4262e'; x.beginPath(); x.arc(r + SPIN.x * r * 0.7, r - SPIN.y * r * 0.7, r * 0.17, 0, 7); x.fill();
 }
 $('spinBtn').onclick = () => {
-  if (!G || G.phase !== 'aim' || curBot()) return;
+  if (!G || G.phase !== 'aim' || curBot() || anyOv()) return;
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="card"><h3>Spin</h3><p>Tap where the cue hits the cue ball.<br>Top = follow through · bottom = screw back · sides = english off the cushions.</p><div class="spinpick"><canvas width="400" height="400"></canvas></div><div class="btns"><button class="btn alt" data-a="reset">Center</button><button class="btn" data-a="ok">Done</button></div></div>`;
   const c = ov.querySelector('canvas'), x = c.getContext('2d');
@@ -2820,11 +2823,20 @@ function showScreen(k) {
   if (k === 'menu') { renderMenu(); document.querySelectorAll('.ov').forEach(o => o.remove()); }
   if (FLOAT) floatScreen(k);
 }
-$('miniMenu').onclick = () => openPause();
+$('miniMenu').onclick = () => menuToggle();
 $('back').onclick = e => { if (!$('game').hidden) { e.preventDefault(); openPause(); } };
 let PAUSED = false;
+// only the end-of-game card may sit on top of another window
+const anyOv = () => !!document.querySelector('.ov');
+function closeTopOv() {
+  const ovs = document.querySelectorAll('.ov'); if (!ovs.length) return false;
+  const top = ovs[ovs.length - 1];
+  if (top.classList.contains('pmenu')) { top.remove(); PAUSED = false; } else if (!G || !G.over) top.remove();
+  return true;
+}
+function menuToggle() { if (closeTopOv()) return; if (G && !$('game').hidden) openPause(); else $('setBtn').click(); }
 function openPause() {
-  if (!G || document.querySelector('.ov.pmenu')) return;
+  if (!G || anyOv()) return;
   PAUSED = true; const ov = document.createElement('div'); ov.className = 'ov pmenu';
   const canForfeit = !G.over && (G.mode === 'pvp' || !curBot() || true);
   ov.innerHTML = `<div class="card"><h3>Paused</h3>
@@ -2855,10 +2867,10 @@ function openPause() {
   document.body.append(ov);
 }
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || $('game').hidden) return;
-  const ovs = document.querySelectorAll('.ov'); e.preventDefault();
-  if (ovs.length) { const top = ovs[ovs.length - 1]; if (top.classList.contains('pmenu')) { top.remove(); PAUSED = false; } else if (!G || !G.over) top.remove(); return; }
-  openPause();
+  if (e.key !== 'Escape') return;
+  if (closeTopOv()) { e.preventDefault(); return; }
+  if ($('game').hidden) return;
+  e.preventDefault(); openPause();
 });
 function confirmLeave() { return window.confirm('Leave this game?'); }
 function renderMenu() {
@@ -2880,6 +2892,7 @@ $('pvpGo').onclick = () => {
 };
 $('custBtn').onclick = () => openCustomize();
 $('rulesBtn').onclick = () => {
+  if (anyOv()) return;
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="card"><h3>How to play</h3><ul class="rules"><li><b>Aim:</b> drag anywhere on the table to turn the cue around the cue ball (drag far from it for fine control), or tap a spot to aim straight at it. Fine-tune with the ridged wheel, the mouse wheel or the arrow keys.</li><li><b>Shot timer:</b> take too long and it's a foul (change or turn it off in Settings).</li><li><b>Shoot:</b> drag the cue in the <b>Power</b> bar down and let go.</li><li><b>Spin:</b> the white ball button. Top spin follows through, bottom spin pulls back, side spin changes how it comes off cushions.</li><li>After the break, the first ball you sink decides if you're <b>solids</b> (1–7) or <b>stripes</b> (9–15).</li><li>Sink one of yours and you go again. Clear your group, then sink the <b>8</b> to win.</li><li><b>Fouls</b> give the other player <b>ball in hand</b> (drag the cue ball anywhere): sinking the cue ball, hitting nothing, hitting the wrong ball first, or no ball touching a cushion after the hit.</li><li>On the 8 you have to <b>call your pocket</b>: tap the pocket first. The 8 in any other pocket loses.</li><li>Sink the 8 early, or scratch while sinking it, and you lose.</li></ul><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Got it</button></div></div>`;
   ov.onclick = e => { if (e.target === ov || e.target.closest('[data-a]')) ov.remove(); };
@@ -2887,12 +2900,13 @@ $('rulesBtn').onclick = () => {
 };
 $('sndBtn').onclick = () => { SV.sound = !SV.sound; save(); $('sndBtn').classList.toggle('off', !SV.sound); if (SV.sound) sound('ball', 1.5); };
 $('setBtn').onclick = () => {
+  if (anyOv()) return;
   const ov = document.createElement('div'); ov.className = 'ov';
   const draw = () => {
     ov.innerHTML = `<div class="card"><h3>Settings</h3>
       <button class="rowbtn" data-a="cust" style="margin-top:12px">Customize table, balls, cue &amp; cloth<i>›</i></button>
       <div class="lbl">Shot timer</div><div class="seg">${[[0, 'Off'], [30, '30s'], [60, '60s']].map(([v, n]) => `<button data-tm="${v}" class="${SV.timer === v ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Top-down</button><button data-cam="iso" class="${SV.view === 'iso' ? 'on' : ''}">Angled</button></div>
+      <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Fixed</button><button data-cam="above" class="${SV.view === 'iso' && isoTilt() < 0.5 ? 'on' : ''}">From above ⟳</button><button data-cam="iso" class="${SV.view === 'iso' && isoTilt() >= 0.5 ? 'on' : ''}">Angled ⟳</button></div>
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide !== 'off' ? 'on' : ''}">Short</button><button data-g="off" class="${SV.guide === 'off' ? 'on' : ''}">Off</button></div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
       <div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
@@ -2903,7 +2917,7 @@ $('setBtn').onclick = () => {
     if (!t) return;
     if (t.dataset.a === 'cust') { ov.remove(); openCustomize(); return; }
     if (t.dataset.g) SV.guide = t.dataset.g;
-    if (t.dataset.cam) { SV.view = t.dataset.cam; layout(); }
+    if (t.dataset.cam) { const c = t.dataset.cam; SV.view = c === 'top' ? 'top' : 'iso'; if (c !== 'top') SV.tilt = c === 'iso' ? 1 : 0; VIEW.yaw = null; if (G) layout(); }
     if (t.dataset.tm != null) { SV.timer = +t.dataset.tm; if (G) { G.clock = performance.now(); G.clockUsed = 0; renderHud(); } }
     if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; if (G) layout(); if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } if (SV.balls === 'match') drawIcon($('heroBall'), 8); }
     if (t.dataset.bs) { SV.balls = t.dataset.bs; if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } drawIcon($('heroBall'), 8); }
@@ -2990,6 +3004,7 @@ function buyCue(id) {
   p.tickets -= item[3]; p.owned.push('cue_' + id); AR.saveProfile(p); return { ok: true };
 }
 function openCustomize(tab) {
+  if (anyOv()) return;
   const ov = document.createElement('div'); ov.className = 'ov';
   let cur = tab || 'table', pick = null, pickB = null;
   TRY_CUE = null;
@@ -3164,7 +3179,8 @@ function startMove(k, e, resize) {
 }
 function renderFPanel() {
   $('fpanel').innerHTML = `<b>SHOW</b>${FPIECES.map(([k, n]) => `<label><input type="checkbox" data-p="${k}" ${FS.off[k] ? '' : 'checked'}> ${n}</label>`).join('')}
-    <hr><label><input type="checkbox" data-v ${SV.view === 'iso' ? 'checked' : ''}> Angled 3D table</label>
+    <hr><label><input type="checkbox" data-v ${SV.view === 'iso' ? 'checked' : ''}> Turnable table ⟲ ⟳</label>
+    ${SV.view === 'iso' ? `<label style="display:block">Tilt <input type="range" data-tilt min="0" max="100" value="${Math.round(isoTilt() * 100)}" style="width:100%;height:auto"></label>` : ''}
     <button data-r>Reset positions</button>
     <small>Hold <b style="display:inline;font-size:inherit;letter-spacing:0;color:#f3e6cf">Alt</b> and drag the table or anything else to move it. Alt + scroll on the table resizes it.${FS.off.power ? '<br>⚠ With Power hidden you can\'t shoot.' : ''}</small>`;
 }
@@ -3187,7 +3203,7 @@ function floatInit() {
   bar.querySelector('.fgrip').addEventListener('pointerdown', e => startMove('bar', e));
   bar.addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b) return; const f = b.dataset.f;
-    if (f === 'menu') { if (G && !$('game').hidden) openPause(); else $('setBtn').click(); }
+    if (f === 'menu') menuToggle();
     else if (f === 'pieces') { pn.hidden = !pn.hidden; if (!pn.hidden) renderFPanel(); placeBar(); }
     else if (f === 'layer') { FS.layer = FS.layer === 'desk' ? 'top' : 'desk'; fsave(); floatLayerBtn(); if (window.pocketDesktop && pocketDesktop.floatLayer) pocketDesktop.floatLayer(FS.layer); else toast('This works in the Arcade app', ''); }
     else if (f === 'exit') floatExit();
@@ -3195,8 +3211,9 @@ function floatInit() {
   pn.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset.p) { if (t.checked) delete FS.off[t.dataset.p]; else FS.off[t.dataset.p] = 1; fsave(); if (G && !$('game').hidden) layout(); renderFPanel(); }
-    else if (t.hasAttribute('data-v')) { SV.view = t.checked ? 'iso' : 'top'; save(); VIEW.yaw = null; if (G && !$('game').hidden) layout(); }
+    else if (t.hasAttribute('data-v')) { SV.view = t.checked ? 'iso' : 'top'; save(); VIEW.yaw = null; if (G && !$('game').hidden) layout(); renderFPanel(); }
   });
+  pn.addEventListener('input', e => { if (!e.target.hasAttribute('data-tilt')) return; SV.tilt = +e.target.value / 100; if (G && !$('game').hidden) layout(); clearTimeout(window.__tiltT); window.__tiltT = setTimeout(save, 250); });
   pn.addEventListener('click', e => { if (e.target.closest('[data-r]')) { FS.pos = {}; delete FS.tbl; fsave(); if (G && !$('game').hidden) layout(); else { placeMenu(); placeBar(); } } });
   // hold Alt and left-drag anything (table, controls, toolbar) to move it; Alt + scroll on the table resizes it
   addEventListener('pointerdown', e => {
