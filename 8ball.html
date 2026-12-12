@@ -296,6 +296,10 @@ html.float #menu { position: fixed; z-index: 8; flex: none; width: min(500px, 94
 html.float .ov { background: transparent; pointer-events: none; }
 html.float .ov > * { pointer-events: auto; }
 html.float .power small, html.float .spin::after { color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.fmgrip { display: none; }
+html.float .fmgrip { display: flex; align-items: center; justify-content: center; gap: 8px; position: sticky; top: -8px; z-index: 2; margin: -8px -16px 4px; padding: 7px 0 6px; cursor: grab; touch-action: none; background: rgba(22,17,13,.98); border-radius: 22px 22px 0 0; color: #bba98e; font-size: 12px; font-weight: 900; letter-spacing: .12em; }
+html.float .fmgrip:active { cursor: grabbing; }
+html.float .fmgrip i { font-style: normal; font-size: 15px; letter-spacing: 0; opacity: .8; }
 .foff { display: none !important; }
 #fbar { position: fixed; z-index: 40; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(20,15,12,.92); border: 1px solid #5a4636; box-shadow: 0 8px 22px rgba(0,0,0,.45); font-size: 13px; font-weight: 800; color: #f3e6cf; }
 #fbar button { padding: 6px 9px; border-radius: 10px; background: rgba(255,255,255,.06); white-space: nowrap; }
@@ -3261,7 +3265,7 @@ function tryResume() {
   return true;
 }
 const FPIECES = [['hud', 'Player cards'], ['power', 'Power / strike'], ['spin', 'Spin'], ['fine', 'Fine aim wheel'], ['zoom', 'Zoom & fast-forward'], ['cam', 'Turn camera (3D)']];
-const fel = k => ({ hud: $('game').querySelector('.hud'), power: $('power'), spin: $('spinBtn'), fine: $('fine'), zoom: $('zoomBox'), cam: $('camRot'), bar: $('fbar') })[k];
+const fel = k => ({ menu: $('menu'), hud: $('game').querySelector('.hud'), power: $('power'), spin: $('spinBtn'), fine: $('fine'), zoom: $('zoomBox'), cam: $('camRot'), bar: $('fbar') })[k];
 let fHit = null, fDown = 0;
 // where the table goes (its box also holds the controls that haven't been moved on their own)
 function floatBox() {
@@ -3277,7 +3281,7 @@ function floatApply() {
   if (!FS.pos.hud) place(hud, A.left + (A.tw - hud.offsetWidth) / 2, Math.max(4, A.top - hud.offsetHeight - 6));
   const t = $('toast'); t.style.left = (A.left + A.tw / 2) + 'px'; t.style.top = (A.top + 8) + 'px';
   placeBar();
-  for (const [k, p] of Object.entries(FS.pos)) { const el = fel(k); if (el && k !== 'bar') place(el, clamp(p.x, 40 - el.offsetWidth, vw - 40), clamp(p.y, 0, vh - 30)); }
+  for (const [k, p] of Object.entries(FS.pos)) { const el = fel(k); if (el && k !== 'bar' && k !== 'menu') place(el, clamp(p.x, 40 - el.offsetWidth, vw - 40), clamp(p.y, 0, vh - 30)); }
   for (const [k] of FPIECES) { const el = fel(k); if (el) el.classList.toggle('foff', !!FS.off[k]); }
 }
 function placeBar() {
@@ -3290,8 +3294,9 @@ function placeBar() {
   const pn = $('fpanel'); if (!pn.hidden) { const r = bar.getBoundingClientRect(), up = r.top > vh / 2; place(pn, clamp(r.left, 4, vw - 244), up ? Math.max(4, r.top - pn.offsetHeight - 6) : r.bottom + 6); }
 }
 function placeMenu() {
-  const m = $('menu'), FB = floatBox(), w = m.offsetWidth, h = m.offsetHeight;
-  place(m, clamp(FB.x + (FB.w - w) / 2, 8, innerWidth - w - 8), clamp(FB.y + (FB.h - h) / 2, 8, innerHeight - h - 8));
+  const m = $('menu'), FB = floatBox(), w = m.offsetWidth, h = m.offsetHeight, p = FS.pos.menu;
+  if (p) place(m, clamp(p.x, 60 - w, innerWidth - 60), clamp(p.y, 0, innerHeight - 40));
+  else place(m, clamp(FB.x + (FB.w - w) / 2, 8, innerWidth - w - 8), clamp(FB.y + (FB.h - h) / 2, 8, innerHeight - h - 8));
 }
 function floatScreen(k) {
   if (k === 'menu') requestAnimationFrame(() => { placeMenu(); placeBar(); });
@@ -3342,7 +3347,7 @@ function startMove(k, e, resize) {
       if (resize) { const s = clamp(Math.max((A.tw + dx) / A.tw, (A.th + dy) / A.th), 0.3, 4); FS.tbl = { x: A.left - (A.left - FB.x) * s, y: A.top - (A.top - FB.y) * s, w: FB.w * s, h: FB.h * s }; }
       else FS.tbl = { ...FB, x: FB.x + dx, y: FB.y + dy };
       layout();
-    } else { FS.pos[k] = { x: r0.left + dx, y: r0.top + dy }; if (k === 'bar') placeBar(); else place(el, FS.pos[k].x, FS.pos[k].y); }
+    } else { FS.pos[k] = { x: r0.left + dx, y: r0.top + dy }; if (k === 'bar') placeBar(); else if (k === 'menu') { placeMenu(); if (!FS.pos.bar) placeBar(); } else place(el, FS.pos[k].x, FS.pos[k].y); }
   };
   const mv = ev => { if (ev.pointerId !== id) return; last = ev; if (!raf) raf = requestAnimationFrame(apply); };
   const up = ev => { if (ev.pointerId !== id) return; removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); if (raf) cancelAnimationFrame(raf); apply(); fsave(); };
@@ -3372,6 +3377,8 @@ function floatInit() {
   floatLayerBtn();
   if (window.pocketDesktop && pocketDesktop.floatLayer) pocketDesktop.floatLayer(FS.layer);
   bar.querySelector('.fgrip').addEventListener('pointerdown', e => startMove('bar', e));
+  const mg = document.createElement('div'); mg.className = 'fmgrip'; mg.title = 'Drag to move'; mg.innerHTML = '<i>⠿</i>8 BALL<i>⠿</i>';
+  $('menu').prepend(mg); mg.addEventListener('pointerdown', e => { if (e.button === 0) startMove('menu', e); });
   bar.addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b) return; const f = b.dataset.f;
     if (f === 'menu') menuToggle();
