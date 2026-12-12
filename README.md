@@ -175,6 +175,3 @@ Rated puzzles matched to your skill (Standard, Hard or Extra Hard), a daily puzz
 
 Tip: in Safari, tap Share → Add to Home Screen to play it like an app.
 
-## Hive (bees.html)
-- Idle beekeeping: bees fly hive → flower → hive with nectar; click a hive to collect honey; shop for bees, hives (one per plot), flowers (daisy → cherry blossom), land plots (up to 6), upgrades (wings, baskets, bigger hives, beekeeper auto-collect, queen). Golden bees and wasps to click. Night slows bees (real clock). Time away fills the hives (up to 8 h). 500 honey → 10 arcade tickets. Save key `pocketArcade.bees.v1`.
-- `?overlay=1`: transparent page for the Windows app's 🐝 Bees window (always on top, click-through; the page tells the app via `pocketDesktop.beesClickable(on)` when the mouse is over the meadow or its buttons).
