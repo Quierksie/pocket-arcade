@@ -3413,6 +3413,8 @@ function floatBox() {
 }
 function floatApply() {
   const A = VIEW.area, vw = innerWidth, vh = innerHeight, hud = fel('hud');
+  // the power bar and fine-aim wheel keep one size: resizing or zooming the table doesn't stretch them
+  $('power').style.height = '300px'; $('fine').style.height = '230px';
   hud.style.width = Math.round(clamp(A.tw * 0.9, 340, 640)) + 'px';
   if (!FS.pos.hud) place(hud, A.left + (A.tw - hud.offsetWidth) / 2, Math.max(4, A.top - hud.offsetHeight - 6));
   const t = $('toast'); t.style.left = (A.left + A.tw / 2) + 'px'; t.style.top = (A.top + 8) + 'px';
