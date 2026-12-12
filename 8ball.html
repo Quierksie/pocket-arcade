@@ -336,9 +336,9 @@ let SV = {};
 try { SV = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { SV = {}; }
 SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.view = SV.view === 'iso' ? 'iso' : 'top'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
 SV.games = SV.games || 0; if (SV.timer == null) SV.timer = 60; const TABLE_STYLES = [['bunny', 'Mochi Bunny'], ['panda', 'Sleepy Panda'], ['kitty', 'Kitty Café'], ['bear', 'Honey Bear'], ['toon', 'Cartoon'], ['pixel', 'Pixel'], ['royal', 'Royal'], ['ice', 'Ice'], ['candy', 'Candy'], ['beach', 'Beach'], ['sakura', 'Sakura'], ['sky', 'Sky'], ['lemon', 'Lemonade'], ['pastel', 'Pastel'], ['paper', 'Notebook'], ['icecream', 'Ice Cream'],
-  ['sigil', 'Sigil'], ['chromethorn', 'Chrome Thorn'], ['neonsigil', 'Neon Sigil'], ['bloodsigil', 'Blood Sigil'], ['pro', 'Pro'], ['neon', 'Neon'], ['space', 'Space'], ['lava', 'Lava'], ['gold', 'Gold'], ['midnight', 'Midnight'], ['vampire', 'Vampire'], ['matrix', 'Matrix'], ['synthwave', 'Synthwave'], ['ocean', 'Ocean'], ['jungle', 'Jungle'], ['carbon', 'Carbon'], ['holiday', 'Holiday']];
+  ['sigil', 'Sigil'], ['chromethorn', 'Chrome Thorn'], ['neonsigil', 'Neon Sigil'], ['bloodsigil', 'Blood Sigil'], ['inksigil', 'Ink Sigil'], ['watcher', 'The Watcher'], ['rorschach', 'Rorschach'], ['magentaink', 'Magenta Ink'], ['pro', 'Pro'], ['neon', 'Neon'], ['space', 'Space'], ['lava', 'Lava'], ['gold', 'Gold'], ['midnight', 'Midnight'], ['vampire', 'Vampire'], ['matrix', 'Matrix'], ['synthwave', 'Synthwave'], ['ocean', 'Ocean'], ['jungle', 'Jungle'], ['carbon', 'Carbon'], ['holiday', 'Holiday']];
 const COZY_TABLES = ['bunny', 'panda', 'kitty', 'bear'];
-const SIGIL_TABLES = ['sigil', 'chromethorn', 'neonsigil', 'bloodsigil'];
+const SIGIL_TABLES = ['sigil', 'chromethorn', 'neonsigil', 'bloodsigil', 'inksigil', 'watcher', 'rorschach', 'magentaink'];
 const LIGHT_TABLES = ['toon', 'pixel', 'royal', 'ice', 'candy', 'beach', 'sakura', 'sky', 'lemon', 'pastel', 'paper', 'icecream'];
 // ball sets that go with the themed tables. pal = colours for 1-7 (and 9-15), fin = finish, mo = little pattern that rolls with the ball
 const TB = {
@@ -368,6 +368,10 @@ const TB = {
   chromethorn: { n: 'Chrome Thorn', pal: [[240, 200, 80], [60, 120, 230], [230, 50, 60], [150, 80, 220], [250, 130, 40], [40, 170, 100], [160, 40, 60]], e: [20, 22, 26], cue: [230, 234, 240], wh: [215, 220, 228], fin: 'metal', mo: 'thorns', mc: [20, 20, 24] },
   neonsigil: { n: 'Neon Sigil', pal: [[255, 230, 90], [56, 246, 255], [255, 60, 120], [193, 60, 255], [255, 150, 60], [60, 255, 170], [255, 80, 220]], e: [230, 220, 255], cue: [200, 250, 255], fin: 'glow', mo: 'thorns' },
   bloodsigil: { n: 'Blood Sigil', pal: [[220, 190, 120], [80, 90, 170], [200, 20, 36], [120, 40, 110], [200, 90, 50], [60, 120, 80], [120, 10, 24]], e: [8, 4, 5], cue: [235, 226, 226], wh: [225, 215, 215], fin: 'gloss', mo: 'thorns', mc: [20, 2, 6] },
+  inksigil: { n: 'Ink Sigil', pal: [[230, 190, 70], [50, 90, 190], [200, 40, 40], [110, 50, 160], [220, 110, 40], [40, 130, 80], [120, 30, 40]], e: [18, 16, 14], cue: [240, 234, 222], wh: [238, 232, 220], fin: 'matte', mo: 'thorns', mc: [20, 18, 16] },
+  watcher: { n: 'The Watcher', pal: [[235, 200, 90], [70, 120, 230], [220, 50, 60], [150, 80, 220], [240, 130, 50], [40, 170, 110], [150, 40, 60]], e: [8, 8, 10], cue: [236, 240, 245], wh: [205, 210, 218], fin: 'gloss', mo: 'thorns', mc: [225, 230, 238] },
+  rorschach: { n: 'Rorschach', pal: [[230, 200, 110], [90, 110, 170], [190, 60, 60], [120, 80, 150], [210, 130, 70], [70, 140, 100], [130, 50, 60]], e: [10, 10, 12], cue: [225, 222, 215], wh: [210, 207, 200], fin: 'metal', mo: 'thorns', mc: [14, 14, 16] },
+  magentaink: { n: 'Magenta Ink', pal: [[245, 200, 70], [70, 120, 230], [226, 63, 120], [160, 70, 220], [245, 130, 60], [50, 170, 120], [180, 40, 120]], e: [20, 14, 20], cue: [248, 244, 248], wh: [246, 240, 246], fin: 'matte', mo: 'thorns', mc: [226, 63, 184] },
   gold: { n: 'Gold', pal: [[255, 200, 60], [50, 100, 210], [210, 40, 50], [130, 60, 180], [240, 130, 40], [30, 150, 90], [140, 30, 40]], e: [60, 44, 18], cue: [255, 246, 220], wh: [255, 236, 180], fin: 'metal' },
 };
 // table -> the ball set that goes with it (plain tables use the classic sets)
@@ -385,6 +389,7 @@ const CUE_SHOP = [
   ['gold', 'Solid Gold', 'legendary', 900], ['blood', 'Blood', 'legendary', 1000], ['ghost', 'Ghost', 'legendary', 1100], ['diamond', 'Diamond', 'legendary', 1200], ['dragon', 'Dragon', 'legendary', 1500],
   ['syringe', 'Syringe', 'epic', 500], ['bunnycue', 'Mochi Bunny', 'epic', 450], ['pandacue', 'Sleepy Panda', 'epic', 450], ['kittycue', 'Kitty Café', 'epic', 450], ['bearcue', 'Honey Bear', 'epic', 450],
   ['thornvine', 'Thornvine', 'epic', 550], ['bloodsigilcue', 'Blood Sigil', 'epic', 600], ['chromehalo', 'Chrome Halo', 'legendary', 1100], ['sigilblade', 'Sigil Blade', 'legendary', 1300], ['neonsigilcue', 'Neon Sigil', 'legendary', 1400], ['steelwings', 'Steel Wings', 'legendary', 1500],
+  ['moonthorn', 'Moon Thorn', 'epic', 650], ['blackwidow', 'Black Widow', 'legendary', 1200], ['cathedral', 'Cathedral', 'legendary', 1400], ['watchercue', 'The Watcher', 'legendary', 1600],
   ['fairy', 'Fairy Star', 'legendary', 1000], ['angel', 'Angel', 'legendary', 1200], ['demon', 'Demon', 'legendary', 1200], ['kraken', 'Kraken', 'legendary', 1300], ['phoenix', 'Phoenix', 'legendary', 1400], ['scepter', 'Royal Scepter', 'legendary', 1500],
 ];
 const CUE_STYLES = CUE_SHOP.map(c => [c[0], c[1]]);
@@ -392,7 +397,7 @@ const CUE_STYLES = CUE_SHOP.map(c => [c[0], c[1]]);
 const CB_SHOP = [['classic', 'Classic', 'free', 0], ['blood', 'Blood', 'free', 0], ['pearl', 'Pearl', 'common', 80], ['smiley', 'Smiley', 'common', 100], ['heart', 'Hearts', 'common', 120],
   ['glass', 'Glass', 'rare', 150], ['ice', 'Ice', 'rare', 150], ['baseball', 'Baseball', 'rare', 150], ['tennis', 'Tennis', 'rare', 150], ['watermelon', 'Watermelon', 'rare', 150], ['chrome', 'Chrome', 'rare', 200], ['moon', 'Moon', 'rare', 200], ['basketball', 'Basketball', 'rare', 200],
   ['eyeball', 'Eyeball', 'epic', 250], ['galaxy', 'Galaxy', 'epic', 250], ['lava', 'Lava', 'epic', 250], ['toxic', 'Toxic', 'epic', 250], ['gold', 'Gold', 'legendary', 300], ['earth', 'Earth', 'legendary', 300], ['skull', 'Skull', 'legendary', 300], ['rainbow', 'Rainbow', 'legendary', 300],
-  ['sigilcb', 'Sigil', 'epic', 250], ['chromesigil', 'Chrome Sigil', 'legendary', 300], ['neonsigilcb', 'Neon Sigil', 'legendary', 300]];
+  ['sigilcb', 'Sigil', 'epic', 250], ['inkcb', 'Ink Sigil', 'epic', 250], ['watchercb', 'The Watcher', 'legendary', 350], ['chromesigil', 'Chrome Sigil', 'legendary', 300], ['neonsigilcb', 'Neon Sigil', 'legendary', 300]];
 const RARITY = { free: ['Free', '#9fb7d8'], common: ['Common', '#b8c2cc'], rare: ['Rare', '#5aa9ff'], epic: ['Epic', '#c77dff'], legendary: ['Legendary', '#ffc93c'] };
 if (!TABLE_STYLES.some(t => t[0] === SV.style)) SV.style = 'pro'; // table look (Soft was dropped)
 if (!CUE_STYLES.some(t => t[0] === SV.cue)) SV.cue = 'classic';
@@ -1297,6 +1302,75 @@ function sigil(x, cx, cy, s, seed, fill, rot) {
   x.fillStyle = typeof fill === 'function' ? fill(x, s) : fill; x.fill(); x.restore();
 }
 const chromeFill = (x, s) => chromeGrad(x, -s, -s, s, s);
+// lattice sigil: thick mirrored vines that melt together, cut through with holes, thorns sprouting, cobwebs between, optional eye.
+// drawn on its own canvas (so the holes cut only the sigil), then stamped onto x at (cx, cy) with size s
+function latticeSigil(x, cx, cy, s, seed, o = {}) {
+  const tf = x.getTransform(), sc = Math.max(40, Math.min(1400, Math.hypot(tf.a, tf.b) * s * 2.6)), px = sc / 2.6;
+  const c = document.createElement('canvas'); c.width = c.height = Math.ceil(sc); const g = c.getContext('2d'); g.translate(sc / 2, sc / 2); g.scale(px, px); g.rotate(o.rot || 0);
+  const r = seeded(seed * 7907 + 3), V = [], tips = [];
+  // vines: from the spine (or an earlier vine) outward, mirrored left/right
+  const spine = [[0, -1.05], [0, 1.0]];
+  V.push([0, -1.05, 0, 0.1, 0.06, 0.05]); V.push([0, 0.1, 0, 1.0, 0.07, -0.05]);
+  const ends = [];
+  for (let i = 0, tries = 0; i < (o.n || 18) && tries < 80; tries++) {
+    const from = ends.length && r() < 0.65 ? ends[Math.floor(r() * ends.length)] : [r() * 0.12, -0.85 + r() * 1.7];
+    const a = (r() - 0.5) * 2.6 + (from[1] > 0.3 ? 0.4 : from[1] < -0.3 ? -0.4 : 0), len = 0.18 + r() * 0.38, ex = Math.abs(from[0]) + Math.cos(a) * len, ey = from[1] + Math.sin(a) * len;
+    if (ex > 1.0 || ex < 0.04 || Math.abs(ey) > 1.08) continue;
+    V.push([Math.abs(from[0]), from[1], ex, ey, 0.035 + r() * 0.05, r() * 0.9 - 0.45]); ends.push([ex, ey]); tips.push([ex, ey, Math.atan2(ey - from[1], ex - Math.abs(from[0]))]); i++;
+  }
+  g.fillStyle = '#000'; g.beginPath();
+  for (const [x0, y0, x1, y1, w, b] of V) for (const m of [1, -1]) { thornPath(g, m * x0, y0, m * x1, y1, w, b * m); }
+  for (const [x0, y0, x1, y1, w] of V) for (const m of [1, -1]) { g.moveTo(m * x0 + w * 1.7, y0); g.arc(m * x0, y0, w * 1.7, 0, 7); g.moveTo(m * x1 + w * 0.45, y1); g.arc(m * x1, y1, w * 0.45, 0, 7); }   // melted joints
+  g.fill();
+  // thorns off the vine ends and sides
+  g.beginPath();
+  for (const [ex, ey, a] of tips) for (const m of [1, -1]) { const l = 0.12 + r() * 0.2, a2 = a + (r() - 0.5) * 0.8; thornPath(g, m * ex, ey, m * (ex + Math.cos(a2) * l), ey + Math.sin(a2) * l, 0.018, (r() - 0.5) * 0.5 * m); }
+  for (let i = 0; i < 10; i++) { const v = V[1 + Math.floor(r() * (V.length - 1))], t = 0.2 + r() * 0.6, bx = v[0] + (v[2] - v[0]) * t, by = v[1] + (v[3] - v[1]) * t, a = Math.atan2(v[3] - v[1], v[2] - v[0]) + (r() < 0.5 ? 1.2 : -1.2), l = 0.07 + r() * 0.12;
+    for (const m of [1, -1]) thornPath(g, m * bx, by, m * (bx + Math.cos(a) * l), by + Math.sin(a) * l, 0.012, 0.2 * m); }
+  thornPath(g, 0, -1.0, 0, -1.25, 0.02, 0); thornPath(g, 0, 0.95, 0, 1.2, 0.02, 0);
+  // long thin ink strands sweeping out
+  for (let i = 0; i < 9; i++) { const v = V[Math.floor(r() * V.length)], t = r(), bx = v[0] + (v[2] - v[0]) * t, by = v[1] + (v[3] - v[1]) * t, a = (r() - 0.5) * 3, l = 0.35 + r() * 0.5;
+    for (const m of [1, -1]) thornPath(g, m * bx, by, m * (bx + Math.cos(a) * l), by + Math.sin(a) * l, 0.008, (r() - 0.5) * 0.7 * m); }
+  g.fill();
+  // holes: the bony, cellular look
+  g.globalCompositeOperation = 'destination-out';
+  for (const [x0, y0, x1, y1, w] of V) { if (w < 0.045) continue; const va = Math.atan2(y1 - y0, x1 - x0);
+    for (let k = 1; k < 4; k++) { if (r() < 0.3) continue; const t = k / 4 + (r() - 0.5) * 0.12, hx = x0 + (x1 - x0) * t, hy = y0 + (y1 - y0) * t, hr = w * (0.35 + r() * 0.3);
+      for (const m of [1, -1]) { g.beginPath(); g.ellipse(m * hx, hy, hr * 1.7, hr * 0.65, m > 0 ? va : Math.PI - va, 0, 7); g.fill(); } } }
+  for (const [x0, y0, x1, y1, w] of V) for (const m of [1, -1]) if (r() < 0.5) { g.beginPath(); g.ellipse(m * x0, y0, w * 0.8, w * 0.5, r() * 3, 0, 7); g.fill(); }   // holes in the joints
+  if (o.eye) { g.save(); g.translate(0, o.eyeY || -0.1); g.rotate(-(o.rot || 0)); g.beginPath(); g.ellipse(0, 0, 0.4, 0.24, 0, 0, 7); g.fill(); g.restore(); }
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = o.fill ? (typeof o.fill === 'function' ? o.fill(g, 1) : o.fill) : '#111'; g.fillRect(-2, -2, 4, 4);
+  g.globalCompositeOperation = 'source-over';
+  // cobwebs between thorn tips
+  if (o.web !== false) { g.strokeStyle = o.webCol || 'rgba(200,205,215,.45)'; g.lineWidth = 0.006;
+    for (let i = 0; i + 1 < tips.length; i += 2) for (const m of [1, -1]) { const [a1, b1] = tips[i], [a2, b2] = tips[i + 1]; g.beginPath(); g.moveTo(m * a1, b1); g.quadraticCurveTo(m * (a1 + a2) / 2 * 0.8, (b1 + b2) / 2 + 0.08, m * a2, b2); g.stroke(); } }
+  if (o.eye) { g.save(); g.translate(0, o.eyeY || -0.1); g.rotate(-(o.rot || 0)); drawEye(g, 0, 0, 0.3, o.iris || '#7a8a96'); g.restore(); }
+  x.save(); x.translate(cx, cy); x.drawImage(c, -1.3 * s, -1.3 * s, 2.6 * s, 2.6 * s); x.restore();
+}
+// an almond eye with lashes
+function drawEye(g, ex, ey, w, iris) {
+  const h = w * 0.52; g.save(); g.translate(ex, ey);
+  g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(0, -h * 1.4, w, 0); g.quadraticCurveTo(0, h * 1.4, -w, 0); g.closePath();
+  const wg = g.createRadialGradient(0, 0, 0, 0, 0, w); wg.addColorStop(0, '#f4f1ea'); wg.addColorStop(1, '#9c9890'); g.fillStyle = wg; g.fill(); g.save(); g.clip();
+  const ig = g.createRadialGradient(0, 0, 0, 0, 0, h * 0.95); ig.addColorStop(0, '#111'); ig.addColorStop(0.35, iris); ig.addColorStop(0.9, '#1a1c20'); ig.addColorStop(1, '#000');
+  g.fillStyle = ig; g.beginPath(); g.arc(0, 0, h * 0.95, 0, 7); g.fill(); g.fillStyle = '#050505'; g.beginPath(); g.arc(0, 0, h * 0.38, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(-h * 0.32, -h * 0.32, h * 0.16, 0, 7); g.fill(); g.restore();
+  g.strokeStyle = '#0a0a0a'; g.lineWidth = w * 0.06; g.beginPath(); g.moveTo(-w, 0); g.quadraticCurveTo(0, -h * 1.4, w, 0); g.stroke();
+  g.lineWidth = w * 0.03; for (let i = 1; i < 12; i++) { const t = i / 12, lx = -w + 2 * w * t, ly = -h * 1.4 * 2 * t * (1 - t); g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx * 1.15, ly - w * 0.16); g.stroke(); }
+  g.restore();
+}
+// Rorschach: one quarter of dense lattice, mirrored four ways across a rectangle
+function rorschach(x, x0, y0, w, h, seed, ink, holes) {
+  const tf = x.getTransform(), k = Math.min(2.2, 1400 / (Math.hypot(tf.a, tf.b) * w)) * Math.hypot(tf.a, tf.b), qw = Math.ceil(w / 2 * k), qh = Math.ceil(h / 2 * k);
+  const c = document.createElement('canvas'); c.width = qw; c.height = qh; const g = c.getContext('2d'), r = seeded(seed * 31 + 7); g.scale(k, k);
+  g.fillStyle = '#000'; g.beginPath();
+  for (let i = 0; i < 90; i++) { const ax = r() * w / 2, ay = r() * h / 2, a = r() * 6.3, l = 0.05 + r() * 0.22; thornPath(g, ax, ay, ax + Math.cos(a) * l, ay + Math.sin(a) * l, 0.004 + r() * 0.012, (r() - 0.5) * 0.9); }
+  for (let i = 0; i < 26; i++) { const ax = r() * w / 2, ay = r() * h / 2; g.moveTo(ax + 0.02, ay); g.arc(ax, ay, 0.006 + r() * 0.02, 0, 7); }
+  g.fill();
+  if (holes) { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 50; i++) { g.beginPath(); g.ellipse(r() * w / 2, r() * h / 2, 0.004 + r() * 0.01, 0.003 + r() * 0.008, r() * 3, 0, 7); g.fill(); } }
+  g.globalCompositeOperation = 'source-in'; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = ink; g.fillRect(0, 0, qw, qh);
+  for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { x.save(); x.translate(x0 + w / 2, y0 + h / 2); x.scale(sx, sy); x.drawImage(c, -w / 2, -h / 2, w / 2, h / 2); x.restore(); }
+}
 // a chain of thorns running along the rails
 function railThorns(x, fill, every = 0.075) {
   const ys = [-CUSH - RAIL * 0.5, W + CUSH + RAIL * 0.5], xs = [-CUSH - RAIL * 0.5, L + CUSH + RAIL * 0.5]; x.beginPath();
@@ -1394,13 +1468,13 @@ Object.assign(TABLE_X, {
   sigil: () => themedTable({ railDark: '#050608', rail: vGrad('#2e333b', '#0b0d10'), round: 0.06,
     railArt: x => railThorns(x, chromeGrad(x, 0, -BORDER, L, W + BORDER)),
     lip: 'rgba(230,236,244,.35)', cushBack: '#050506', felt: ['#1c1f25', '#060708'],
-    feltArt: x => { x.globalAlpha = 0.55; sigil(x, L / 2, W / 2, 0.36, 3, chromeFill, Math.PI / 2); x.globalAlpha = 0.28; for (const [px, py, sd] of [[0.42, 0.26, 5], [0.42, 0.74, 5], [L - 0.42, 0.26, 9], [L - 0.42, 0.74, 9]]) sigil(x, px, py, 0.13, sd, chromeFill, py < 0.5 ? 0 : Math.PI); x.globalAlpha = 1; },
+    feltArt: x => { x.globalAlpha = 0.6; latticeSigil(x, L / 2, W / 2, 0.34, 3, { fill: chromeFill, rot: Math.PI / 2 }); x.globalAlpha = 0.3; for (const [px, py, sd] of [[0.4, 0.5, 5], [L - 0.4, 0.5, 9]]) latticeSigil(x, px, py, 0.17, sd, { fill: chromeFill, rot: Math.PI / 2, web: false }); x.globalAlpha = 1; },
     cush: ['#23262c', '#08090b'], nose: 'rgba(220,228,238,.55)', cap: (x, P) => chromeGrad(x, P.x - 0.08, P.y - 0.08, P.x + 0.08, P.y + 0.08), hole: '#000', dots: '#d8dee6',
     pocketArt: pocketThorns((x, rr) => chromeGrad(x, -rr, -rr, rr * 2, rr)) }),
   chromethorn: () => themedTable({ railDark: '#2a2f36', rail: x => chromeGrad(x, 0, -BORDER, 0.4, W + BORDER), round: 0.06,
     railArt: x => railThorns(x, '#0c0d10'),
     lip: 'rgba(255,255,255,.6)', cushBack: '#1a1c20', felt: ['#6c737c', '#2c3036'],
-    feltArt: x => { x.globalAlpha = 0.7; sigil(x, L / 2, W / 2, 0.38, 11, '#0c0d10', Math.PI / 2); x.globalAlpha = 0.35; for (const [px, py] of [[0.45, 0.5], [L - 0.45, 0.5]]) sigil(x, px, py, 0.2, 17, '#0c0d10', Math.PI / 2); x.globalAlpha = 1; },
+    feltArt: x => { x.globalAlpha = 0.85; latticeSigil(x, L / 2, W / 2, 0.36, 11, { fill: '#0c0d10', rot: Math.PI / 2, webCol: 'rgba(10,10,14,.5)' }); x.globalAlpha = 0.4; for (const [px, py] of [[0.42, 0.5], [L - 0.42, 0.5]]) latticeSigil(x, px, py, 0.18, 17, { fill: '#0c0d10', rot: Math.PI / 2, web: false }); x.globalAlpha = 1; },
     cush: ['#5a6068', '#24282d'], nose: 'rgba(255,255,255,.6)', cap: () => '#0c0d10', hole: '#000', dots: '#0c0d10',
     pocketArt: pocketThorns('#0c0d10') }),
   neonsigil: () => themedTable({ railDark: '#000', rail: vGrad('#14101e', '#050308'), round: 0.06,
@@ -1410,10 +1484,40 @@ Object.assign(TABLE_X, {
       x.shadowColor = '#38f6ff'; x.globalAlpha = 0.8; sigil(x, L / 2, W / 2, 0.3, 23, '#38f6ff', Math.PI / 2); x.globalAlpha = 0.45; for (const [px, py] of [[0.4, 0.5], [L - 0.4, 0.5]]) sigil(x, px, py, 0.16, 29, '#38f6ff', Math.PI / 2); x.restore(); },
     cush: ['#1c1430', '#06040c'], nose: 'rgba(56,246,255,.7)', cap: () => '#06040c', hole: '#000', dots: '#38f6ff',
     pocketArt: (x, rr) => { x.save(); x.shadowColor = '#38f6ff'; x.shadowBlur = 8 * VIEW.dpr; pocketThorns('#38f6ff')(x, rr); x.restore(); } }),
+  inksigil: () => themedTable({ railDark: '#000', rail: vGrad('#1c1c1e', '#060607'), round: 0.06,
+    railArt: x => railThorns(x, '#e8e2d4'),
+    lip: 'rgba(232,226,212,.35)', cushBack: '#050506', felt: ['#efe9dc', '#d8cfbd'],
+    feltArt: x => { (x => { const r = seeded(91); for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${r() < .5 ? '90,80,70' : '255,255,255'},${0.05 + r() * 0.08})`; x.fillRect(r() * L, r() * W, 0.004 + r() * 0.006, 0.002); } })(x); x.globalAlpha = 0.9; latticeSigil(x, L / 2, W / 2, 0.38, 47, { fill: '#141210', rot: Math.PI / 2, webCol: 'rgba(20,18,16,.5)' });
+      x.globalAlpha = 0.75; for (const [px, py, sd] of [[0.38, 0.5, 53], [L - 0.38, 0.5, 59]]) latticeSigil(x, px, py, 0.2, sd, { fill: '#141210', rot: Math.PI / 2, webCol: 'rgba(20,18,16,.4)' }); x.globalAlpha = 1; },
+    cush: ['#ddd5c4', '#b8ad98'], nose: 'rgba(255,255,255,.7)', cap: () => '#141210', hole: '#000', dots: '#e8e2d4',
+    pocketArt: pocketThorns('#e8e2d4') }),
+  watcher: () => themedTable({ railDark: '#000', rail: vGrad('#26282d', '#08090b'), round: 0.06,
+    railArt: x => railThorns(x, chromeGrad(x, 0, -BORDER, L, W + BORDER)),
+    lip: 'rgba(230,236,244,.3)', cushBack: '#040405', felt: ['#202227', '#050506'],
+    feltArt: x => { x.globalAlpha = 0.9; latticeSigil(x, L / 2, W / 2, 0.42, 61, { fill: chromeFill, rot: Math.PI / 2, eye: true, iris: '#5a7a8a' }); x.globalAlpha = 0.35; for (const [px, py, sd] of [[0.36, 0.5, 67], [L - 0.36, 0.5, 71]]) latticeSigil(x, px, py, 0.16, sd, { fill: chromeFill, rot: Math.PI / 2, web: false }); x.globalAlpha = 1; },
+    cush: ['#26292e', '#08090b'], nose: 'rgba(220,228,238,.5)', cap: (x, P) => chromeGrad(x, P.x - 0.08, P.y - 0.08, P.x + 0.08, P.y + 0.08), hole: '#000', dots: '#d8dee6',
+    pocketArt: pocketThorns((x, rr) => chromeGrad(x, -rr, -rr, rr * 2, rr)) }),
+  rorschach: () => themedTable({ railDark: '#000', rail: vGrad('#18181a', '#050506'), round: 0.04,
+    railArt: x => railThorns(x, '#d8d6d0'),
+    lip: 'rgba(220,218,212,.35)', cushBack: '#030303', felt: ['#0e0e10', '#050506'],
+    feltArt: x => { x.globalAlpha = 0.8; rorschach(x, 0, 0, L, W, 7, '#cfccc4', true); x.globalAlpha = 1; },
+    cush: ['#1a1a1c', '#060607'], nose: 'rgba(220,218,212,.45)', cap: () => '#0e0e10', hole: '#000', dots: '#d8d6d0',
+    pocketArt: pocketThorns('#d8d6d0') }),
+  magentaink: () => themedTable({ railDark: '#000', rail: vGrad('#1a1418', '#060406'), round: 0.06,
+    railArt: x => railThorns(x, '#e23fb8'),
+    lip: 'rgba(226,63,184,.4)', cushBack: '#050305', felt: ['#f3eef2', '#dcd3da'],
+    feltArt: x => { (x => { const r = seeded(91); for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${r() < .5 ? '90,80,70' : '255,255,255'},${0.05 + r() * 0.08})`; x.fillRect(r() * L, r() * W, 0.004 + r() * 0.006, 0.002); } })(x); const r = seeded(17);
+      for (let i = 0; i < 14; i++) { const cx = L / 2 + (r() - 0.5) * 1.1, cy = W / 2 + (r() - 0.5) * 0.7, rad = 0.05 + r() * 0.14, gg = x.createRadialGradient(cx, cy, 0, cx, cy, rad); const col = r() < 0.65 ? '226,63,184' : r() < 0.5 ? '80,120,230' : '150,80,220';
+        gg.addColorStop(0, `rgba(${col},.5)`); gg.addColorStop(1, `rgba(${col},0)`); x.fillStyle = gg; x.beginPath(); x.arc(cx, cy, rad, 0, 7); x.fill(); }
+      x.strokeStyle = 'rgba(160,60,180,.35)'; x.lineWidth = 0.002; for (let i = 0; i < 60; i++) { const a = r() * 6.3, l = 0.1 + r() * 0.4; x.beginPath(); x.moveTo(L / 2, W / 2); x.quadraticCurveTo(L / 2 + Math.cos(a + 0.4) * l * 0.5, W / 2 + Math.sin(a + 0.4) * l * 0.5, L / 2 + Math.cos(a) * l, W / 2 + Math.sin(a) * l); x.stroke(); }
+      x.globalAlpha = 0.9; latticeSigil(x, L / 2, W / 2, 0.4, 79, { fill: '#141014', rot: Math.PI / 2, webCol: 'rgba(160,40,140,.45)' });
+      x.globalAlpha = 0.6; for (const [px, py, sd] of [[0.35, 0.3, 83], [0.35, 0.7, 83], [L - 0.35, 0.3, 89], [L - 0.35, 0.7, 89]]) latticeSigil(x, px, py, 0.12, sd, { fill: '#c0309e', rot: py < 0.5 ? 0 : Math.PI, web: false }); x.globalAlpha = 1; },
+    cush: ['#e6dde4', '#c4b8c2'], nose: 'rgba(255,255,255,.7)', cap: () => '#141014', hole: '#000', dots: '#e23fb8',
+    pocketArt: pocketThorns('#e23fb8') }),
   bloodsigil: () => themedTable({ railDark: '#000', rail: vGrad('#1a0507', '#050102'), round: 0.06,
     railArt: x => railThorns(x, '#b0101e'),
     lip: 'rgba(220,40,50,.4)', cushBack: '#050102', felt: ['#2e060a', '#080102'],
-    feltArt: x => { x.save(); x.shadowColor = '#ff1a2e'; x.shadowBlur = 12 * VIEW.dpr; x.globalAlpha = 0.6; sigil(x, L / 2, W / 2, 0.4, 31, '#b0101e', Math.PI / 2); x.restore(); x.globalAlpha = 0.85; sigil(x, L / 2, W / 2, 0.26, 37, '#050102', Math.PI / 2);
+    feltArt: x => { x.save(); x.shadowColor = '#ff1a2e'; x.shadowBlur = 12 * VIEW.dpr; x.globalAlpha = 0.7; latticeSigil(x, L / 2, W / 2, 0.38, 31, { fill: '#b0101e', rot: Math.PI / 2, webCol: 'rgba(255,60,70,.4)' }); x.restore(); x.globalAlpha = 0.85; sigil(x, L / 2, W / 2, 0.2, 37, '#050102', Math.PI / 2);
       x.globalAlpha = 0.35; for (const [px, py] of [[0.42, 0.3], [0.42, 0.7], [L - 0.42, 0.3], [L - 0.42, 0.7]]) sigil(x, px, py, 0.11, 41, '#b0101e', py < 0.5 ? 0 : Math.PI); x.globalAlpha = 1; },
     cush: ['#3a080d', '#0a0103'], nose: 'rgba(255,60,70,.5)', cap: (x, P) => chromeGrad(x, P.x - 0.08, P.y - 0.08, P.x + 0.08, P.y + 0.08), hole: '#000', dots: '#b0101e',
     pocketArt: pocketThorns('#b0101e') }),
@@ -1623,6 +1727,11 @@ function cuePaint(id, u, w, rr, z, lx, ly, lz) {
         if ((lx - 0.22) ** 2 / 0.026 + (ly + 0.12) ** 2 / 0.032 < 1 || (lx + 0.22) ** 2 / 0.026 + (ly + 0.12) ** 2 / 0.032 < 1) c = dark;
         if (ly > 0.05 && ly < 0.22 && Math.abs(lx) < (0.22 - ly) * 0.45) c = dark;
         if (ly > 0.3 && ly < 0.5 && Math.abs(lx) < 0.24) { c = [245, 240, 226]; if (Math.abs(ly - 0.4) < 0.014 || ((Math.abs(lx) + 0.04) % 0.08) < 0.016 || ly < 0.315 || ly > 0.485 || Math.abs(lx) > 0.225) c = [70, 58, 50]; } } return matte(c); }
+    case 'inkcb': return matte(motifHit('thorns', lx, ly, lz) ? [22, 20, 18] : [240, 234, 222]);
+    case 'watchercb': { const d = Math.acos(clamp(-lz, -1, 1)); let c;
+      if (d < 0.16) c = [6, 6, 8]; else if (d < 0.42) { const k = 0.6 + 0.4 * Math.sin(Math.atan2(ly, lx) * 30); c = [60 * k + 20, 90 * k + 20, 110 * k + 24]; } else if (d < 0.5) c = [10, 10, 12];
+      else { c = [236, 232, 224]; if (motifHit('thorns', lx, ly, lz) || Math.abs(Math.sin(th * 6 + d * 7 + n * 4)) < 0.06) c = [26, 22, 22]; }
+      return gloss(c, 1.2); }
     case 'sigilcb': return gloss(motifHit('thorns', lx, ly, lz) ? [210, 216, 226] : [14, 15, 18], 1.3);
     case 'chromesigil': { if (motifHit('thorns', lx, ly, lz)) return matte([16, 16, 20]); const sky = w < -0.05 ? 1 : w < 0.12 ? 0.55 : 0.18, env = sky * (0.55 + 0.45 * (1 - rr)) + (w > 0.12 && w < 0.2 ? 0.5 : 0), spec = Math.pow(sh, 80) * 1.2; return [235, 238, 245].map(v => Math.min(255, v * (0.2 + env * 0.95) + 255 * (spec + env * env * 0.25))); }
     case 'neonsigilcb': { const on = motifHit('thorns', lx, ly, lz), glow = [56, 246, 255]; let c = on ? glow : [14, 10, 26]; const rim = Math.max(0, (Math.sqrt(rr) - 0.7) / 0.3), hx = u + 0.4, hy = w + 0.45, hl = Math.max(0, 1 - Math.sqrt(hx * hx + hy * hy) / 0.3) * 0.5;
@@ -1934,6 +2043,14 @@ function legalFirst(pl, n) {
 const stripes = (from, to, n, col, w) => Array.from({ length: n }, (_, i) => { const a = from + (to - from) * i / n; return [a, a + (to - from) / n * (w || 0.5), col]; });
 const CUE_DEFS = {
   // cyber sigil set
+  moonthorn: { set: 'sigil', bands: [[0.03, 0.995, '#e9e4d8'], [0.72, 0.74, '#1a1816']], ferrule: '#ffffff', tip: '#1a1816', shine: .25,
+    deco: [{ k: 'thorn', row: [0.3, 0.85, 6], r: 1.2, side: 0, col: '#1a1816' }, { k: 'moonthorn', t: 1.0, r: 3.2, col: '#1a1816', col2: '#f4f0e8' }] },
+  blackwidow: { set: 'sigil', bands: [[0.03, 0.995, '#101012'], [0.72, 0.75, '#b0101e']], ferrule: '#d8dce2', tip: '#b0101e', shine: .2,
+    deco: [{ k: 'thorn', row: [0.25, 0.8, 6], r: 1.3, side: 0, col: '#d8dce2' }, { k: 'widow', t: 0.98, r: 3.2, col: '#0a0a0c' }] },
+  cathedral: { set: 'sigil', grad: [[0, '#ffffff'], [0.3, '#9aa3ad'], [0.5, '#f4f6f8'], [0.75, '#5a626c'], [1, '#20242a']], bands: [[0.74, 0.97, '#1a1c20']].concat(stripes(0.75, 0.96, 6, '#5a626c', 0.3)), ferrule: '#ffffff', tip: '#20242a', shine: .55,
+    deco: [{ k: 'gothguard', t: 0.72, r: 3.2, col: 'chrome' }, { k: 'burst', t: 0.99, r: 2.4, col: 'chrome' }, { k: 'thorn', row: [0.35, 0.65, 4], r: 1.1, side: 0, col: 'chrome' }] },
+  watchercue: { set: 'sigil', grad: [[0, '#ffffff'], [0.3, '#9aa3ad'], [0.5, '#f4f6f8'], [0.75, '#5a626c'], [1, '#20242a']], bands: [[0.72, 0.74, '#0c0d10']], ferrule: '#ffffff', tip: '#20242a', shine: .45,
+    deco: [{ k: 'thorn', row: [0.4, 0.82, 5], r: 1.5, side: 0, col: 'chrome' }, { k: 'lattice', t: 0.96, r: 3.6, col: 'chrome', seed: 61, eye: 1 }] },
   sigilblade: { set: 'sigil', grad: [[0, '#ffffff'], [0.3, '#9aa3ad'], [0.5, '#f4f6f8'], [0.75, '#5a626c'], [1, '#20242a']], bands: [[0.6, 0.62, '#0c0d10'], [0.72, 0.75, '#0c0d10']], ferrule: '#ffffff', tip: '#20242a', shine: .5,
     deco: [{ k: 'thorn', row: [0.55, 0.9, 5], r: 1.9, side: 0, col: 'chrome' }, { k: 'sigilmark', t: 1.0, r: 3.4, col: 'chrome', seed: 3 }] },
   thornvine: { set: 'sigil', bands: [[0.03, 0.995, '#121417'], [0.72, 0.74, '#c8ced8']], ferrule: '#c8ced8', tip: '#121417', shine: .15,
@@ -2061,6 +2178,22 @@ function decoShape(c, d, w) {
     case 'thorn': c.beginPath(); thornPath(c, -w * 0.2, w * 0.6, r * 0.75, w * 0.8 + r, w * 0.32, -0.28); fs(d.col); break;
     case 'bladewing': c.beginPath(); for (let i = 0; i < 5; i++) { const a = Math.PI / 2 - 0.3 - i * 0.27, Lw = r * (1.25 - i * 0.15); thornPath(c, w * 0.2 * i, y0, w * 0.2 * i + Math.cos(a) * Lw, y0 + Math.sin(a) * Lw, w * 0.42, 0.12); } fs(d.col); break;
     case 'burst': c.beginPath(); for (let i = 0; i < 14; i++) { const a = i * Math.PI * 2 / 14, l = r * (i % 2 ? 0.55 : 1); thornPath(c, r * 0.7 + Math.cos(a) * r * 0.15, Math.sin(a) * r * 0.15, r * 0.7 + Math.cos(a) * l, Math.sin(a) * l, w * 0.35, 0.18); } fs(d.col); break;
+    case 'lattice': latticeSigil(c, r * 0.95, 0, r * 0.95, d.seed || 1, { fill: d.col, rot: Math.PI / 2, eye: !!d.eye, eyeY: -0.05, web: false }); break;
+    case 'moonthorn': { const cx = r * 0.9, R0 = r * 0.75; c.save(); c.translate(cx, 0);
+      c.beginPath(); c.arc(0, 0, R0, -2.4, 2.4); c.arc(R0 * 0.32, 0, R0 * 0.78, 2.15, -2.15, true); c.closePath(); fs(d.col);   // the crescent
+      c.beginPath(); for (let i = 0; i < 11; i++) { const a = -2.3 + i * 0.46, x0 = Math.cos(a) * R0, y0 = Math.sin(a) * R0; thornPath(c, x0, y0, x0 + Math.cos(a) * r * 0.32, y0 + Math.sin(a) * r * 0.32, w * 0.22, 0.15); } c.fillStyle = d.col; c.fill();
+      c.translate(R0 * 0.62, R0 * 0.55); c.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.3; thornPath(c, 0, 0, Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42, w * 0.45, 0.25); } fs(d.col2);   // lily
+      c.fillStyle = d.col; c.beginPath(); c.arc(0, 0, r * 0.07, 0, 7); c.fill(); c.restore(); break; }
+    case 'widow': { const cx = r * 0.85; c.save(); c.translate(cx, 0);
+      c.strokeStyle = 'rgba(220,225,232,.6)'; c.lineWidth = Math.max(0.6, w * 0.08); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * r * 1.1, Math.sin(a) * r * 1.1); c.stroke(); }
+      for (const rr2 of [0.4, 0.7, 1.0]) { c.beginPath(); for (let i = 0; i <= 8; i++) { const a = i * Math.PI / 4, q = r * rr2; i ? c.quadraticCurveTo(Math.cos(a - 0.39) * q * 0.85, Math.sin(a - 0.39) * q * 0.85, Math.cos(a) * q, Math.sin(a) * q) : c.moveTo(q, 0); } c.stroke(); }
+      c.strokeStyle = d.col; c.lineWidth = Math.max(1, w * 0.22); c.lineJoin = 'round';
+      for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) { const a = -0.9 + i * 0.55; c.beginPath(); c.moveTo(-r * 0.05, 0); c.lineTo(Math.cos(a) * r * 0.35, sd * (0.15 + Math.sin(a + 1) * 0.25) * r); c.lineTo(Math.cos(a) * r * 0.62, sd * (0.35 + i * 0.06) * r); c.stroke(); }
+      c.beginPath(); c.ellipse(r * 0.3, 0, r * 0.32, r * 0.24, 0, 0, 7); fs(d.col); c.beginPath(); c.arc(-r * 0.12, 0, r * 0.14, 0, 7); fs(d.col);
+      c.fillStyle = '#d0121e'; c.beginPath(); c.moveTo(r * 0.18, 0); c.lineTo(r * 0.3, -r * 0.07); c.lineTo(r * 0.42, 0); c.lineTo(r * 0.3, r * 0.07); c.closePath(); c.fill(); c.restore(); break; }
+    case 'gothguard': { c.beginPath(); c.roundRect(-w * 0.5, -r * 0.8, w, r * 1.6, w * 0.3);
+      for (const sg of [-1, 1]) { thornPath(c, 0, sg * r * 0.75, r * 0.5, sg * r * 1.05, w * 0.4, -0.3 * sg); thornPath(c, 0, sg * r * 0.75, -r * 0.45, sg * r * 0.95, w * 0.35, 0.3 * sg); thornPath(c, 0, sg * r * 0.4, -r * 0.35, sg * r * 0.5, w * 0.25, 0.2 * sg); thornPath(c, 0, sg * r * 0.8, 0, sg * r * 1.25, w * 0.3, 0); }
+      fs(d.col); c.fillStyle = '#b0101e'; c.beginPath(); c.arc(0, 0, w * 0.45, 0, 7); c.fill(); break; }
     case 'sigilmark': sigil(c, r * 0.95, 0, r, d.seed || 1, d.col, Math.PI / 2); break;
     case 'bunnyhead': { const hx = r * 0.75; for (const sd of [-1, 1]) { c.save(); c.translate(hx + r * 0.5, sd * r * 0.38); c.rotate(sd * 0.22); c.beginPath(); c.ellipse(r * 0.55, 0, r * 0.7, r * 0.26, 0, 0, 7); fs(d.col); c.fillStyle = '#ffb3c1'; c.beginPath(); c.ellipse(r * 0.6, 0, r * 0.5, r * 0.12, 0, 0, 7); c.fill(); c.restore(); }
       c.beginPath(); c.arc(hx, 0, r * 0.82, 0, 7); fs(d.col); c.fillStyle = '#3a2a2a'; c.beginPath(); c.arc(hx + r * 0.08, -r * 0.32, r * 0.1, 0, 7); c.arc(hx + r * 0.08, r * 0.32, r * 0.1, 0, 7); c.fill();
