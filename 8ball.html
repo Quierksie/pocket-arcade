@@ -299,8 +299,13 @@ html.float .power small, html.float .spin::after { color: #fff; text-shadow: 0 1
 .fmgrip { display: none; }
 html.float .fmgrip { display: flex; align-items: center; justify-content: center; gap: 8px; position: sticky; top: -8px; z-index: 2; margin: -8px -16px 4px; padding: 7px 0 6px; cursor: grab; touch-action: none; background: rgba(22,17,13,.98); border-radius: 22px 22px 0 0; color: #bba98e; font-size: 12px; font-weight: 900; letter-spacing: .12em; }
 html.float .fmgrip:active { cursor: grabbing; }
+html.float .fmgrip.fcard { margin: -18px -18px 8px; top: -18px; border-radius: 20px 20px 0 0; background: #1d4680; }
 html.float .fmgrip i { font-style: normal; font-size: 15px; letter-spacing: 0; opacity: .8; }
 #camRot [data-cv].on { background: #e9b949; color: #2a1a00; }
+.tkl { display: grid; gap: 3px; max-width: 270px; margin: 2px auto 8px; font-size: 13px; font-weight: 800; color: var(--soft); }
+.tkl span { display: flex; justify-content: space-between; gap: 12px; }
+.tkl b { color: #ffd34d; }
+.btn.refund.arm { background: #b8432f; color: #fff; }
 .foff { display: none !important; }
 #fbar { position: fixed; z-index: 40; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(20,15,12,.92); border: 1px solid #5a4636; box-shadow: 0 8px 22px rgba(0,0,0,.45); font-size: 13px; font-weight: 800; color: #f3e6cf; }
 #fbar button { padding: 6px 9px; border-radius: 10px; background: rgba(255,255,255,.06); white-space: nowrap; }
@@ -2517,6 +2522,10 @@ function shoot(power) {
 function afterShot() {
   const ev = G.ev, me = G.players[G.turn], oi = 1 - G.turn, opp = G.players[oi];
   const j = judge(G, G.before, ev);
+  if (!me.bot) {   // ticket stats for the end-of-game card
+    const tk = G.tk || (G.tk = { pots: 0, multi: 0, fouls: 0 });
+    if (j.foul) tk.fouls++; else { const n = ev.potted.filter(b => b && b !== 8).length; tk.pots += n; if (n >= 2) tk.multi++; }
+  }
   const wasBreak = G.isBreak; G.isBreak = false;
   if (j.win != null) return gameOver(j.win, j.why);
   if (j.spot8) { // 8 on the break goes back on the foot spot
@@ -2543,12 +2552,28 @@ function gameOver(win, why) {
   SV.games++;
   if (G.mode === 'bot') { const bot = G.players.find(p => p.bot).bot, r = SV.rec[bot.id] || (SV.rec[bot.id] = { w: 0, l: 0 }); youWin ? r.w++ : r.l++; }
   save(); renderMenu();
-  const vsBot = G.mode === 'bot' && G.players.find(p => p.bot).bot, earned = G.forfeit ? 0 : 15 + (youWin && vsBot ? vsBot.bonus || 0 : 0); if (AR && earned) AR.addTickets(earned);
+  // tickets: finishing, beating a bot, every ball you sink, multi-ball shots, clean wins, win streaks and the day's first win
+  const vsBot = G.mode === 'bot' && G.players.find(p => p.bot).bot, tk = G.tk || { pots: 0, multi: 0, fouls: 0 }, lines = [];
+  if (!G.forfeit) {
+    lines.push(['Finished a game', 15]);
+    if (youWin && vsBot && vsBot.bonus) lines.push([`Beat ${vsBot.name}`, vsBot.bonus]);
+    if (tk.pots) lines.push([`${tk.pots} ball${tk.pots > 1 ? 's' : ''} sunk`, tk.pots * 2]);
+    if (tk.multi) lines.push([`${tk.multi > 1 ? tk.multi + '× ' : ''}2+ balls in one shot`, tk.multi * 4]);
+    if (youWin && !tk.fouls) lines.push(['Won without a foul', 10]);
+  }
+  if (G.mode === 'bot') {
+    if (youWin) {
+      SV.streak = (SV.streak || 0) + 1; if (SV.streak > 1) lines.push([`${SV.streak} wins in a row`, Math.min(25, 5 * (SV.streak - 1))]);
+      const today = new Date().toDateString(); if (SV.dailyWin !== today) { SV.dailyWin = today; lines.push(["Today's first win", 30]); }
+    } else SV.streak = 0;
+    save();
+  }
+  const earned = lines.reduce((a, l) => a + l[1], 0); if (AR && earned) AR.addTickets(earned);
   sound(youWin === false ? 'lose' : 'win');
   setTimeout(() => {
     const ov = document.createElement('div'); ov.className = 'ov';
     const title = G.mode === 'bot' ? (youWin ? 'You win!' : `${esc(w.name)} wins`) : `${esc(w.name)} wins!`;
-    ov.innerHTML = `<div class="card"><div class="winball"><canvas width="140" height="140"></canvas></div><h3>${title}</h3><p>${esc(why)}</p><p class="earn">+${earned} 🎟 tickets${youWin && vsBot ? ` (incl. +${vsBot.bonus} for beating ${esc(vsBot.name)})` : ''}${TRY_CUE && !cueOwned(TRY_CUE) ? ` · liked the ${CUE_SHOP.find(c => c[0] === TRY_CUE)[1]} cue? Buy it in Customize` : ''}</p>${G.mode === 'bot' ? `<p>Vs ${esc(G.players.find(p => p.bot).name)}: ${SV.rec[G.players.find(p => p.bot).bot.id].w}W ${SV.rec[G.players.find(p => p.bot).bot.id].l}L</p>` : ''}<div class="btns"><button class="btn alt" data-a="menu">Menu</button><button class="btn" data-a="again">Rematch</button></div></div>`;
+    ov.innerHTML = `<div class="card"><div class="winball"><canvas width="140" height="140"></canvas></div><h3>${title}</h3><p>${esc(why)}</p><p class="earn">+${earned} 🎟 tickets</p>${lines.length ? `<div class="tkl">${lines.map(([t, v]) => `<span>${esc(t)}<b>+${v}</b></span>`).join('')}</div>` : ''}<p class="earn" style="margin-top:0">${TRY_CUE && !cueOwned(TRY_CUE) ? ` · liked the ${CUE_SHOP.find(c => c[0] === TRY_CUE)[1]} cue? Buy it in Customize` : ''}</p>${G.mode === 'bot' ? `<p>Vs ${esc(G.players.find(p => p.bot).name)}: ${SV.rec[G.players.find(p => p.bot).bot.id].w}W ${SV.rec[G.players.find(p => p.bot).bot.id].l}L</p>` : ''}<div class="btns"><button class="btn alt" data-a="menu">Menu</button><button class="btn" data-a="again">Rematch</button></div></div>`;
     drawIcon(ov.querySelector('canvas'), 8);
     ov.onclick = e => {
       const a = e.target.closest('[data-a]'); if (!a) return; ov.remove();
@@ -2956,7 +2981,7 @@ $('custBtn').onclick = () => openCustomize();
 $('rulesBtn').onclick = () => {
   if (anyOv()) return;
   const ov = document.createElement('div'); ov.className = 'ov';
-  ov.innerHTML = `<div class="card"><h3>How to play</h3><ul class="rules"><li><b>Aim:</b> drag anywhere on the table to turn the cue around the cue ball (drag far from it for fine control), or tap a spot to aim straight at it. Fine-tune with the ridged wheel, the mouse wheel or the arrow keys.</li><li><b>Shot timer:</b> take too long and it's a foul (change or turn it off in Settings).</li><li><b>Shoot:</b> drag the cue in the <b>Power</b> bar down and let go.</li><li><b>Spin:</b> the white ball button. Top spin follows through, bottom spin pulls back, side spin changes how it comes off cushions.</li><li>After the break, the first ball you sink decides if you're <b>solids</b> (1–7) or <b>stripes</b> (9–15).</li><li>Sink one of yours and you go again. Clear your group, then sink the <b>8</b> to win.</li><li><b>Fouls</b> give the other player <b>ball in hand</b> (drag the cue ball anywhere): sinking the cue ball, hitting nothing, hitting the wrong ball first, or no ball touching a cushion after the hit.</li><li>On the 8 you have to <b>call your pocket</b>: tap the pocket first. The 8 in any other pocket loses.</li><li>Sink the 8 early, or scratch while sinking it, and you lose.</li></ul><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Got it</button></div></div>`;
+  ov.innerHTML = `<div class="card"><h3>How to play</h3><ul class="rules"><li><b>Aim:</b> drag anywhere on the table to turn the cue around the cue ball (drag far from it for fine control), or tap a spot to aim straight at it. Fine-tune with the ridged wheel, the mouse wheel or the arrow keys.</li><li><b>Shot timer:</b> take too long and it's a foul (change or turn it off in Settings).</li><li><b>Shoot:</b> drag the cue in the <b>Power</b> bar down and let go.</li><li><b>Spin:</b> the white ball button. Top spin follows through, bottom spin pulls back, side spin changes how it comes off cushions.</li><li>After the break, the first ball you sink decides if you're <b>solids</b> (1–7) or <b>stripes</b> (9–15).</li><li>Sink one of yours and you go again. Clear your group, then sink the <b>8</b> to win.</li><li><b>Fouls</b> give the other player <b>ball in hand</b> (drag the cue ball anywhere): sinking the cue ball, hitting nothing, hitting the wrong ball first, or no ball touching a cushion after the hit.</li><li>On the 8 you have to <b>call your pocket</b>: tap the pocket first. The 8 in any other pocket loses.</li><li>Sink the 8 early, or scratch while sinking it, and you lose.</li><li><b>Tickets 🎟:</b> +15 for finishing a game, +2 for every ball you sink, +4 for 2+ balls in one shot, +10 for a win with no fouls, bonuses for beating bots, win streaks and your first win of the day. Spend them on cues and cue balls in Customize, and refund anything you bought for the full price.</li></ul><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Got it</button></div></div>`;
   ov.onclick = e => { if (e.target === ov || e.target.closest('[data-a]')) ov.remove(); };
   document.body.append(ov);
 };
@@ -3058,6 +3083,14 @@ function previewCueBig(style) {
   return (PREV[k] = c.toDataURL());
 }
 const tickets = () => AR ? AR.profile().tickets : 0;
+// was it bought with tickets (so it can be refunded)? Cues you already had before the shop were free
+const bought = key => !!AR && AR.profile().owned.includes(key);
+function refundItem(key, price) {
+  const p = AR && AR.profile(); if (!p) return false; const i = p.owned.indexOf(key); if (i < 0) return false;
+  p.owned.splice(i, 1); p.tickets += price; AR.saveProfile(p); return true;
+}
+// refund buttons ask twice: the first tap arms it for a few seconds
+function armed(btn) { if (btn.dataset.armed) return true; btn.dataset.armed = 1; const t = btn.textContent; btn.textContent = 'Tap again to refund'; btn.classList.add('arm'); setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = t; btn.classList.remove('arm'); } }, 3000); return false; }
 function buyCue(id) {
   const item = CUE_SHOP.find(c => c[0] === id); if (!item || !AR) return { ok: false, msg: 'Shop unavailable' };
   const p = AR.profile();
@@ -3081,7 +3114,7 @@ function openCustomize(tab) {
       const sel = CB_SHOP.find(c => c[0] === pickB) || CB_SHOP.find(c => c[0] === SV.cueSkin) || CB_SHOP[0];
       const [id, name, rar, cost] = sel, owned = cbOwned(id), eq = SV.cueSkin === id, can = tickets() >= cost;
       grid = `<div class="cuebig"><img src="${previewCBBig(id)}" alt=""><div class="cuerow"><div><b>${name}</b> <span class="rar" style="color:${RARITY[rar][1]};border-color:${RARITY[rar][1]}">${RARITY[rar][0]}</span></div>
-        <div class="cuebtns">${owned ? (eq ? `<button class="btn alt" disabled>Equipped</button>` : `<button class="btn" data-cb="equip" data-id="${id}">Equip</button>`) : `<button class="btn${can ? '' : ' poor'}" data-cb="buy" data-id="${id}">🎟 ${cost}</button>`}</div></div>
+        <div class="cuebtns">${owned ? (eq ? `<button class="btn alt" disabled>Equipped</button>` : `<button class="btn" data-cb="equip" data-id="${id}">Equip</button>`) + (bought('cb_' + id) && cost ? `<button class="btn alt refund" data-cb="refund" data-id="${id}">↩ Refund 🎟 ${cost}</button>` : '') : `<button class="btn${can ? '' : ' poor'}" data-cb="buy" data-id="${id}">🎟 ${cost}</button>`}</div></div>
         ${!owned && !can ? `<small class="need">You need ${cost - tickets()} more tickets</small>` : ''}</div>`
         + CB_SHOP.map(([k, n, r, c]) => `<button class="opt2 cbt${k === id ? ' on' : ''}${SV.cueSkin === k ? ' eq' : ''}" data-pickb="${k}"><img src="${previewCB(k)}" alt="" loading="lazy"><span>${n}</span><em style="color:${RARITY[r][1]}">${SV.cueSkin === k ? '✓ Equipped' : cbOwned(k) ? (c ? 'Owned' : 'Free') : '🎟 ' + c}</em></button>`).join('');
     }
@@ -3089,9 +3122,9 @@ function openCustomize(tab) {
       const sel = CUE_SHOP.find(c => c[0] === pick) || CUE_SHOP.find(c => c[0] === SV.cue) || CUE_SHOP[0];
       const [id, name, rar, cost] = sel, owned = cueOwned(id), eq = SV.cue === id, can = tickets() >= cost;
       grid = `<div class="cuebig"><img src="${previewCueBig(id)}" alt=""><div class="cuerow"><div><b>${name}</b> <span class="rar" style="color:${RARITY[rar][1]};border-color:${RARITY[rar][1]}">${RARITY[rar][0]}</span></div>
-        <div class="cuebtns">${owned ? (eq ? `<button class="btn alt" disabled>Equipped</button>` : `<button class="btn" data-cue="equip" data-id="${id}">Equip</button>`)
+        <div class="cuebtns">${owned ? (eq ? `<button class="btn alt" disabled>Equipped</button>` : `<button class="btn" data-cue="equip" data-id="${id}">Equip</button>`) + (bought('cue_' + id) && cost ? `<button class="btn alt refund" data-cue="refund" data-id="${id}">↩ Refund 🎟 ${cost}</button>` : '')
           : `<button class="btn alt" data-cue="try" data-id="${id}">Try it</button><button class="btn${can ? '' : ' poor'}" data-cue="buy" data-id="${id}">🎟 ${cost}</button>`}</div></div>
-        ${!owned && !can ? `<small class="need">You need ${cost - tickets()} more tickets · finish 8 Ball games (+15 each) or do Chess quests</small>` : ''}</div>`
+        ${!owned && !can ? `<small class="need">You need ${cost - tickets()} more tickets · every 8 Ball game pays: +15 for finishing, +2 a ball, wins, streaks and a daily bonus (or do Chess quests)</small>` : ''}</div>`
         + [['Cues', c => !(CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco)], ['Crosses ✝', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].set === 'cross'], ['Cyber Sigil ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].set === 'sigil'], ['Special shapes ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco && !CUE_DEFS[c[0]].set]].map(([h, f]) => `<h4 class="osec">${h}</h4>` + CUE_SHOP.filter(c => f(c) && (!c[4] || cueOwned(c[0]))).map(([k, n, r, c]) => { const own = cueOwned(k); return `<button class="opt2 cue${k === id ? ' on' : ''}${SV.cue === k ? ' eq' : ''}" data-pick="${k}"><img src="${previewCue(k)}" alt="" loading="lazy"><span>${n}</span><em style="color:${RARITY[r][1]}">${SV.cue === k ? '✓ Equipped' : own ? 'Owned' : '🎟 ' + c}</em></button>`; }).join('')).join('');
     }
     if (cur === 'cloth') grid = Object.entries(FELTS).map(([k, v]) => `<button class="opt2 cloth${SV.felt === k ? ' on' : ''}" data-k="felt" data-v="${k}"><i style="background:radial-gradient(circle at 40% 35%, ${v[0]}, ${v[2]})"></i><span>${k[0].toUpperCase() + k.slice(1)}</span></button>`).join('')
@@ -3104,9 +3137,11 @@ function openCustomize(tab) {
     if (!t) return;
     if (t.dataset.tab) { cur = t.dataset.tab; draw(); return; }
     if (t.dataset.pickb) { pickB = t.dataset.pickb; if (cbOwned(pickB)) { SV.cueSkin = pickB; save(); refreshCB(); } draw(); ov.querySelector('.ogrid').scrollTop = 0; return; }
+    if (t.dataset.cb === 'refund') { if (!armed(t)) return; const it = CB_SHOP.find(c => c[0] === t.dataset.id); if (it && refundItem('cb_' + it[0], it[3])) { if (SV.cueSkin === it[0]) { SV.cueSkin = 'classic'; refreshCB(); } save(); toast(`Refunded ${it[1]}: +${it[3]} 🎟`, 'good'); } draw(); return; }
     if (t.dataset.cb === 'equip') { SV.cueSkin = t.dataset.id; save(); refreshCB(); draw(); return; }
     if (t.dataset.cb === 'buy') { const it = CB_SHOP.find(c => c[0] === t.dataset.id), p2 = AR && AR.profile(); if (!p2) toast('Shop unavailable', 'bad'); else if (p2.tickets < it[3]) toast(`You need ${it[3] - p2.tickets} more tickets`, 'bad'); else { p2.tickets -= it[3]; p2.owned.push('cb_' + it[0]); AR.saveProfile(p2); SV.cueSkin = it[0]; save(); refreshCB(); sound('win'); } draw(); return; }
     if (t.dataset.pick) { pick = t.dataset.pick; draw(); ov.querySelector('.ogrid').scrollTop = 0; return; }
+    if (t.dataset.cue === 'refund') { if (!armed(t)) return; const it = CUE_SHOP.find(c => c[0] === t.dataset.id); if (it && refundItem('cue_' + it[0], it[3])) { if (SV.cue === it[0]) SV.cue = 'classic'; save(); toast(`Refunded ${it[1]}: +${it[3]} 🎟`, 'good'); } draw(); return; }
     if (t.dataset.cue === 'equip') { SV.cue = t.dataset.id; save(); draw(); return; }
     if (t.dataset.cue === 'buy') { const r = buyCue(t.dataset.id); if (r.ok) { SV.cue = t.dataset.id; save(); sound('win'); } else toast(r.msg, 'bad'); draw(); return; }
     if (t.dataset.cue === 'try') { TRY_CUE = t.dataset.id; ov.remove(); toast(`Trying ${CUE_SHOP.find(c => c[0] === TRY_CUE)[1]}`, 'good'); if (!G) $('pvpGo').click(); return; }
@@ -3417,6 +3452,23 @@ function floatInit() {
   bar.querySelector('.fgrip').addEventListener('pointerdown', e => startMove('bar', e));
   const mg = document.createElement('div'); mg.className = 'fmgrip'; mg.title = 'Drag to move'; mg.innerHTML = '<i>⠿</i>8 BALL<i>⠿</i>';
   $('menu').prepend(mg); mg.addEventListener('pointerdown', e => { if (e.button === 0) startMove('menu', e); });
+  // pop-up windows (settings, customize, pause, results...) get the same grab bar; they open where you last left one
+  const cardOff = () => FS.card || { x: 0, y: 0 };
+  const fitCard = (card, o) => { card.style.translate = '0 0'; const r = card.getBoundingClientRect(); o = { x: clamp(o.x, 60 - r.right, innerWidth - 60 - r.left), y: clamp(o.y, -r.top, innerHeight - 40 - r.top) }; card.style.translate = `${o.x}px ${o.y}px`; return o; };
+  const gripCard = card => {
+    if (card.querySelector(':scope > .fmgrip')) return;
+    const g = document.createElement('div'), h = card.querySelector('h3'); g.className = 'fmgrip fcard'; g.title = 'Drag to move';
+    g.innerHTML = `<i>⠿</i>${esc((h ? h.textContent : '').toUpperCase().slice(0, 28))}<i>⠿</i>`; card.prepend(g); fitCard(card, cardOff());
+    g.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
+      const sx = e.clientX, sy = e.clientY, o0 = cardOff(), id = e.pointerId;
+      const mv = ev => { if (ev.pointerId === id) FS.card = fitCard(card, { x: o0.x + ev.clientX - sx, y: o0.y + ev.clientY - sy }); };
+      const up = ev => { if (ev.pointerId !== id) return; removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); fsave(); };
+      addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+    });
+  };
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { const cs = n.matches('.ov .card') ? [n] : [...n.querySelectorAll('.card')].filter(c => c.closest('.ov')); cs.forEach(gripCard); } })
+    .observe(document.body, { childList: true, subtree: true });
   bar.addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b) return; const f = b.dataset.f;
     if (f === 'menu') menuToggle();
@@ -3429,7 +3481,7 @@ function floatInit() {
     if (t.dataset.p) { if (t.checked) delete FS.off[t.dataset.p]; else FS.off[t.dataset.p] = 1; fsave(); if (G && !$('game').hidden) layout(); renderFPanel(); }
     else if (t.hasAttribute('data-v')) { SV.view = t.checked ? 'iso' : 'top'; save(); VIEW.yaw = null; if (G && !$('game').hidden) layout(); renderFPanel(); }
   });
-  pn.addEventListener('click', e => { if (e.target.closest('[data-r]')) { FS.pos = {}; delete FS.tbl; fsave(); if (G && !$('game').hidden) layout(); else { placeMenu(); placeBar(); } } });
+  pn.addEventListener('click', e => { if (e.target.closest('[data-r]')) { FS.pos = {}; delete FS.tbl; delete FS.card; fsave(); if (G && !$('game').hidden) layout(); else { placeMenu(); placeBar(); } } });
   // hold Alt and left-drag anything (table, controls, toolbar) to move it; Alt + scroll on the table resizes it
   addEventListener('pointerdown', e => {
     if (!e.altKey || e.button !== 0) return;
