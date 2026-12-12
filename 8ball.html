@@ -280,7 +280,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const KEY = 'pocketArcade.8ball.v1';
 let SV = {};
 try { SV = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { SV = {}; }
-SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
+SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.view = SV.view === 'iso' ? 'iso' : 'top'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
 SV.games = SV.games || 0; if (SV.timer == null) SV.timer = 60; const TABLE_STYLES = [['bunny', 'Mochi Bunny'], ['panda', 'Sleepy Panda'], ['kitty', 'Kitty Café'], ['bear', 'Honey Bear'], ['toon', 'Cartoon'], ['pixel', 'Pixel'], ['royal', 'Royal'], ['ice', 'Ice'], ['candy', 'Candy'], ['beach', 'Beach'], ['sakura', 'Sakura'], ['sky', 'Sky'], ['lemon', 'Lemonade'], ['pastel', 'Pastel'], ['paper', 'Notebook'], ['icecream', 'Ice Cream'],
   ['pro', 'Pro'], ['neon', 'Neon'], ['space', 'Space'], ['lava', 'Lava'], ['gold', 'Gold'], ['midnight', 'Midnight'], ['vampire', 'Vampire'], ['matrix', 'Matrix'], ['synthwave', 'Synthwave'], ['ocean', 'Ocean'], ['jungle', 'Jungle'], ['carbon', 'Carbon'], ['holiday', 'Holiday']];
 const COZY_TABLES = ['bunny', 'panda', 'kitty', 'bear'];
@@ -760,7 +760,7 @@ function canPlace(bs, x, y, kitchen) {
 // RENDERING
 // =====================================================================
 const cv = $('cv'), ctx = cv.getContext('2d');
-let VIEW = { S: 100, ox: 0, oy: 0, port: false, dpr: 1, w: 0, h: 0 };
+let VIEW = { S: 100, M: [100, 0, 0, 100, 0, 0], hz: 0, cam: null, port: false, dpr: 1, w: 0, h: 0 };
 let tableCanvas = null;
 const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'], black: ['#3a3a42', '#2c2c33', '#1f1f25'], pink: ['#e88ab4', '#d6739f', '#bd5f89'], orange: ['#ef8c3c', '#db7a2e', '#c06724'], gray: ['#8a929c', '#77808a', '#646c76'], yellow: ['#e8c54a', '#d4b03a', '#b8952c'] };
 const TPAD = { vampire: [0.3, 0.44, 0.17] };   // extra room: head end, foot end, each side
@@ -776,13 +776,28 @@ function layout() {
   // landscape: power on the left, fine aim + spin on the right; portrait: all three down the right side
   const col = 60, gap = 10;
   const aw = st.width - (port ? col + gap * 2 : col * 2 + gap * 4), ah = st.height - 12;
-  const S = port ? Math.min(aw / TW, ah / TL) : Math.min(aw / TL, ah / TW);
+  let S, tw, th, left, top;
+  VIEW.iso = SV.view === 'iso';
+  if (VIEW.iso) {
+    // isometric camera: turn the table ISO_YAW, look down at it from an angle (screen y squashed by ISO_K)
+    // upright phones look straight down the length of the table instead of across the diagonal, so it fills the screen
+    const yaw = port ? Math.PI / 2 : ISO_YAW, k = port ? 0.62 : ISO_K, c = Math.cos(yaw), sn = Math.sin(yaw), hz = Math.sqrt(1 - k * k), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy];
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const X of xs) for (const Y of ys) { const px = c * X - sn * Y, py = k * (sn * X + c * Y); x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+    const bw = x1 - x0, bh = y1 - y0 + hz * (ISO_DEPTH + R * 2);
+    S = Math.min(aw / bw, ah / bh); tw = bw * S; th = bh * S;
+    left = port ? gap + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2; top = (st.height - th) / 2;
+    VIEW.M = [c * S, k * sn * S, -sn * S, k * c * S, left - x0 * S, top + hz * R * 2 * S - y0 * S];
+    VIEW.hz = hz; VIEW.k = k; VIEW.cam = { key: 'iso' + (port ? 'p' : ''), r: [c, -sn, 0], dn: [k * sn, k * c, hz], f: [-hz * sn, -hz * c, k] };
+  } else {
+    S = port ? Math.min(aw / TW, ah / TL) : Math.min(aw / TL, ah / TW);
+    tw = (port ? TW : TL) * S; th = (port ? TL : TW) * S;
+    left = port ? gap + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2; top = (st.height - th) / 2;
+    const ox = left + (BORDER + (port ? pdy : pdh)) * S, oy = top + (BORDER + (port ? pdh : pdy)) * S;   // screen point of table (0,0)
+    VIEW.M = port ? [0, S, -S, 0, ox + W * S, oy] : [S, 0, 0, S, ox, oy];
+    VIEW.hz = 0; VIEW.cam = port ? CAM_PORT : CAM_TOP;
+  }
   VIEW.S = S;
-  const tw = (port ? TW : TL) * S, th = (port ? TL : TW) * S;
-  const left = port ? gap + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2;
-  const top = (st.height - th) / 2;
   VIEW.box = { left, top, w: tw, h: th };
-  VIEW.ox = left + (BORDER + (port ? pdy : pdh)) * S; VIEW.oy = top + (BORDER + (port ? pdh : pdy)) * S;   // screen point of table (0,0)
   const pw = $('power'), fn = $('fine'), sb = $('spinBtn'), SPIN_H = 52 + 18, LABEL = 22;
   const place = (el, x, y, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (h != null) el.style.height = h + 'px'; };
   if (port) {
@@ -801,17 +816,25 @@ function layout() {
   tableCanvas = null;
   if (G) G.balls.forEach(b => b.dirty = true);
 }
+// camera: VIEW.M maps table (x, y) to screen like a canvas transform; VIEW.cam says which way the camera looks (for the ball sprites)
+const ISO_YAW = Math.PI / 4, ISO_K = 0.5, ISO_DEPTH = 0.1;
+const CAM_TOP = { key: 'top', r: [1, 0, 0], dn: [0, 1, 0], f: [0, 0, 1] }, CAM_PORT = { key: 'port', r: [0, -1, 0], dn: [1, 0, 0], f: [0, 0, 1] };
 // table point -> screen (css px)
-function T(x, y) { return VIEW.port ? [VIEW.ox + (W - y) * VIEW.S, VIEW.oy + x * VIEW.S] : [VIEW.ox + x * VIEW.S, VIEW.oy + y * VIEW.S]; }
+function T(x, y) { const M = VIEW.M; return [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]; }
 // screen -> table
-function TI(sx, sy) { return VIEW.port ? [(sy - VIEW.oy) / VIEW.S, W - (sx - VIEW.ox) / VIEW.S] : [(sx - VIEW.ox) / VIEW.S, (sy - VIEW.oy) / VIEW.S]; }
-// table direction -> screen direction
-const TD = (dx, dy) => VIEW.port ? [-dy, dx] : [dx, dy];
+function TI(sx, sy) { const M = VIEW.M, det = M[0] * M[3] - M[1] * M[2], X = sx - M[4], Y = sy - M[5]; return [(M[3] * X - M[2] * Y) / det, (M[0] * Y - M[1] * X) / det]; }
+// table direction -> screen direction (length 1 when seen straight on, shorter when foreshortened)
+const TD = (dx, dy) => { const M = VIEW.M; return [(M[0] * dx + M[2] * dy) / VIEW.S, (M[1] * dx + M[3] * dy) / VIEW.S]; };
+// ball centres sit a radius above the cloth, which shows as a lift on screen in the angled view
+const TB2 = (x, y) => { const [a, b] = T(x, y); return [a, b - (VIEW.hz || 0) * R * VIEW.S]; };
 // put the canvas in table coordinates
-function tableTransform(c) {
-  const S = VIEW.S, d = VIEW.dpr;
-  if (VIEW.port) c.setTransform(0, S * d, -S * d, 0, (VIEW.ox + W * S) * d, VIEW.oy * d);
-  else c.setTransform(S * d, 0, 0, S * d, VIEW.ox * d, VIEW.oy * d);
+function tableTransform(c) { const M = VIEW.M, d = VIEW.dpr; c.setTransform(M[0] * d, M[1] * d, M[2] * d, M[3] * d, M[4] * d, M[5] * d); }
+// angled view: give the table some thickness by stacking a darkened copy under it
+function withDepth(c) {
+  if (!VIEW.hz) return c;
+  const out = document.createElement('canvas'); out.width = c.width; out.height = c.height; const x = out.getContext('2d'), n = Math.max(2, Math.round(VIEW.hz * ISO_DEPTH * VIEW.S * VIEW.dpr));
+  x.filter = 'brightness(28%)'; for (let i = n; i >= 1; i--) x.drawImage(c, 0, i); x.filter = 'none';
+  x.globalAlpha = 0.5; x.filter = 'brightness(55%)'; x.drawImage(c, 0, 1); x.filter = 'none'; x.globalAlpha = 1; x.drawImage(c, 0, 0); return out;
 }
 function drawTable() {
   if (SV.style === 'toon') return drawTableToon();
@@ -1458,13 +1481,13 @@ function ballPaintX(b, u, w, rr, z, lx, ly, lz, st, idx, spot, band, cueDot) {
   return col.map(v => Math.min(255, v * (rr > 0.84 ? 0.5 : k) + 255 * spec));
 }
 function paintInto(b, img, size, rpx, port, st, hard) {
-  const d = img.data, M = b.m, c = size / 2;
+  const d = img.data, M = b.m, c = size / 2, C = port && port.r ? port : port ? CAM_PORT : CAM_TOP, r = C.r, dn = C.dn, f = C.f;
   for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
     const o = (py * size + px) * 4, u = (px + 0.5 - c) / rpx, w = (py + 0.5 - c) / rpx, rr = u * u + w * w;
     if (rr > (hard ? 1 : 1.04)) { d[o + 3] = 0; continue; }
     const z = -Math.sqrt(Math.max(0, 1 - rr));
-    const nx = port ? w : u, ny = port ? -u : w;
-    const lx = M[0] * nx + M[3] * ny + M[6] * z, ly = M[1] * nx + M[4] * ny + M[7] * z, lz = M[2] * nx + M[5] * ny + M[8] * z;
+    const nx = u * r[0] + w * dn[0] + z * f[0], ny = u * r[1] + w * dn[1] + z * f[1], nz = u * r[2] + w * dn[2] + z * f[2];
+    const lx = M[0] * nx + M[3] * ny + M[6] * nz, ly = M[1] * nx + M[4] * ny + M[7] * nz, lz = M[2] * nx + M[5] * ny + M[8] * nz;
     const col = ballPaint(b, u, w, rr, z, lx, ly, lz, st);
     d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2];
     d[o + 3] = (hard ? 255 : clamp((1 - Math.sqrt(rr)) * rpx + 0.6, 0, 1) * 255) * (col.length > 3 ? col[3] : 1);
@@ -1473,8 +1496,9 @@ function paintInto(b, img, size, rpx, port, st, hard) {
 function ballSprite(b, rpx, port) {
   const st = b.n === 0 && SV.cueSkin && SV.cueSkin !== 'classic' ? 'cs:' + SV.cueSkin : curBalls(), size = Math.ceil(rpx * 2) + 2;
   if (!b.cv || b.cv.width !== size) { b.cv = document.createElement('canvas'); b.cv.width = b.cv.height = size; b.cx2 = b.cv.getContext('2d'); b.img = b.cx2.createImageData(size, size); b.dirty = true; }
-  if (!b.dirty && b.port === port && b.sty === st) return b.cv;
-  b.dirty = false; b.port = port; b.sty = st;
+  const C = port && port.r ? port : port ? CAM_PORT : CAM_TOP;
+  if (!b.dirty && b.port === C.key && b.sty === st) return b.cv;
+  b.dirty = false; b.port = C.key; b.sty = st;
   const M = b.m, c = size / 2;
   if (st === 'pixel') {
     // draw tiny, then blow it up with hard edges
@@ -1491,10 +1515,10 @@ function ballSprite(b, rpx, port) {
   if (b.n) { // the number on whichever spot faces up
     for (const sgn of [1, -1]) {
       if (st === 'smiley' && sgn === 1) continue;   // that side has the face
-      let sx = M[2] * sgn, sy = M[5] * sgn; const sz = M[8] * sgn;
+      const dot = (v, q) => v[0] * q[0] + v[1] * q[1] + v[2] * q[2], sp3 = [M[2] * sgn, M[5] * sgn, M[8] * sgn], X3 = [M[0], M[3], M[6]];
+      const sx = dot(sp3, C.r), sy = dot(sp3, C.dn), sz = dot(sp3, C.f);
       if (sz > -0.35) continue;
-      if (port) [sx, sy] = [-sy, sx];
-      let ax = M[0], ay = M[3]; if (port) [ax, ay] = [-ay, ax];
+      const ax = dot(X3, C.r), ay = dot(X3, C.dn);
       const k = Math.sqrt(-sz), x = b.cx2;
       x.save(); x.translate(c + sx * rpx * 0.98, c + sy * rpx * 0.98); x.rotate(Math.atan2(ay, ax) * sgn); x.scale(k, k);
       x.fillStyle = st === 'neon' || (st.startsWith('t:') && TB[st.slice(2)].fin === 'glow') ? '#0c0c16' : st === 'retro' ? '#3a2c22' : '#2a2630';
@@ -1517,7 +1541,7 @@ let AIM = 0, POWER = 0, SPIN = { x: 0, y: 0 }, pullShow = 0, strikeAnim = null, 
 const drawCall = {};
 function frame() {
   const d = VIEW.dpr;
-  if (!tableCanvas) tableCanvas = drawTable();
+  if (!tableCanvas) tableCanvas = withDepth(drawTable());
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.drawImage(tableCanvas, 0, 0);
   if (!G) return;
@@ -1528,29 +1552,31 @@ function frame() {
   sinking = sinking.filter(s => now - s.t < 260);
   for (const s of sinking) {
     const k = (now - s.t) / 260, P = POCKETS[s.p];
-    const [x, y] = T(s.x + (P.x - s.x) * k, s.y + (P.y - s.y) * k);
-    const sp = ballSprite(s.b, rpx * d, VIEW.port); ctx.globalAlpha = 1 - k * 0.7;
+    const [x, y] = TB2(s.x + (P.x - s.x) * k, s.y + (P.y - s.y) * k);
+    const sp = ballSprite(s.b, rpx * d, VIEW.cam); ctx.globalAlpha = 1 - k * 0.7;
     const sc = 1 - k * 0.45; ctx.drawImage(sp, x - sp.width / 2 * sc / d, y - sp.height / 2 * sc / d, sp.width * sc / d, sp.height * sc / d); ctx.globalAlpha = 1;
   }
   // shadows
   const cb = curBalls(), tsp = cb.startsWith('t:') ? TB[cb.slice(2)] : null;
   if (cb === 'neon' || (tsp && tsp.fin === 'glow')) { }
+  else if (VIEW.hz) for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.25, y + rpx * 0.12, rpx * 1.05, rpx * 1.05 * VIEW.k, 0, 0, 7); ctx.fill(); }
   else if (cb === 'toon' || cb === 'pixel' || (tsp && tsp.fin === 'toon')) for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.28, y + rpx * 0.36, rpx, rpx * 0.92, 0, 0, 7); ctx.fill(); }
   else for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); const sg = ctx.createRadialGradient(x + rpx * 0.15, y + rpx * 0.25, 0, x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25); sg.addColorStop(0, 'rgba(0,0,0,.30)'); sg.addColorStop(0.6, 'rgba(0,0,0,.16)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25, 0, 7); ctx.fill(); }
   // aim guide (under the balls)
   const showAim = G.phase === 'aim' && G.balls[0].on && (!curBot() || G.botAim);
-  if (showAim) drawGuide();
+  if (showAim) { ctx.save(); ctx.translate(0, -(VIEW.hz || 0) * R * VIEW.S); drawGuide(); ctx.restore(); }
   // balls
-  for (const b of G.balls) {
+  const order = VIEW.hz ? G.balls.filter(b => b.on).sort((p, q) => T(p.x, p.y)[1] - T(q.x, q.y)[1]) : G.balls;
+  for (const b of order) {
     if (!b.on) continue;
-    const [x, y] = T(b.x, b.y), sp = ballSprite(b, rpx * d, VIEW.port);
+    const [x, y] = TB2(b.x, b.y), sp = ballSprite(b, rpx * d, VIEW.cam);
     if (cb === 'neon' || (tsp && tsp.fin === 'glow')) { ctx.shadowColor = tsp ? css(b.n === 0 ? tsp.cue : b.n === 8 ? tsp.e : tsp.pal[(b.n > 8 ? b.n - 8 : b.n) - 1]) : b.n === 0 ? '#9eeaff' : b.n === 8 ? '#d8d8f0' : css(COLORS[b.n > 8 ? b.n - 8 : b.n]); ctx.shadowBlur = rpx * 0.9; }
     ctx.drawImage(sp, x - sp.width / 2 / d, y - sp.height / 2 / d, sp.width / d, sp.height / d);
     ctx.shadowBlur = 0;
   }
   // ball in hand marker
   if (G.phase === 'aim' && G.ballInHand && !curBot()) {
-    const [x, y] = T(G.balls[0].x, G.balls[0].y);
+    const [x, y] = TB2(G.balls[0].x, G.balls[0].y);
     ctx.strokeStyle = G.badPlace ? 'rgba(255,90,70,.9)' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.arc(x, y, rpx * 1.9, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     // four little arrows: "drag me anywhere"
@@ -1859,11 +1885,11 @@ function paintCue(c, tipX, tipY, dx, dy, len, w0, w1, style, ds) {
   c.restore();
 }
 function drawCue() {
-  const c = G.balls[0], [cx, cy] = T(c.x, c.y), [dx, dy] = TD(Math.cos(AIM), Math.sin(AIM)), S = VIEW.S;
+  const c = G.balls[0], [cx, cy] = TB2(c.x, c.y), [rx, ry] = TD(Math.cos(AIM), Math.sin(AIM)), fq = Math.hypot(rx, ry), dx = rx / fq, dy = ry / fq, S = VIEW.S;
   let pull = pullShow;
   if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
   const cs = TRY_CUE || SV.cue, shaped = !!(CUE_DEFS[cs] && CUE_DEFS[cs].deco);
-  const gap = R * S * 1.25 + pull * 0.28 * S, len = (shaped ? 0.95 : 1.2) * S;
+  const gap = R * S * (VIEW.hz ? 1.25 : 1.25 * fq) + pull * 0.28 * S * fq, len = (shaped ? 0.95 : 1.2) * S * (VIEW.hz ? Math.max(0.6, fq) : 1);
   const tipX = cx - dx * gap, tipY = cy - dy * gap, endX = tipX - dx * len, endY = tipY - dy * len;
   const px = -dy, py = dx, w0 = 0.008 * S, w1 = 0.018 * S;
   // soft shadow
@@ -2096,7 +2122,7 @@ cv.addEventListener('pointermove', e => {
     if (!drag.moved && Math.hypot(sx - drag.sx, sy - drag.sy) > 6) { drag.moved = true; drag.f0 = Math.atan2(ty - c.y, tx - c.x); drag.a0 = AIM; }
     if (drag.moved && Math.hypot(tx - c.x, ty - c.y) > R * 1.5) { const f = Math.atan2(ty - c.y, tx - c.x); AIM = drag.a0 + Math.atan2(Math.sin(f - drag.f0), Math.cos(f - drag.f0)); }
   } else if (drag.kind === 'pull') {
-    const [dx, dy] = TD(Math.cos(AIM), Math.sin(AIM));
+    const [rx, ry] = TD(Math.cos(AIM), Math.sin(AIM)), fq = Math.hypot(rx, ry), dx = rx / fq, dy = ry / fq;
     const back = -((sx - drag.sx) * dx + (sy - drag.sy) * dy);
     if (Math.hypot(sx - drag.sx, sy - drag.sy) > 4) drag.moved = true;
     POWER = clamp(back / (VIEW.S * 0.55), 0, 1); pullShow = POWER; drawPower();
@@ -2246,6 +2272,7 @@ $('setBtn').onclick = () => {
     ov.innerHTML = `<div class="card"><h3>Settings</h3>
       <button class="rowbtn" data-a="cust" style="margin-top:12px">Customize table, balls, cue &amp; cloth<i>›</i></button>
       <div class="lbl">Shot timer</div><div class="seg">${[[0, 'Off'], [30, '30s'], [60, '60s']].map(([v, n]) => `<button data-tm="${v}" class="${SV.timer === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Top-down</button><button data-cam="iso" class="${SV.view === 'iso' ? 'on' : ''}">Angled</button></div>
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide !== 'off' ? 'on' : ''}">Short</button><button data-g="off" class="${SV.guide === 'off' ? 'on' : ''}">Off</button></div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
       <div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
@@ -2256,6 +2283,7 @@ $('setBtn').onclick = () => {
     if (!t) return;
     if (t.dataset.a === 'cust') { ov.remove(); openCustomize(); return; }
     if (t.dataset.g) SV.guide = t.dataset.g;
+    if (t.dataset.cam) { SV.view = t.dataset.cam; layout(); }
     if (t.dataset.tm != null) { SV.timer = +t.dataset.tm; if (G) { G.clock = performance.now(); G.clockUsed = 0; renderHud(); } }
     if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; if (G) layout(); if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } if (SV.balls === 'match') drawIcon($('heroBall'), 8); }
     if (t.dataset.bs) { SV.balls = t.dataset.bs; if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } drawIcon($('heroBall'), 8); }
@@ -2274,7 +2302,7 @@ function previewTable(style) {
   const k = 't' + style + SV.felt + SV.balls; if (PREV[k]) return PREV[k];
   const saveV = { ...VIEW }, saveS = SV.style;
   const [pdh, pdf, pdy] = tpad(style), w = 240, h = 136, TLn = L + 2 * BORDER + pdh + pdf, TWn = W + 2 * BORDER + 2 * pdy, S2 = Math.min((w - 8) / TLn, (h - 8) / TWn);
-  Object.assign(VIEW, { S: S2, port: false, dpr: 1, w, h, cw: w, ch: h, ox: (w - TLn * S2) / 2 + (BORDER + pdh) * S2, oy: (h - TWn * S2) / 2 + (BORDER + pdy) * S2 });
+  Object.assign(VIEW, { S: S2, port: false, iso: false, hz: 0, cam: CAM_TOP, dpr: 1, w, h, cw: w, ch: h, M: [S2, 0, 0, S2, (w - TLn * S2) / 2 + (BORDER + pdh) * S2, (h - TWn * S2) / 2 + (BORDER + pdy) * S2] });
   SV.style = style;
   let url = '';
   try {

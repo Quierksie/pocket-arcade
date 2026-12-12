@@ -30,6 +30,8 @@ Tap to mine, sell ores, upgrade your gear and drill toward the planet core.
 
 ## 8 Ball
 
+- Camera (Settings): Top-down or Angled. Everything maps through `VIEW.M` (table→screen affine) and `VIEW.cam` (camera axes for the ball sprites). Angled = isometric (45° turn, 0.5 squash) on wide screens, a straight down-the-table tilt on upright phones; balls are lifted a radius above the cloth (`TB2`), drawn back to front, table gets thickness in `withDepth`.
+
 - Cue ball skins (Customize → Cue ball): 21 skins in `CB_SHOP` painted by `cuePaint` (Blood and Classic free, others 80–300 tickets, owned as `cb_<id>`). `SV.cueSkin`.
 - Vampire table is a coffin: `themedTable` takes an `outline` (custom rail shape), `capArt` and `topArt`.
 
