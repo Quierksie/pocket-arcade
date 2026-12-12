@@ -973,6 +973,15 @@ function buildIsoTex() {
   const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const solid = mk(); solid.getContext('2d').putImageData(sol, 0, 0);
   const rail = mk(), rx = rail.getContext('2d'); rx.drawImage(solid, 0, 0); rx.globalCompositeOperation = 'destination-out'; rx.fillRect(ox, oy, L * texS, W * texS);
+  // pockets: keep each pocket's whole rim up on the rail, then cut one clean round hole straight down through it
+  rx.globalCompositeOperation = 'source-over';
+  for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K; rx.save(); rx.beginPath(); rx.arc(ox + P.x * texS, oy + P.y * texS, (pr + 0.03) * texS, 0, 7); rx.clip(); rx.drawImage(solid, 0, 0); rx.restore(); }
+  rx.globalCompositeOperation = 'destination-out';
+  for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K; rx.beginPath(); rx.arc(ox + P.x * texS, oy + P.y * texS, pr * 0.97 * texS, 0, 7); rx.fill(); }
+  rx.globalCompositeOperation = 'source-over';
+  // and the cloth level under each hole is just the dark inside of the pocket
+  const fx = full.getContext('2d'); fx.fillStyle = '#020203';
+  for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K; fx.beginPath(); fx.arc(ox + P.x * texS, oy + P.y * texS, pr * 0.99 * texS, 0, 7); fx.fill(); }
   const dark = (c, pct) => { const d = mk(), x = d.getContext('2d'); x.filter = `brightness(${pct}%)`; x.drawImage(c, 0, 0); return d; };
   const shadow = mk(), shx = shadow.getContext('2d'); shx.filter = `blur(${Math.round(texS * 0.03)}px) brightness(0)`; shx.drawImage(solid, 0, 0);
   isoTex = { key: SV.style + SV.felt, texS, ox, oy, full, side: dark(solid, 26), sideTop: dark(solid, 45), rail, wall: dark(rail, 38), wallTop: dark(rail, 60), shadow };
