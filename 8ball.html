@@ -389,6 +389,8 @@ const CUE_SHOP = [
   ['gold', 'Solid Gold', 'legendary', 900], ['blood', 'Blood', 'legendary', 1000], ['ghost', 'Ghost', 'legendary', 1100], ['diamond', 'Diamond', 'legendary', 1200], ['dragon', 'Dragon', 'legendary', 1500],
   ['syringe', 'Syringe', 'epic', 500], ['bunnycue', 'Mochi Bunny', 'epic', 450], ['pandacue', 'Sleepy Panda', 'epic', 450], ['kittycue', 'Kitty Café', 'epic', 450], ['bearcue', 'Honey Bear', 'epic', 450],
   ['thornvine', 'Thornvine', 'epic', 550, 1], ['bloodsigilcue', 'Blood Sigil', 'epic', 600, 1], ['chromehalo', 'Chrome Halo', 'legendary', 1100, 1], ['sigilblade', 'Sigil Blade', 'legendary', 1300, 1], ['neonsigilcue', 'Neon Sigil', 'legendary', 1400, 1], ['steelwings', 'Steel Wings', 'legendary', 1500, 1],
+  ['crosswood', 'Cross (Wood)', 'rare', 300], ['icrosswood', 'Inverted Cross (Wood)', 'rare', 300], ['crossblack', 'Cross (Black)', 'rare', 300], ['icrossblack', 'Inverted Cross (Black)', 'rare', 300],
+  ['crossglow', 'Cross (Black Glow)', 'epic', 550], ['icrossglow', 'Inverted Cross (Black Glow)', 'epic', 550], ['crosswhite', 'Cross (White Glow)', 'epic', 550], ['icrosswhite', 'Inverted Cross (White Glow)', 'epic', 550],
   ['filigree', 'Filigree', 'epic', 700], ['thornmoon', 'Thorn Moon', 'epic', 800], ['wraith', 'Wraith', 'legendary', 1300], ['vesica', 'Vesica', 'legendary', 1400], ['chained', 'Chained Cathedral', 'legendary', 1600],
   ['moonthorn', 'Moon Thorn', 'epic', 650, 1], ['blackwidow', 'Black Widow', 'legendary', 1200, 1], ['cathedral', 'Cathedral', 'legendary', 1400, 1], ['watchercue', 'The Watcher', 'legendary', 1600, 1],
   ['fairy', 'Fairy Star', 'legendary', 1000], ['angel', 'Angel', 'legendary', 1200], ['demon', 'Demon', 'legendary', 1200], ['kraken', 'Kraken', 'legendary', 1300], ['phoenix', 'Phoenix', 'legendary', 1400], ['scepter', 'Royal Scepter', 'legendary', 1500],
@@ -2049,6 +2051,33 @@ function legalFirst(pl, n) {
 // ---------- cues ----------
 // bands: [from, to, colour] along the cue (0 = tip, 1 = butt); 'ring' bands are a touch wider
 const stripes = (from, to, n, col, w) => Array.from({ length: n }, (_, i) => { const a = from + (to - from) * i / n; return [a, a + (to - from) / n * (w || 0.5), col]; });
+// ---- cross cues: the cue is the long beam of a big cross (upright: crossbar near the back; inverted: near the tip) ----
+function crossCue(mat, inverted) {
+  return (c, at, wd, px, py, S) => {
+    const [x0, y0] = at(0), [x1, y1] = at(1), len = Math.hypot(x1 - x0, y1 - y0); c.save(); c.translate(x0, y0); c.rotate(Math.atan2(y1 - y0, x1 - x0)); c.lineJoin = 'miter';
+    const hb = S * 0.62, u0 = len * 0.035, uc = inverted ? len * 0.3 : len * 0.76, bl = len * 0.15;   // half thickness, where the beam starts, crossbar centre, crossbar half-length
+    const shape = () => { c.beginPath(); c.moveTo(u0, -hb * 0.7); c.lineTo(uc - hb, -hb); c.lineTo(uc - hb, -bl); c.lineTo(uc + hb, -bl); c.lineTo(uc + hb, -hb); c.lineTo(len, -hb); c.lineTo(len, hb); c.lineTo(uc + hb, hb); c.lineTo(uc + hb, bl); c.lineTo(uc - hb, bl); c.lineTo(uc - hb, hb); c.lineTo(u0, hb * 0.7); c.closePath(); };
+    // ferrule and tip so it still hits the ball like a cue
+    c.fillStyle = '#f4f1ea'; c.fillRect(u0 * 0.35, -hb * 0.6, u0 * 0.7, hb * 1.2); c.fillStyle = '#3f7fd6'; c.beginPath(); c.roundRect(0, -hb * 0.55, u0 * 0.4, hb * 1.1, hb * 0.3); c.fill();
+    if (mat === 'wood') {
+      shape(); const g = c.createLinearGradient(0, -hb, 0, hb); g.addColorStop(0, '#c98d50'); g.addColorStop(0.5, '#a8692f'); g.addColorStop(1, '#7a4a20'); c.fillStyle = g; c.fill();
+      c.save(); shape(); c.clip(); const r = seeded(5); c.lineWidth = Math.max(0.6, S * 0.06);
+      for (let i = 0; i < 9; i++) { const v = -hb + (i + 0.5) * hb * 2 / 9; c.strokeStyle = `rgba(70,35,10,${0.25 + r() * 0.3})`; c.beginPath(); c.moveTo(u0, v); for (let k = 1; k <= 24; k++) c.lineTo(u0 + k * (len - u0) / 24, v + Math.sin(k * 0.8 + i) * hb * 0.08); c.stroke(); }
+      for (let i = 0; i < 7; i++) { const w = uc - hb + (i + 0.5) * hb * 2 / 7; c.strokeStyle = `rgba(70,35,10,${0.25 + r() * 0.3})`; c.beginPath(); c.moveTo(w, -bl); for (let k = 1; k <= 12; k++) c.lineTo(w + Math.sin(k * 0.9 + i) * hb * 0.08, -bl + k * bl * 2 / 12); c.stroke(); }
+      c.restore(); shape(); c.strokeStyle = 'rgba(50,25,8,.85)'; c.lineWidth = Math.max(1, S * 0.12); c.stroke();
+    } else if (mat === 'black') {
+      shape(); const g = c.createLinearGradient(0, -hb, 0, hb); g.addColorStop(0, '#3a3c42'); g.addColorStop(0.35, '#16171a'); g.addColorStop(1, '#050506'); c.fillStyle = g; c.fill();
+      c.strokeStyle = 'rgba(160,165,175,.35)'; c.lineWidth = Math.max(0.8, S * 0.08); c.stroke();
+    } else {
+      const glowWhite = mat === 'glow';   // black cross, glowing white outline / white cross, glowing black outline
+      const ink = glowWhite ? '#ffffff' : '#050506';
+      c.save(); c.shadowColor = glowWhite ? '#ffffff' : 'rgba(0,0,0,.95)'; c.strokeStyle = ink; c.lineWidth = Math.max(1.2, S * 0.28); shape(); c.shadowBlur = S * 2.4; c.stroke(); c.shadowBlur = S * 1; c.stroke(); c.restore();   // the glow
+      shape(); c.fillStyle = glowWhite ? '#050506' : '#fbfaf7'; c.fill();                                                                                         // the cross itself on top
+      c.strokeStyle = ink; c.lineWidth = Math.max(1, S * 0.16); c.stroke();
+    }
+    c.restore();
+  };
+}
 // ---- sigil cues: the cue IS the sigil, drawn along its length (u: tip 0 -> butt len, v: across, unit S = butt half-width) ----
 function sigilCue(kind) {
   return (c, at, wd, px, py, S) => {
@@ -2111,6 +2140,10 @@ function sigilCue(kind) {
   };
 }
 const CUE_DEFS = {
+  crosswood: { set: 'cross', deco: [], bands: [], draw: crossCue('wood', false) }, icrosswood: { set: 'cross', deco: [], bands: [], draw: crossCue('wood', true) },
+  crossblack: { set: 'cross', deco: [], bands: [], draw: crossCue('black', false) }, icrossblack: { set: 'cross', deco: [], bands: [], draw: crossCue('black', true) },
+  crossglow: { set: 'cross', deco: [], bands: [], draw: crossCue('glow', false) }, icrossglow: { set: 'cross', deco: [], bands: [], draw: crossCue('glow', true) },
+  crosswhite: { set: 'cross', deco: [], bands: [], draw: crossCue('white', false) }, icrosswhite: { set: 'cross', deco: [], bands: [], draw: crossCue('white', true) },
   filigree: { set: 'sigil', deco: [], bands: [], draw: sigilCue('filigree') },
   thornmoon: { set: 'sigil', deco: [], bands: [], draw: sigilCue('thornmoon') },
   wraith: { set: 'sigil', deco: [], bands: [], draw: sigilCue('wraith') },
@@ -2364,7 +2397,7 @@ function drawCue() {
   if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
   const cs = TRY_CUE || SV.cue, shaped = !!(CUE_DEFS[cs] && CUE_DEFS[cs].deco);
   renderPowerCue();
-  const gap = R * S * (VIEW.hz ? 1.25 : 1.25 * fq) + pull * 0.28 * S * fq, len = (CUE_DEFS[cs] && CUE_DEFS[cs].draw && CUE_DEFS[cs].set === 'sigil' ? 0.72 : shaped ? 0.95 : 1.2) * S * (VIEW.hz ? Math.max(0.6, fq) : 1);
+  const gap = R * S * (VIEW.hz ? 1.25 : 1.25 * fq) + pull * 0.28 * S * fq, len = (CUE_DEFS[cs] && CUE_DEFS[cs].draw && CUE_DEFS[cs].set ? 0.72 : shaped ? 0.95 : 1.2) * S * (VIEW.hz ? Math.max(0.6, fq) : 1);
   const tipX = cx - dx * gap, tipY = cy - dy * gap, endX = tipX - dx * len, endY = tipY - dy * len;
   const px = -dy, py = dx, w0 = 0.008 * S, w1 = 0.018 * S;
   // soft shadow
@@ -2943,7 +2976,7 @@ function openCustomize(tab) {
         <div class="cuebtns">${owned ? (eq ? `<button class="btn alt" disabled>Equipped</button>` : `<button class="btn" data-cue="equip" data-id="${id}">Equip</button>`)
           : `<button class="btn alt" data-cue="try" data-id="${id}">Try it</button><button class="btn${can ? '' : ' poor'}" data-cue="buy" data-id="${id}">🎟 ${cost}</button>`}</div></div>
         ${!owned && !can ? `<small class="need">You need ${cost - tickets()} more tickets · finish 8 Ball games (+15 each) or do Chess quests</small>` : ''}</div>`
-        + [['Cues', c => !(CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco)], ['Cyber Sigil ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].set === 'sigil'], ['Special shapes ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco && CUE_DEFS[c[0]].set !== 'sigil']].map(([h, f]) => `<h4 class="osec">${h}</h4>` + CUE_SHOP.filter(c => f(c) && (!c[4] || cueOwned(c[0]))).map(([k, n, r, c]) => { const own = cueOwned(k); return `<button class="opt2 cue${k === id ? ' on' : ''}${SV.cue === k ? ' eq' : ''}" data-pick="${k}"><img src="${previewCue(k)}" alt="" loading="lazy"><span>${n}</span><em style="color:${RARITY[r][1]}">${SV.cue === k ? '✓ Equipped' : own ? 'Owned' : '🎟 ' + c}</em></button>`; }).join('')).join('');
+        + [['Cues', c => !(CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco)], ['Crosses ✝', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].set === 'cross'], ['Cyber Sigil ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].set === 'sigil'], ['Special shapes ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco && !CUE_DEFS[c[0]].set]].map(([h, f]) => `<h4 class="osec">${h}</h4>` + CUE_SHOP.filter(c => f(c) && (!c[4] || cueOwned(c[0]))).map(([k, n, r, c]) => { const own = cueOwned(k); return `<button class="opt2 cue${k === id ? ' on' : ''}${SV.cue === k ? ' eq' : ''}" data-pick="${k}"><img src="${previewCue(k)}" alt="" loading="lazy"><span>${n}</span><em style="color:${RARITY[r][1]}">${SV.cue === k ? '✓ Equipped' : own ? 'Owned' : '🎟 ' + c}</em></button>`; }).join('')).join('');
     }
     if (cur === 'cloth') grid = Object.entries(FELTS).map(([k, v]) => `<button class="opt2 cloth${SV.felt === k ? ' on' : ''}" data-k="felt" data-v="${k}"><i style="background:radial-gradient(circle at 40% 35%, ${v[0]}, ${v[2]})"></i><span>${k[0].toUpperCase() + k.slice(1)}</span></button>`).join('')
       + (TABLE_X[SV.style] ? `<p class="note2">The ${TABLE_STYLES.find(t => t[0] === SV.style)[1]} table has its own cloth, so this shows on the other tables.</p>` : '');
