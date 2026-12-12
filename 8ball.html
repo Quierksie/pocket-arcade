@@ -763,7 +763,7 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 let VIEW = { S: 100, ox: 0, oy: 0, port: false, dpr: 1, w: 0, h: 0 };
 let tableCanvas = null;
 const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'], black: ['#3a3a42', '#2c2c33', '#1f1f25'], pink: ['#e88ab4', '#d6739f', '#bd5f89'], orange: ['#ef8c3c', '#db7a2e', '#c06724'], gray: ['#8a929c', '#77808a', '#646c76'], yellow: ['#e8c54a', '#d4b03a', '#b8952c'] };
-const TPAD = { vampire: [0.14, 0.2, 0.1] };   // extra room: head end, foot end, each side
+const TPAD = { vampire: [0.3, 0.44, 0.1] };   // extra room: head end, foot end, each side
 const tpad = st => TPAD[st || SV.style] || [0, 0, 0];
 function layout() {
   const st = $('stage').getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1);
@@ -1209,8 +1209,8 @@ Object.assign(TABLE_X, {
         x.fillStyle = silver(x, 0, -B, 0, -B + 0.02); for (let k = 1; k < 28; k++) { const t = HX + k / 28 * (FX - HX); if (t > -0.06 && t < 0.03 || t > L - 0.03 && t < L + 0.06 || Math.abs(t - L / 2) < 0.1) continue;
           const yT = edgeY(t); for (const yy of [yT + 0.018, W - yT - 0.018]) { x.beginPath(); x.arc(t, yy, 0.0055, 0, 7); x.fill(); } }
         // silver cross on the head end
-        x.fillStyle = silver(x, HX, W / 2 - 0.08, HX + 0.16, W / 2 + 0.08); x.fillRect(HX + 0.035, W / 2 - 0.011, 0.13, 0.022); x.fillRect(HX + 0.07, W / 2 - 0.055, 0.022, 0.11);
-        x.strokeStyle = 'rgba(200,206,216,.35)'; x.lineWidth = 0.003; x.strokeRect(FX - 0.17, W / 2 - 0.12, 0.13, 0.24); },
+        const cx = HX + (PH + B) * 0.42; x.fillStyle = silver(x, cx - 0.12, W / 2 - 0.1, cx + 0.12, W / 2 + 0.1); x.fillRect(cx - 0.11, W / 2 - 0.016, 0.24, 0.032); x.fillRect(cx - 0.05, W / 2 - 0.085, 0.032, 0.17);
+        x.strokeStyle = 'rgba(200,206,216,.4)'; x.lineWidth = 0.004; x.strokeRect(FX - 0.36, W / 2 - 0.16, 0.24, 0.32); x.strokeStyle = 'rgba(200,206,216,.2)'; x.strokeRect(FX - 0.345, W / 2 - 0.145, 0.21, 0.29); },
       lip: 'rgba(220,226,236,.22)', cushBack: '#0a0403', felt: ['#6a0a14', '#1c0206'],
       feltArt: x => { // tufted velvet: diamond quilting with a button at every crossing
         const st = 0.16; x.lineWidth = 0.006;
