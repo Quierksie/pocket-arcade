@@ -763,7 +763,7 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 let VIEW = { S: 100, ox: 0, oy: 0, port: false, dpr: 1, w: 0, h: 0 };
 let tableCanvas = null;
 const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'], black: ['#3a3a42', '#2c2c33', '#1f1f25'], pink: ['#e88ab4', '#d6739f', '#bd5f89'], orange: ['#ef8c3c', '#db7a2e', '#c06724'], gray: ['#8a929c', '#77808a', '#646c76'], yellow: ['#e8c54a', '#d4b03a', '#b8952c'] };
-const TPAD = { vampire: [0.3, 0.44, 0.1] };   // extra room: head end, foot end, each side
+const TPAD = { vampire: [0.3, 0.44, 0.17] };   // extra room: head end, foot end, each side
 const tpad = st => TPAD[st || SV.style] || [0, 0, 0];
 function layout() {
   const st = $('stage').getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1);
@@ -1197,7 +1197,9 @@ Object.assign(TABLE_X, {
       scatter(x, 70, 23, (px, py, r) => { x.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.6})`; x.beginPath(); x.arc(px, py, 0.002 + r() * 0.003, 0, 7); x.fill(); }); },
     cush: ['#1b3c80', '#07112b'], nose: 'rgba(210,225,255,.7)', cap: (x, P, pr) => { const g = x.createRadialGradient(P.x - pr * .4, P.y - pr * .5, 0, P.x, P.y, pr + 0.026); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#aab6cf'); g.addColorStop(1, '#4a5570'); return g; }, hole: '#000', dots: '#dfe7ff' }),
   // a coffin: narrow head, wide shoulders, tapering foot; dark wood, brass fittings, tufted red velvet lining
-  vampire: () => { const B = BORDER, [PH, PF, PY] = TPAD.vampire, HX = -B - PH, FX = L + B + PF, sx = HX + 0.25 * (FX - HX), EH = -B + 0.03, EF = -B + 0.014, SY = -B - PY;
+  vampire: () => { const B = BORDER, [PH, PF, PY] = TPAD.vampire, HX = -B - PH, FX = L + B + PF, sx = HX + 0.25 * (FX - HX), EH = -B + 0.02, SY = -B - PY;
+    // foot edge: straight from the shoulder, just skimming past the foot corner pocket, so the foot ends up narrow
+    const CP = POCKETS[2], cy = CP.y - (0.056 * K + 0.026) - 0.012, EF = cy + (cy - SY) / (CP.x - sx) * (FX - CP.x);
     const edgeY = t => t < sx ? EH + (SY - EH) * (t - HX) / (sx - HX) : SY + (EF - SY) * (t - sx) / (FX - sx);
     const outline = (x, ins) => { const e = ins || 0, pts = [[HX + e, EH + e * 0.7], [sx, SY + e], [FX - e, EF + e * 0.7], [FX - e, W - EF - e * 0.7], [sx, W - SY - e], [HX + e, W - EH - e * 0.7]];
       x.beginPath(); x.moveTo((pts[0][0] + pts[5][0]) / 2, (pts[0][1] + pts[5][1]) / 2); for (let k = 0; k < 6; k++) { const a = pts[k], b2 = pts[(k + 1) % 6]; x.arcTo(a[0], a[1], b2[0], b2[1], 0.02); } x.closePath(); };
