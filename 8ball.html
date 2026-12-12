@@ -135,7 +135,7 @@ h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: v
 .ptrack { width: 40px; border-radius: 20px; background: linear-gradient(90deg, #0b0806, #231a14 45%, #2d231b 55%, #0b0806); box-shadow: inset 0 0 0 2px #4a3a2e, inset 0 6px 14px rgba(0,0,0,.6), 0 6px 16px rgba(0,0,0,.45); }
 .ptrack::after { content: ''; position: absolute; inset: 6px 4px; border-radius: 16px; background: repeating-linear-gradient(180deg, transparent 0 9px, rgba(255,255,255,.07) 9px 10px); pointer-events: none; }
 .pfill { left: 4px; right: 4px; top: 4px; border-radius: 16px; background: linear-gradient(#ffe27a, #ffb13b 45%, #ff5a3c); opacity: .9; box-shadow: 0 0 14px rgba(255,140,60,.55); max-height: calc(100% - 8px); }
-.pcue { width: 12px; margin-left: -6px; border-radius: 6px; box-shadow: 0 3px 6px rgba(0,0,0,.6), inset -2px 0 0 rgba(0,0,0,.18), inset 2px 0 0 rgba(255,255,255,.25); z-index: 1; }
+.pcue { width: 44px; margin-left: -22px; border-radius: 0; background: none !important; box-shadow: none; z-index: 1; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
 .power small { font-size: 10px; letter-spacing: .14em; color: #d8c4a4; }
 .pct { position: absolute; left: 50%; transform: translate(-50%, -100%); top: -6px; background: #ff7a3c; color: #fff; font-weight: 900; font-size: 12px; padding: 3px 7px; border-radius: 8px; opacity: 0; transition: opacity .12s; box-shadow: 0 3px 8px rgba(0,0,0,.4); pointer-events: none; }
 .power.drag .pct { opacity: 1; }
@@ -166,7 +166,35 @@ h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: v
   .pl .tag { font-size: 9px; padding: 2px 7px; }
 }
 .app { position: relative; }
-.hud { width: 100%; max-width: 820px; margin: 0 auto; }
+.hud { width: 100%; max-width: 1040px; margin: 0 auto; }
+.camrot { position: absolute; z-index: 3; display: flex; gap: 6px; }
+.camrot button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); background: rgba(10,30,60,.75); color: #fff; font-size: 22px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,.4); touch-action: none; }
+.zoombox button { width: 38px; height: 38px; font-size: 22px; opacity: .85; }
+.zoombox .ff { width: auto; min-width: 38px; padding: 0 9px; border-radius: 999px; font-size: 14px; }
+.zoombox .ff.on { background: linear-gradient(180deg, #f6d57a, #d9a33a); color: #2a1a00; opacity: 1; border-color: #fff3c0; }
+.camrot button:active { transform: scale(.94); background: rgba(30,70,130,.9); }
+.pmenu .btn, .pmenu .rowbtn { width: 100%; }
+.pmenu .card { max-height: 92vh; overflow-y: auto; }
+@media (max-width: 360px) { .pl .grp small { font-size: 9.5px; padding: 2px 6px; letter-spacing: 0; } .pl b { font-size: 13.5px; } .pl .av { width: 32px; height: 32px; } }
+.pmenu .pgrid { display: grid; gap: 8px; margin-top: 12px; }
+.pmenu .danger { background: linear-gradient(180deg, #e2533f, #b8322a) !important; color: #fff !important; }
+@media (min-width: 601px) {
+  .pl { padding: 12px 18px; gap: 14px; border-radius: 22px; }
+  .pl .av { width: 54px; height: 54px; font-size: 22px; }
+  .pl b { font-size: 19px; }
+  .pl .grp { min-height: 24px; margin-top: 5px; }
+  .pl .grp img { width: 23px; height: 23px; }
+  .pl .grp small { font-size: 12.5px; padding: 3px 11px; }
+  .pl .tag { font-size: 11px; padding: 3px 11px; top: -11px; }
+  .hud .mid { width: 52px; height: 52px; }
+  .hud .mid img { width: 36px !important; height: 36px !important; }
+}
+@media (max-width: 600px) {
+  .pl { padding: 8px 10px; gap: 8px; }
+  .pl .av { width: 38px; height: 38px; font-size: 16px; }
+  .pl b { font-size: 15px; }
+  .pl .grp img { width: 15px; height: 15px; }
+}
 header .ib, header a { background: linear-gradient(180deg, #2e241d, #1d1612); border: 1px solid #3f3229; box-shadow: 0 4px 10px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06); }
 @media (max-height: 540px) and (orientation: landscape) {
   body.ingame header { position: absolute; left: 0; right: 0; top: 0; z-index: 4; pointer-events: none; padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px); }
@@ -260,7 +288,9 @@ header .ib, header a { background: linear-gradient(180deg, #24548f, #153a6c); bo
     <div class="hud"><div class="pl" id="pl0"></div><div class="mid" id="hudMid"></div><div class="pl" id="pl1"></div></div>
     <div class="stage" id="stage">
       <canvas id="cv"></canvas>
-      <div class="power" id="power" title="Drag down to pull the cue back, let go to shoot"><span class="pct" id="pct">0%</span><div class="ptrack" id="ptrack"><div class="pfill" id="pfill"></div><div class="pcue" id="pcue"></div></div><small>POWER</small></div>
+      <div class="camrot zoombox" id="zoomBox"><button data-z="-1" title="Zoom out (-)">−</button><button data-z="1" title="Zoom in (+)">+</button><button class="ff" id="ffBtn" title="Fast forward (F)">⏩</button></div>
+      <div class="camrot" id="camRot" hidden><button data-r="-1" title="Turn the camera (Q)">⟲</button><button data-r="1" title="Turn the camera (E)">⟳</button></div>
+      <div class="power" id="power" title="Drag down to pull the cue back, let go to shoot"><span class="pct" id="pct">0%</span><div class="ptrack" id="ptrack"><div class="pfill" id="pfill"></div><canvas class="pcue" id="pcue" width="44" height="300"></canvas></div><small>POWER</small></div>
       <div class="fine" id="fine" title="Fine aim: drag up or down"></div>
       <button class="spin" id="spinBtn" aria-label="Cue ball spin" title="Spin"><canvas id="spinMini" width="96" height="96"></canvas></button>
       <div class="toast" id="toast"></div>
@@ -554,10 +584,10 @@ function simulate(bs, ang, speed, spin, maxT = 20, dt = DT_PLAN) {
 // RULES
 // =====================================================================
 const BOTS = [
-  { id: 'chalky', name: 'Chalky', lv: 'Easy', col: '#3d9a5a', ang: 2.6, pow: 0.22, look: 0, pick: 3, bonus: 5 },
-  { id: 'kate', name: 'Kate', lv: 'Medium', col: '#2a7fd0', ang: 1.0, pow: 0.10, look: 0.5, pick: 2, safe: [3, 2], bonus: 15 },
-  { id: 'bo', name: 'Bank Shot Bo', lv: 'Hard', col: '#c9822a', ang: 0.38, pow: 0.05, look: 1, pick: 1, safe: [5, 3], bonus: 30 },
-  { id: 'vex', name: 'Vex', lv: 'Expert', col: '#b8323a', ang: 0.12, pow: 0.025, look: 1.4, pick: 1, safe: [8, 5], bonus: 60 },
+  { id: 'chalky', name: 'Chalky', lv: 'Easy', col: '#3d9a5a', ang: 1.6, pow: 0.12, look: 0, pick: 2, make: 0.5, bonus: 5 },
+  { id: 'kate', name: 'Kate', lv: 'Medium', col: '#2a7fd0', ang: 0.8, pow: 0.07, look: 0.5, pick: 2, make: 0.6, safe: [3, 2], bonus: 15 },
+  { id: 'bo', name: 'Bank Shot Bo', lv: 'Hard', col: '#c9822a', ang: 0.38, pow: 0.04, look: 1, pick: 1, make: 0.86, safe: [5, 3], bonus: 30 },
+  { id: 'vex', name: 'Vex', lv: 'Expert', col: '#b8323a', ang: 0.2, pow: 0.025, look: 1.4, pick: 1, make: 0.93, safe: [8, 5], bonus: 60 },
 ];
 let G = null;
 const ownLeft = (bs, grp) => bs.filter(b => b.on && b.n && b.n !== 8 && groupOf(b.n) === grp).length;
@@ -699,7 +729,7 @@ function botPlan(game, bot, done) {
   for (const m of mults) for (const sy of spins) for (const ln of lines) {
     if (jobs.length >= budget - 8) break;
     if ((m !== 1.25 || sy) && ln !== lines[0] && lines.indexOf(ln) > 3) continue;
-    jobs.push({ place: ln.pl, ang: ln.o.ang, speed: Math.min(VMAX, needSpeed(ln.o) * m), spin: { x: 0, y: sy }, call: ln.o.p });
+    jobs.push({ place: ln.pl, ang: ln.o.ang, speed: Math.min(VMAX, needSpeed(ln.o) * m), spin: { x: 0, y: sy }, call: ln.o.p, line: ln.o });
   }
   // safeties: just touch one of ours softly or firmly
   const s0 = starts[0], cx = s0 ? s0.x : bs[0].x, cy = s0 ? s0.y : bs[0].y;
@@ -741,12 +771,25 @@ function botPlan(game, bot, done) {
     finish();
   };
   const finish = () => {
-    // weaker bots sometimes take a worse plan
-    if (bot.pick > 1) { const good = jobs.filter(j => j.score > best.score - 260).sort((a, b) => b.score - a.score); best = good[Math.floor(Math.random() * Math.min(bot.pick, good.length))] || best; }
+    // weaker bots sometimes go for a slightly worse pot (never a random blast)
+    if (bot.pick > 1 && best && best.line) { const good = jobs.filter(j => j.line && j.score > best.score - 200).sort((a, b) => b.score - a.score); best = good[Math.floor(Math.random() * Math.min(bot.pick, good.length))] || best; }
     if (!best) best = { ang: Math.random() * 6.28, speed: 2, spin: { x: 0, y: 0 }, place: starts[0] };
-    // human-like error
     const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.75;
-    done({ ang: best.ang + gauss() * bot.ang * Math.PI / 180, speed: clamp(best.speed * (1 + gauss() * bot.pow), 0.3, VMAX), spin: best.spin, place: best.place, call: best.call });
+    const speed = clamp(best.speed * (1 + gauss() * bot.pow), 0.3, VMAX), out = { ang: best.ang, speed, spin: best.spin, place: best.place, call: best.call };
+    const o = best.line; if (o) out.tn = o.t.n;
+    if (!o) { out.ang += gauss() * bot.ang * 0.5 * Math.PI / 180; return done(out); }   // safety: played with a little wobble
+    // a pot attempt: make it or miss it, depending on the bot and how hard the shot is
+    const hard = 0.22 * clamp((o.cd + o.td - 0.7) / 1.6, 0, 1) + 0.45 * (1 - o.cos) + (POCKETS[o.p].side ? 0.05 : 0);
+    const pMake = clamp(bot.make - hard, 0.12, 0.96);
+    let bs2 = bs; if (best.place) { bs2 = cloneBalls(bs); bs2[0].x = best.place.x; bs2[0].y = best.place.y; bs2[0].on = true; }
+    if (Math.random() < pMake) { out.ang += gauss() * 0.03 * Math.PI / 180; return done(out); }
+    // miss: the smallest aiming error that keeps it out, so it clips the jaw or slides past instead of going anywhere
+    const sgn = Math.random() < 0.5 ? 1 : -1;
+    for (const deg of [0.2, 0.3, 0.45, 0.65, 0.9, 1.25, 1.7, 2.3]) for (const sd of [sgn, -sgn]) {
+      const a = best.ang + sd * deg * Math.PI / 180, sim = simulate(bs2, a, speed, best.spin);
+      if (!sim.ev.potted.includes(o.t.n) && !sim.ev.potted.includes(0) && !sim.ev.potted.includes(8)) { out.ang = a; out.missed = deg; return done(out); }
+    }
+    out.ang += sgn * 0.6 * Math.PI / 180; done(out);
   };
   setTimeout(slice, 30);
 }
@@ -770,34 +813,50 @@ function layout() {
   VIEW.dpr = dpr; VIEW.w = st.width; VIEW.h = st.height;
   cv.width = Math.round(st.width * dpr); cv.height = Math.round(st.height * dpr);
   const [pdh, pdf, pdy] = tpad(), TL = L + 2 * BORDER + pdh + pdf, TW = W + 2 * BORDER + 2 * pdy;
-  const port = st.height > st.width * 1.05;
+  // upright or sideways: whichever makes the table bigger (small windows usually want upright)
+  const fitP = Math.min((st.width - 80) / TW, (st.height - 12) / TL), fitL = Math.min((st.width - 160) / TL, (st.height - 12) / TW);
+  const port = fitP > fitL * 1.02;
   VIEW.port = port;
   // controls get their own columns so nothing ever overlaps:
   // landscape: power on the left, fine aim + spin on the right; portrait: all three down the right side
   const col = 60, gap = 10;
-  const aw = st.width - (port ? col + gap * 2 : col * 2 + gap * 4), ah = st.height - 12;
+  const desk = !port && st.width >= 900 && matchMedia('(pointer: fine)').matches;   // desktop: every control on the right
+  const aw = st.width - (port ? col + gap * 2 : desk ? col * 2 + gap * 5 : col * 2 + gap * 4), ah = st.height - 12;
   let S, tw, th, left, top;
   VIEW.iso = SV.view === 'iso';
   if (VIEW.iso) {
     // isometric camera: turn the table ISO_YAW, look down at it from an angle (screen y squashed by ISO_K)
     // upright phones look straight down the length of the table instead of across the diagonal, so it fills the screen
-    const yaw = port ? Math.PI / 2 : ISO_YAW, k = port ? 0.62 : ISO_K, c = Math.cos(yaw), sn = Math.sin(yaw), hz = Math.sqrt(1 - k * k), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy];
+    const yaw = (port ? Math.PI / 2 : ISO_YAW) + (SV.yawOff || 0), k = port ? 0.62 : ISO_K, c = Math.cos(yaw), sn = Math.sin(yaw), hz = Math.sqrt(1 - k * k), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy];
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const X of xs) for (const Y of ys) { const px = c * X - sn * Y, py = k * (sn * X + c * Y); x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
     const bw = x1 - x0, bh = y1 - y0 + hz * (ISO_DEPTH + R * 2);
     S = Math.min(aw / bw, ah / bh); tw = bw * S; th = bh * S;
-    left = port ? gap + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2; top = (st.height - th) / 2;
+    left = port || desk ? gap * 2 + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2; top = (st.height - th) / 2;
     VIEW.M = [c * S, k * sn * S, -sn * S, k * c * S, left - x0 * S, top + hz * R * 2 * S - y0 * S];
-    VIEW.hz = hz; VIEW.k = k; VIEW.cam = { key: 'iso' + (port ? 'p' : ''), r: [c, -sn, 0], dn: [k * sn, k * c, hz], f: [-hz * sn, -hz * c, k] };
+    VIEW.hz = hz; VIEW.k = k; VIEW.cam = { key: 'iso' + (port ? 'p' : '') + yaw.toFixed(3), r: [c, -sn, 0], dn: [k * sn, k * c, hz], f: [-hz * sn, -hz * c, k] };
   } else {
     S = port ? Math.min(aw / TW, ah / TL) : Math.min(aw / TL, ah / TW);
     tw = (port ? TW : TL) * S; th = (port ? TL : TW) * S;
-    left = port ? gap + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2; top = (st.height - th) / 2;
+    left = port ? gap + (aw - tw) / 2 : desk ? gap * 2 + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2; top = (st.height - th) / 2;
     const ox = left + (BORDER + (port ? pdy : pdh)) * S, oy = top + (BORDER + (port ? pdh : pdy)) * S;   // screen point of table (0,0)
     VIEW.M = port ? [0, S, -S, 0, ox + W * S, oy] : [S, 0, 0, S, ox, oy];
     VIEW.hz = 0; VIEW.cam = port ? CAM_PORT : CAM_TOP;
   }
+  // zoom: blow the view up around the cue ball (or the middle), then slide it so the table fills the play area
+  const z = clamp(SV.zoom || 1, 1, 3);
+  if (z > 1) {
+    const areaL = port ? gap : desk ? gap : col + gap * 2, areaR = areaL + aw, areaT = 6, areaB = st.height - 6;
+    const F = G && G.balls[0].on ? G.balls[0] : { x: L / 2, y: W / 2 }, M0 = VIEW.M, px = M0[0] * F.x + M0[2] * F.y + M0[4], py = M0[1] * F.x + M0[3] * F.y + M0[5];
+    const cx = (areaL + areaR) / 2, cy = (areaT + areaB) / 2;
+    let nl = cx + (left - px) * z, nt = cy + (top - py) * z; const nw = tw * z, nh = th * z;
+    nl = nw > areaR - areaL ? clamp(nl, areaR - nw, areaL) : areaL + (areaR - areaL - nw) / 2;
+    nt = nh > areaB - areaT ? clamp(nt, areaB - nh, areaT) : areaT + (areaB - areaT - nh) / 2;
+    const ox = nl - left * z, oy = nt - top * z;   // screen' = screen * z + (ox, oy)
+    VIEW.M = [M0[0] * z, M0[1] * z, M0[2] * z, M0[3] * z, M0[4] * z + ox, M0[5] * z + oy];
+    VIEW.box = { left: Math.max(nl, areaL), top: Math.max(nt, areaT), w: Math.min(nl + nw, areaR) - Math.max(nl, areaL), h: Math.min(nt + nh, areaB) - Math.max(nt, areaT) };
+    S *= z;
+  } else VIEW.box = { left, top, w: tw, h: th };
   VIEW.S = S;
-  VIEW.box = { left, top, w: tw, h: th };
   const pw = $('power'), fn = $('fine'), sb = $('spinBtn'), SPIN_H = 52 + 18, LABEL = 22;
   const place = (el, x, y, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (h != null) el.style.height = h + 'px'; };
   if (port) {
@@ -807,14 +866,22 @@ function layout() {
     place(pw, x + (col - 54) / 2, pTop, ph);
     const fTop = pTop + ph + LABEL + 14, fH = top + th - fTop - 4;
     fn.hidden = fH < 44; place(fn, x + (col - 30) / 2, fTop, Math.min(fH, 160));
+  } else if (desk) {
+    const x = left + tw + gap * 2, cTop = top + 4 + SPIN_H + 14, cH = Math.min(400, top + th - cTop - LABEL - 6);
+    place(sb, x + (col * 2 + gap - 52) / 2, top + 4);
+    place(pw, x + (col - 54) / 2, cTop, cH);
+    fn.hidden = cH < 44; place(fn, x + col + gap + (col - 30) / 2, cTop + 26, Math.min(cH - 26, 300));
   } else {
     place(pw, left - gap - col + (col - 54) / 2, top + 4, Math.min(340, th - LABEL - 10));
     const x = left + tw + gap, fTop = top + 4 + SPIN_H + 12, fH = top + th - fTop - 4;
     place(sb, x + (col - 52) / 2, top + 4);
     fn.hidden = fH < 44; place(fn, x + (col - 30) / 2, fTop, Math.min(fH, 240));
   }
+  const cr = $('camRot'); cr.hidden = !VIEW.iso; if (VIEW.iso) place(cr, left + 6, top + th - 50);
+  place($('zoomBox'), port ? left + tw - 92 : left + 6, port ? top + 6 : top + 6);
   tableCanvas = null;
   if (G) G.balls.forEach(b => b.dirty = true);
+  requestAnimationFrame(() => { pcueKey = ''; renderPowerCue(); });
 }
 // camera: VIEW.M maps table (x, y) to screen like a canvas transform; VIEW.cam says which way the camera looks (for the ball sprites)
 const ISO_YAW = Math.PI / 4, ISO_K = 0.5, ISO_DEPTH = 0.1;
@@ -832,9 +899,17 @@ function tableTransform(c) { const M = VIEW.M, d = VIEW.dpr; c.setTransform(M[0]
 // angled view: give the table some thickness by stacking a darkened copy under it
 function withDepth(c) {
   if (!VIEW.hz) return c;
-  const out = document.createElement('canvas'); out.width = c.width; out.height = c.height; const x = out.getContext('2d'), n = Math.max(2, Math.round(VIEW.hz * ISO_DEPTH * VIEW.S * VIEW.dpr));
-  x.filter = 'brightness(28%)'; for (let i = n; i >= 1; i--) x.drawImage(c, 0, i); x.filter = 'none';
-  x.globalAlpha = 0.5; x.filter = 'brightness(55%)'; x.drawImage(c, 0, 1); x.filter = 'none'; x.globalAlpha = 1; x.drawImage(c, 0, 0); return out;
+  const w = c.width, h = c.height, n = Math.max(2, Math.round(VIEW.hz * ISO_DEPTH * VIEW.S * VIEW.dpr));
+  // the solid part of the table only (drop shadows and glows left out), so the sides are crisp
+  const src = c.getContext('2d').getImageData(0, 0, w, h), sil = new ImageData(w, h), sd = src.data, dd = sil.data;
+  for (let i = 0; i < sd.length; i += 4) if (sd[i + 3] > 230) { dd[i] = sd[i]; dd[i + 1] = sd[i + 1]; dd[i + 2] = sd[i + 2]; dd[i + 3] = 255; }
+  const sc = document.createElement('canvas'); sc.width = w; sc.height = h; sc.getContext('2d').putImageData(sil, 0, 0);
+  const out = document.createElement('canvas'); out.width = w; out.height = h; const x = out.getContext('2d');
+  // soft shadow on the floor, then the sides: darker toward the bottom, a lit edge just under the top
+  x.save(); x.filter = `blur(${Math.round(10 * VIEW.dpr)}px) brightness(0)`; x.globalAlpha = 0.55; x.drawImage(sc, 0, n + 10 * VIEW.dpr); x.restore();
+  for (let i = n; i >= 1; i--) { x.filter = `brightness(${Math.round(22 + 30 * (1 - i / n))}%) saturate(80%)`; x.drawImage(sc, 0, i); }
+  x.filter = 'brightness(75%)'; x.drawImage(sc, 0, 1); x.filter = 'none';
+  x.drawImage(c, 0, 0); return out;
 }
 function drawTable() {
   if (SV.style === 'toon') return drawTableToon();
@@ -1889,6 +1964,7 @@ function drawCue() {
   let pull = pullShow;
   if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
   const cs = TRY_CUE || SV.cue, shaped = !!(CUE_DEFS[cs] && CUE_DEFS[cs].deco);
+  renderPowerCue();
   const gap = R * S * (VIEW.hz ? 1.25 : 1.25 * fq) + pull * 0.28 * S * fq, len = (shaped ? 0.95 : 1.2) * S * (VIEW.hz ? Math.max(0.6, fq) : 1);
   const tipX = cx - dx * gap, tipY = cy - dy * gap, endX = tipX - dx * len, endY = tipY - dy * len;
   const px = -dy, py = dx, w0 = 0.008 * S, w1 = 0.018 * S;
@@ -1911,6 +1987,7 @@ function startTurn() {
   if (G.over) return;
   const pl = G.players[G.turn];
   G.phase = 'aim'; G.botAim = false; G.call8 = null;
+  if ((SV.zoom || 1) > 1) layout();
   if (!G.balls[0].on) { // ball in hand: put the cue ball somewhere sensible
     const c = G.balls[0]; c.on = true; c.vx = c.vy = 0; c.dirty = true;
     let x = HEAD.x, y = HEAD.y;
@@ -1975,7 +2052,7 @@ function gameOver(win, why) {
   SV.games++;
   if (G.mode === 'bot') { const bot = G.players.find(p => p.bot).bot, r = SV.rec[bot.id] || (SV.rec[bot.id] = { w: 0, l: 0 }); youWin ? r.w++ : r.l++; }
   save(); renderMenu();
-  const vsBot = G.mode === 'bot' && G.players.find(p => p.bot).bot, earned = 15 + (youWin && vsBot ? vsBot.bonus || 0 : 0); if (AR) AR.addTickets(earned);
+  const vsBot = G.mode === 'bot' && G.players.find(p => p.bot).bot, earned = G.forfeit ? 0 : 15 + (youWin && vsBot ? vsBot.bonus || 0 : 0); if (AR && earned) AR.addTickets(earned);
   sound(youWin === false ? 'lose' : 'win');
   setTimeout(() => {
     const ov = document.createElement('div'); ov.className = 'ov';
@@ -1995,8 +2072,9 @@ function gameOver(win, why) {
 function runBot() {
   const bot = curBot(); G.phase = 'aim'; setControls();
   $('hudMid').textContent = 'thinking…';
-  botPlan(G, bot, plan => {
+  botPlan(G, bot, function go(plan) {
     if (!G || G.over || curBot() !== bot) return;
+    if (PAUSED) return setTimeout(() => go(plan), 250);
     G.call8 = plan.call != null ? plan.call : null;
     if (plan.place) { const c = G.balls[0]; c.x = plan.place.x; c.y = plan.place.y; c.on = true; c.dirty = true; }
     SPIN = plan.spin || { x: 0, y: 0 };
@@ -2006,20 +2084,20 @@ function runBot() {
     const pow = clamp((Math.pow((plan.speed - 0.25) / (VMAX - 0.25), 1 / 1.25)) || 0, 0, 1);
     const anim = () => {
       if (!G || G.over || G.phase !== 'aim') return;
-      const k = clamp((performance.now() - t0) / 650, 0, 1), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const k = clamp((performance.now() - t0) / (650 / FF()), 0, 1), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       AIM = from + dA * e;
       if (k < 1) return requestAnimationFrame(anim);
       AIM = to;
       const t1 = performance.now();
       const pullA = () => {
-        const q = clamp((performance.now() - t1) / 420, 0, 1); pullShow = pow * q;
+        const q = clamp((performance.now() - t1) / (420 / FF()), 0, 1); pullShow = pow * q;
         if (q < 1) return requestAnimationFrame(pullA);
         setTimeout(() => { pullShow = 0; G.ev = null; const sp = plan.speed;
           G.before = cloneBalls(G.balls); G.ev = newEv(); G.phase = 'moving'; G.ballInHand = false; strikeAnim = { t: performance.now(), pull: pow }; sound('cue', sp / VMAX);
           setTimeout(() => { strikeAnim = null; strike(G.balls, AIM, sp, SPIN); G.shots++; }, 90);
         }, 140);
       };
-      setTimeout(pullA, 220);
+      setTimeout(pullA, 220 / FF());
     };
     requestAnimationFrame(anim);
   });
@@ -2045,15 +2123,15 @@ function tickTimer() {
 let lastT = 0, acc = 0, fxQ = [];
 function loop(t) {
   const dt = Math.min(0.05, (t - (lastT || t)) / 1000); lastT = t;
-  if (G && G.phase === 'moving' && !strikeAnim) {
-    acc += dt;
+  if (G && G.phase === 'moving' && !strikeAnim && !PAUSED) {
+    acc += dt * FF();
     while (acc >= DT) { acc -= DT; step(G.balls, G.ev, fxQ, true); }
     // sounds for this frame
     let bv = 0, rv = 0;
     for (const f of fxQ) { if (f.t === 'ball') bv = Math.max(bv, f.v); else if (f.t === 'rail') rv = Math.max(rv, f.v); else if (f.t === 'pot') { sound('pot', f.v); sinking.push({ b: f.b, x: f.b.x, y: f.b.y, p: f.p, t: performance.now() }); renderHud(); } }
     if (bv) sound('ball', bv); if (rv) sound('rail', rv);
     fxQ = [];
-    if (!moving(G.balls) && G.ev) { acc = 0; G.phase = 'judging'; setTimeout(afterShot, 250); }
+    if (!moving(G.balls) && G.ev) { acc = 0; G.phase = 'judging'; setTimeout(afterShot, 250 / FF()); }
   } else acc = 0;
   if (!$('game').hidden) { frame(); tickTimer(); }
   requestAnimationFrame(loop);
@@ -2099,6 +2177,7 @@ const stageXY = e => { const r = cv.getBoundingClientRect(); return [e.clientX -
 let aimLock = false; // set after using the fine-aim wheel or power bar, so the mouse doesn't undo it
 const onTable = (sx, sy) => { const b = VIEW.box; return b && sx >= b.left && sx <= b.left + b.w && sy >= b.top && sy <= b.top + b.h; };
 cv.addEventListener('pointerdown', e => {
+  if (VIEW.iso && e.button === 2) { drag = { kind: 'rot', id: e.pointerId, sx: stageXY(e)[0] }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } return; }
   if (!G || G.phase !== 'aim' || curBot() || G.over) return;
   const [sx, sy] = stageXY(e), [tx, ty] = TI(sx, sy), c = G.balls[0];
   if (!onTable(sx, sy)) return;
@@ -2111,6 +2190,7 @@ cv.addEventListener('pointerdown', e => {
   drag = { kind: 'aim', id: e.pointerId, sx, sy, moved: false, a0: AIM, f0: Math.atan2(ty - c.y, tx - c.x), tx, ty };
 });
 cv.addEventListener('pointermove', e => {
+  if (drag && drag.kind === 'rot' && e.pointerId === drag.id) { const x = stageXY(e)[0]; turnCam((x - drag.sx) * 0.006); drag.sx = x; return; }
   if (!G || G.phase !== 'aim' || curBot() || G.over) return;
   const [sx, sy] = stageXY(e), [tx, ty] = TI(sx, sy), c = G.balls[0];
   if (!drag) { if (e.pointerType === 'mouse') cv.style.cursor = !onTable(sx, sy) ? 'default' : G.ballInHand && Math.hypot(tx - c.x, ty - c.y) < R * 2.6 ? 'grab' : 'crosshair'; return; }
@@ -2131,6 +2211,7 @@ cv.addEventListener('pointermove', e => {
 const endPtr = e => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
+  if (d.kind === 'rot') { save(); return; }
   if (d.kind === 'aim' && !d.moved) { const c = G.balls[0]; if (Math.hypot(d.tx - c.x, d.ty - c.y) > R) AIM = Math.atan2(d.ty - c.y, d.tx - c.x); }
   if (d.kind === 'pull') {
     if (POWER > 0.03) { const p = POWER; POWER = 0; pullShow = 0; drawPower(); shoot(p); }
@@ -2138,7 +2219,7 @@ const endPtr = e => {
   }
 };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
-cv.addEventListener('wheel', e => { if (!G || G.phase !== 'aim' || curBot()) return; e.preventDefault(); AIM += (e.deltaY > 0 ? 1 : -1) * (e.shiftKey ? 0.8 : 0.12) * Math.PI / 180; }, { passive: false });
+cv.addEventListener('wheel', e => { if (e.ctrlKey || !G || G.phase !== 'aim' || curBot()) return; e.preventDefault(); AIM += (e.deltaY > 0 ? 1 : -1) * (e.shiftKey ? 0.8 : 0.12) * Math.PI / 180; }, { passive: false });
 // power bar: drag down, let go to shoot
 (function powerBar() {
   const tr = $('ptrack'); let pd = null;
@@ -2147,12 +2228,40 @@ cv.addEventListener('wheel', e => { if (!G || G.phase !== 'aim' || curBot()) ret
   const up = e => { if (!pd || e.pointerId !== pd.id) return; pd = null; const p = POWER; POWER = 0; pullShow = 0; drawPower(); if (p > 0.03) shoot(p); };
   tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', () => { pd = null; POWER = 0; pullShow = 0; drawPower(); });
 })();
+let pcueKey = '';
+function renderPowerCue() {
+  const c = $('pcue'), r = c.getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1), style = TRY_CUE || SV.cue, key = style + '|' + Math.round(r.height) + '|' + dpr;
+  if (key === pcueKey || r.height < 20) return; pcueKey = key;
+  c.width = Math.round(44 * dpr); c.height = Math.round(r.height * dpr); const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const shaped = !!(CUE_DEFS[style] && CUE_DEFS[style].deco);
+  paintCue(x, 22, 4, 0, -1, r.height - (shaped ? 14 : 8), 3.2, 5.6, style, shaped ? 1.2 : 1);
+}
 function drawPower() {
+  renderPowerCue();
   const h = $('ptrack').getBoundingClientRect().height;
   $('pfill').style.height = (POWER * 100) + '%';
   $('pct').textContent = Math.round(POWER * 100) + '%'; $('power').classList.toggle('drag', POWER > 0.01);
   $('pcue').style.transform = `translateY(${POWER * h * 0.82}px)`;
 }
+// fast forward: 1x / 2x / 4x for the balls rolling (and the bots lining up)
+const FF = () => SV.ff || 1;
+function setFF(v) { SV.ff = v; save(); const b = $('ffBtn'); b.textContent = v > 1 ? `⏩ ${v}×` : '⏩'; b.classList.toggle('on', v > 1); }
+$('ffBtn').onclick = () => setFF(FF() === 1 ? 2 : FF() === 2 ? 4 : 1);
+document.addEventListener('keydown', e => { if (G && !$('game').hidden && !document.querySelector('.ov') && (e.key === 'f' || e.key === 'F')) $('ffBtn').click(); });
+setTimeout(() => setFF(FF()), 0);
+// zoom (handy in a small window)
+function setZoom(z) { SV.zoom = clamp(Math.round(z * 4) / 4, 1, 3); save(); layout(); if (SV.zoom > 1) toast(`Zoom ${SV.zoom}×`, ''); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#zoomBox [data-z]'); if (b) setZoom((SV.zoom || 1) + +b.dataset.z * 0.25); });
+cv.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); e.stopImmediatePropagation(); setZoom((SV.zoom || 1) - Math.sign(e.deltaY) * 0.25); }, { passive: false, capture: true });
+document.addEventListener('keydown', e => { if (!G || $('game').hidden || document.querySelector('.ov')) return; if (e.key === '+' || e.key === '=') setZoom((SV.zoom || 1) + 0.25); if (e.key === '-' || e.key === '_') setZoom((SV.zoom || 1) - 0.25); });
+// turning the camera (angled view): hold the buttons, Q / E, or right-drag on the table
+let rotT = null;
+function turnCam(d) { SV.yawOff = ((SV.yawOff || 0) + d) % (Math.PI * 2); layout(); }
+document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('#camRot [data-r]'); if (!b) return; e.preventDefault();
+  const d = +b.dataset.r * 0.05, tick = () => { turnCam(d); rotT = setTimeout(tick, 33); }; tick(); });
+const rotStop = () => { if (rotT) { clearTimeout(rotT); rotT = null; save(); } };
+document.addEventListener('pointerup', rotStop); document.addEventListener('pointercancel', rotStop);
+cv.addEventListener('contextmenu', e => { if (VIEW.iso) e.preventDefault(); });
 // fine aim strip
 (function fineAim() {
   const f = $('fine'); let fd = null;
@@ -2162,6 +2271,8 @@ function drawPower() {
 })();
 document.addEventListener('keydown', e => {
   if (!G || $('game').hidden || G.phase !== 'aim' || curBot() || document.querySelector('.ov')) return;
+  if (VIEW.iso && (e.key === 'q' || e.key === 'Q')) { turnCam(-0.08); save(); }
+  if (VIEW.iso && (e.key === 'e' || e.key === 'E')) { turnCam(0.08); save(); }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { AIM -= (e.shiftKey ? 1 : 0.1) * Math.PI / 180; e.preventDefault(); }
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { AIM += (e.shiftKey ? 1 : 0.1) * Math.PI / 180; e.preventDefault(); }
 });
@@ -2233,13 +2344,40 @@ function showScreen(k) {
   $('back').textContent = k === 'game' ? '‹ Menu' : '‹ Arcade';
   if (k === 'menu') { renderMenu(); document.querySelectorAll('.ov').forEach(o => o.remove()); }
 }
-$('back').onclick = e => {
-  if (!$('game').hidden) {
-    e.preventDefault();
-    if (G && !G.over && G.shots > 0) { if (!confirmLeave()) return; }
-    G = null; showScreen('menu');
-  }
-};
+$('back').onclick = e => { if (!$('game').hidden) { e.preventDefault(); openPause(); } };
+let PAUSED = false;
+function openPause() {
+  if (!G || document.querySelector('.ov.pmenu')) return;
+  PAUSED = true; const ov = document.createElement('div'); ov.className = 'ov pmenu';
+  const canForfeit = !G.over && (G.mode === 'pvp' || !curBot() || true);
+  ov.innerHTML = `<div class="card"><h3>Paused</h3>
+    <div class="pgrid"><button class="btn" data-p="resume">Resume</button>
+    <button class="btn alt" data-p="restart">Restart</button>
+    ${canForfeit ? `<button class="btn danger" data-p="forfeit">${G.mode === 'bot' ? 'Forfeit' : `Forfeit (${esc(G.players[G.turn].name)})`}</button>` : ''}</div>
+    <button class="rowbtn" data-p="settings" style="margin-top:12px">Settings<i>›</i></button>
+    <button class="rowbtn" data-p="cust">Customize<i>›</i></button>
+    <button class="rowbtn" data-p="rules">How to play<i>›</i></button>
+    <div class="pgrid" style="grid-template-columns:1fr 1fr"><button class="btn alt" data-p="menu">8 Ball menu</button><a class="btn alt" href="./" style="text-align:center;text-decoration:none">Arcade</a></div></div>`;
+  const close = () => { ov.remove(); PAUSED = false; };
+  ov.onclick = e => {
+    if (e.target === ov) return close();
+    const a = e.target.closest('[data-p]'); if (!a) return; const k = a.dataset.p;
+    if (k === 'resume') close();
+    else if (k === 'restart') { close(); newGame(G.players.map(p => ({ name: p.name, bot: p.bot, col: p.col })), G.breaker, G.mode); }
+    else if (k === 'forfeit') { if (!confirm('Forfeit this game?')) return; close(); const loser = G.mode === 'bot' ? G.players.findIndex(p => !p.bot) : G.turn; G.forfeit = true; gameOver(1 - loser, `${G.players[loser].name} forfeited`); }
+    else if (k === 'menu') { close(); G = null; showScreen('menu'); }
+    else if (k === 'settings') { close(); $('setBtn').click(); }
+    else if (k === 'cust') { close(); openCustomize(); }
+    else if (k === 'rules') { close(); $('rulesBtn').click(); }
+  };
+  document.body.append(ov);
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || $('game').hidden) return;
+  const ovs = document.querySelectorAll('.ov'); e.preventDefault();
+  if (ovs.length) { const top = ovs[ovs.length - 1]; if (top.classList.contains('pmenu')) { top.remove(); PAUSED = false; } else if (!G || !G.over) top.remove(); return; }
+  openPause();
+});
 function confirmLeave() { return window.confirm('Leave this game?'); }
 function renderMenu() {
   $('bots').innerHTML = BOTS.map(b => { const r = SV.rec[b.id]; return `<button class="bot" data-b="${b.id}"><canvas width="80" height="80" data-n="${{ chalky: 1, kate: 2, bo: 13, vex: 8 }[b.id]}"></canvas><div><b>${b.name}</b><span class="lv" style="background:${b.col}33;color:${b.col}">${b.lv.toUpperCase()}</span><small style="display:block;margin-top:2px">${r ? `${r.w}W ${r.l}L` : 'Not played yet'} · win +${15 + b.bonus} 🎟</small></div></button>`; }).join('');

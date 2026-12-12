@@ -30,6 +30,10 @@ Tap to mine, sell ores, upgrade your gear and drill toward the planet core.
 
 ## 8 Ball
 
+- Pause menu (Esc or ‹ Menu): Resume, Restart, Forfeit (no tickets), Settings, Customize, How to play, 8 Ball menu, Arcade.
+- Zoom (− / + buttons, +/- keys, Ctrl+scroll) centres on the cue ball each turn; layout picks upright vs sideways by whichever gives the bigger table (small windows). Fast forward ⏩ 1×/2×/4× (F). Angled view turns 360° (⟲ ⟳, Q/E, right-drag). Desktop: spin, power and fine aim on the right; the power bar shows your equipped cue.
+- Bots: make-or-miss by `bot.make` minus shot difficulty; a miss uses the smallest aim error that keeps the ball out (jaw rattles instead of wild shots).
+
 - Camera (Settings): Top-down or Angled. Everything maps through `VIEW.M` (table→screen affine) and `VIEW.cam` (camera axes for the ball sprites). Angled = isometric (45° turn, 0.5 squash) on wide screens, a straight down-the-table tilt on upright phones; balls are lifted a radius above the cloth (`TB2`), drawn back to front, table gets thickness in `withDepth`.
 
 - Cue ball skins (Customize → Cue ball): 21 skins in `CB_SHOP` painted by `cuePaint` (Blood and Classic free, others 80–300 tickets, owned as `cb_<id>`). `SV.cueSkin`.
