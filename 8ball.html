@@ -3277,7 +3277,7 @@ function g3Build() {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getZ(i);
       // cushions: felt all round; rail frame: dark where it shows inside the pocket mouths, wood outside
-      const c = kind === 'cush' ? cushSide : inPocket(x, y, 0.0015) || (kind === 'frame' && x > -e && x < L + e && y > -e && y < W + e) ? liner : woodSide;
+      const c = inPocket(x, y, 0.0015) ? liner : kind === 'cush' ? cushSide : inPocket(x, y, 0.0015) || (kind === 'frame' && x > -e && x < L + e && y > -e && y < W + e) ? liner : woodSide;
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
     g.setAttribute('color', new T3.BufferAttribute(col, 3));
@@ -3293,7 +3293,7 @@ function g3Build() {
   // exact outline: the back of the cushions, and the far side of each pocket circle
   const ex0 = -CUSH, ex1 = L + CUSH, ey0 = -CUSH, ey1 = W + CUSH;
   const cx = L / 2, cy = W / 2, pts = [], V = (x, y) => pts.push(new T3.Vector2(x, y));
-  const LT = 0.014, RL = P => P.r + LT;   // liner thickness: the rail opening is the pocket plus the liner
+  const RL = P => P.r;
   const Q = POCKETS, hx = (P, ye, sg) => P.x + sg * Math.sqrt(Math.max(0, RL(P) ** 2 - (ye - P.y) ** 2)), hy = (P, xe, sg) => P.y + sg * Math.sqrt(Math.max(0, RL(P) ** 2 - (xe - P.x) ** 2));
   const arc = (P, a, b) => {   // around the pocket from a to b, the long way (through the outside of the table)
     const aa = Math.atan2(a[1] - P.y, a[0] - P.x), ab = Math.atan2(b[1] - P.y, b[0] - P.x), ao = Math.atan2(P.y - cy, P.x - cx), TAU = Math.PI * 2;
@@ -3310,25 +3310,26 @@ function g3Build() {
   const railShape = rr(new T3.Shape(), 0.1); railShape.holes.push(new T3.Path(pts));
   const railG = flat(new T3.ExtrudeGeometry(railShape, { depth: HR, bevelEnabled: false, curveSegments: 28 }), HR); paintWalls(railG, 'frame');
   const rail = new T3.Mesh(railG, [capMat, sideMat]); rail.castShadow = true; sc.add(rail);
-  for (const cp of cushionPolys()) {
+  const near = q => POCKETS.find(P => Math.hypot(q[0] - P.x, q[1] - P.y) < 0.17);
+  const cutEnd = (b, other) => {   // replace back corner b (its back edge runs toward 'other'): jaw to the rim, along the rim, back edge from the rim
+    const P = near(b); if (!P) return [b];
+    const d = Math.hypot(b[0] - P.x, b[1] - P.y), qj = [P.x + (b[0] - P.x) / d * P.r, P.y + (b[1] - P.y) / d * P.r];
+    // where the back edge (b -> other) crosses the rim
+    const ex = other[0] - b[0], ey = other[1] - b[1], el = Math.hypot(ex, ey), ux = ex / el, uy = ey / el, fx = b[0] - P.x, fy = b[1] - P.y;
+    const pb = fx * ux + fy * uy, disc = pb * pb - (fx * fx + fy * fy - P.r * P.r);
+    if (disc <= 0) return [qj];
+    const t = -pb + Math.sqrt(disc), qb = [b[0] + ux * t, b[1] + uy * t];
+    let a0 = Math.atan2(qj[1] - P.y, qj[0] - P.x), a1 = Math.atan2(qb[1] - P.y, qb[0] - P.x); while (a1 - a0 > Math.PI) a1 -= 2 * Math.PI; while (a0 - a1 > Math.PI) a1 += 2 * Math.PI;
+    const out = []; for (let k = 0; k <= 16; k++) { const a = a0 + (a1 - a0) * k / 16; out.push([P.x + Math.cos(a) * P.r, P.y + Math.sin(a) * P.r]); }
+    return out;
+  };
+  for (const cp0 of cushionPolys()) {
+    const [n0, n1, b1, b0] = cp0, cp = [n0, n1, ...cutEnd(b1, b0), ...cutEnd(b0, b1).reverse()];
     const g = flat(new T3.ExtrudeGeometry(new T3.Shape(cp.map(([a, b]) => new T3.Vector2(a, b))), { depth: HR, bevelEnabled: false }), HR); paintWalls(g, 'cush');
     const m = new T3.Mesh(g, [capMat, sideMat]); m.castShadow = true; sc.add(m);
   }
-  // pocket liners: a dark rubber U round the back of each hole, from deep inside up to just over the rail, with a rolled lip on top.
-  // The front stays open at cloth level where the cushions come in
-  const linMat = new T3.MeshPhongMaterial({ color: '#19191c', specular: '#5a5a62', shininess: 55, side: T3.DoubleSide });
-  const LTOP = HR + 0.006, LBOT = -0.11;
-  for (const P of POCKETS) {
-    const ao = Math.atan2(P.y - cy, P.x - cx), half = P.side ? 1.62 : 2.05, a0 = ao - half, a1 = ao + half, ri = P.r - 0.002, ro = P.r + LT;
-    // inner and outer walls as smooth curved surfaces, end caps where the U stops
-    const H = LTOP - LBOT, th0 = Math.PI / 2 - a1, thL = a1 - a0;
-    for (const rad of [ri, ro]) { const w = new T3.Mesh(new T3.CylinderGeometry(rad, rad, H, 64, 1, true, th0, thL), linMat); w.position.set(P.x, LBOT + H / 2, P.y); sc.add(w); }
-    for (const a of [a0, a1]) { const cap = new T3.Mesh(new T3.PlaneGeometry(ro - ri, H), linMat); cap.rotation.y = -a; cap.position.set(P.x + Math.cos(a) * (ri + ro) / 2, LBOT + H / 2, P.y + Math.sin(a) * (ri + ro) / 2); sc.add(cap); }
-    // rolled lip along the top edge, with round ends
-    const lr = (ri + ro) / 2, tube = LT * 0.62, lip = new T3.TorusGeometry(lr, tube, 10, 48, a1 - a0); lip.rotateX(Math.PI / 2); lip.rotateY(-a0);
-    const l = new T3.Mesh(lip, linMat); l.position.set(P.x, LTOP, P.y); sc.add(l);
-    for (const a of [a0, a1]) { const e = new T3.Mesh(new T3.SphereGeometry(tube, 10, 8), linMat); e.position.set(P.x + Math.cos(a) * lr, LTOP, P.y + Math.sin(a) * lr); sc.add(e); }
-  }
+  // inside each hole: a smooth dark wall down to the bottom
+  const linMat = new T3.MeshPhongMaterial({ color: '#19191c', specular: '#3a3a40', shininess: 30, side: T3.DoubleSide });
   for (const P of POCKETS) { const w = new T3.Mesh(new T3.CylinderGeometry(P.r - 0.003, P.r - 0.003, 0.142, 48, 1, true), linMat); w.position.set(P.x, -0.071, P.y); sc.add(w); }
   // pocket bottoms, deep inside the holes
   const botMat = new T3.MeshBasicMaterial({ color: '#060608' });
