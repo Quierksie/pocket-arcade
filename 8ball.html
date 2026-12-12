@@ -2125,7 +2125,8 @@ function crossCue(mat, inverted) {
     const hb = S * 0.62, u0 = len * 0.035, uc = inverted ? len * 0.3 : len * 0.76, bl = len * 0.15;   // half thickness, where the beam starts, crossbar centre, crossbar half-length
     const shape = () => { c.beginPath(); c.moveTo(u0, -hb * 0.7); c.lineTo(uc - hb, -hb); c.lineTo(uc - hb, -bl); c.lineTo(uc + hb, -bl); c.lineTo(uc + hb, -hb); c.lineTo(len, -hb); c.lineTo(len, hb); c.lineTo(uc + hb, hb); c.lineTo(uc + hb, bl); c.lineTo(uc - hb, bl); c.lineTo(uc - hb, hb); c.lineTo(u0, hb * 0.7); c.closePath(); };
     // ferrule and tip so it still hits the ball like a cue
-    c.fillStyle = '#f4f1ea'; c.fillRect(u0 * 0.35, -hb * 0.6, u0 * 0.7, hb * 1.2); c.fillStyle = '#3f7fd6'; c.beginPath(); c.roundRect(0, -hb * 0.55, u0 * 0.4, hb * 1.1, hb * 0.3); c.fill();
+    c.fillStyle = '#f4f1ea'; c.fillRect(u0 * 0.35, -hb * 0.6, u0 * 0.7, hb * 1.2); c.fillStyle = mat === 'black' || mat === 'glow' ? '#b0121c' : '#141416'; c.beginPath();   // tip: red on the dark crosses, black on wood and white
+    c.roundRect(0, -hb * 0.55, u0 * 0.4, hb * 1.1, hb * 0.3); c.fill();
     if (mat === 'wood') {
       shape(); const g = c.createLinearGradient(0, -hb, 0, hb); g.addColorStop(0, '#c98d50'); g.addColorStop(0.5, '#a8692f'); g.addColorStop(1, '#7a4a20'); c.fillStyle = g; c.fill();
       c.save(); shape(); c.clip(); const r = seeded(5); c.lineWidth = Math.max(0.6, S * 0.06);
