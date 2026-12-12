@@ -3246,7 +3246,18 @@ function g3Art() {
   const w = Math.ceil((L + 2 * B + pdh + pdf) * texS) + 8, h = Math.ceil((W + 2 * B + 2 * pdy) * texS) + 8, ox = (B + pdh) * texS + 4, oy = (B + pdy) * texS + 4;
   const save = { ...VIEW }; Object.assign(VIEW, { M: [texS, 0, 0, texS, ox, oy], S: texS, dpr: 1, cw: w, ch: h, hz: 0, iso: false, port: false, cam: CAM_TOP });
   let full; try { full = drawTable(); } finally { for (const k of Object.keys(VIEW)) delete VIEW[k]; Object.assign(VIEW, save); }
-  return { full, w, h, ox, oy, texS, data: full.getContext('2d').getImageData(0, 0, w, h).data };
+  // the flat art draws a pocket ring on the cloth; in 3D the liner does that job, so put cloth back right up to each hole
+  // (only on the cloth and in the pocket mouths, not on the cushions)
+  const fx = full.getContext('2d'); fx.setTransform(1, 0, 0, 1, 0, 0); fx.filter = 'none'; fx.globalAlpha = 1; fx.globalCompositeOperation = 'source-over';
+  const d0 = fx.getImageData(0, 0, w, h).data, X = x => ox + x * texS, Y = y => oy + y * texS;
+  for (const P of POCKETS) {
+    const dl = Math.hypot(L / 2 - P.x, W / 2 - P.y), ix = P.x + (L / 2 - P.x) / dl * (P.r + 0.08), iy = P.y + (W / 2 - P.y) / dl * (P.r + 0.08), i = (Math.round(Y(iy)) * w + Math.round(X(ix))) * 4;
+    fx.save(); fx.beginPath(); fx.rect(X(-CUSH), Y(-CUSH), (L + 2 * CUSH) * texS, (W + 2 * CUSH) * texS);
+    for (const cp of cushionPolys()) { fx.moveTo(X(cp[0][0]), Y(cp[0][1])); for (const q of cp.slice(1)) fx.lineTo(X(q[0]), Y(q[1])); fx.closePath(); }
+    fx.clip('evenodd'); const rgb = `${d0[i]},${d0[i + 1]},${d0[i + 2]}`, gg = fx.createRadialGradient(X(P.x), Y(P.y), (P.r + 0.05) * texS, X(P.x), Y(P.y), (P.r + 0.075) * texS);
+    gg.addColorStop(0, `rgba(${rgb},1)`); gg.addColorStop(1, `rgba(${rgb},0)`); fx.fillStyle = gg; fx.beginPath(); fx.arc(X(P.x), Y(P.y), (P.r + 0.075) * texS, 0, 7); fx.fill(); fx.restore();
+  }
+  return { full, w, h, ox, oy, texS, data: fx.getImageData(0, 0, w, h).data };
 }
 function g3Build() {
   const T3 = THREE, A = g3Art(), sc = new T3.Scene(), [pdh, pdf, pdy] = tpad(), B = BORDER, HR = G3.HR, BED = G3.BED, FLOOR = -G3.FLOOR_D;
@@ -3282,11 +3293,12 @@ function g3Build() {
   // exact outline: the back of the cushions, and the far side of each pocket circle
   const ex0 = -CUSH, ex1 = L + CUSH, ey0 = -CUSH, ey1 = W + CUSH;
   const cx = L / 2, cy = W / 2, pts = [], V = (x, y) => pts.push(new T3.Vector2(x, y));
-  const Q = POCKETS, hx = (P, ye, sg) => P.x + sg * Math.sqrt(Math.max(0, P.r * P.r - (ye - P.y) ** 2)), hy = (P, xe, sg) => P.y + sg * Math.sqrt(Math.max(0, P.r * P.r - (xe - P.x) ** 2));
+  const LT = 0.014, RL = P => P.r + LT;   // liner thickness: the rail opening is the pocket plus the liner
+  const Q = POCKETS, hx = (P, ye, sg) => P.x + sg * Math.sqrt(Math.max(0, RL(P) ** 2 - (ye - P.y) ** 2)), hy = (P, xe, sg) => P.y + sg * Math.sqrt(Math.max(0, RL(P) ** 2 - (xe - P.x) ** 2));
   const arc = (P, a, b) => {   // around the pocket from a to b, the long way (through the outside of the table)
     const aa = Math.atan2(a[1] - P.y, a[0] - P.x), ab = Math.atan2(b[1] - P.y, b[0] - P.x), ao = Math.atan2(P.y - cy, P.x - cx), TAU = Math.PI * 2;
     const up = ((ab - aa) % TAU + TAU) % TAU, oin = ((ao - aa) % TAU + TAU) % TAU, span = oin <= up ? up : up - TAU;
-    for (let k = 1; k < 48; k++) { const t = aa + span * k / 48; V(P.x + Math.cos(t) * P.r, P.y + Math.sin(t) * P.r); }
+    for (let k = 1; k < 48; k++) { const t = aa + span * k / 48; V(P.x + Math.cos(t) * RL(P), P.y + Math.sin(t) * RL(P)); }
   };
   // straight cushion runs get extra points just inside each end, so the felt colour stops right at the pocket
   const run = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), e = Math.min(0.012, l / 3); V(a[0], a[1]); V(a[0] + dx / l * e, a[1] + dy / l * e); V(b[0] - dx / l * e, b[1] - dy / l * e); };
@@ -3302,6 +3314,22 @@ function g3Build() {
     const g = flat(new T3.ExtrudeGeometry(new T3.Shape(cp.map(([a, b]) => new T3.Vector2(a, b))), { depth: HR, bevelEnabled: false }), HR); paintWalls(g, 'cush');
     const m = new T3.Mesh(g, [capMat, sideMat]); m.castShadow = true; sc.add(m);
   }
+  // pocket liners: a dark rubber U round the back of each hole, from deep inside up to just over the rail, with a rolled lip on top.
+  // The front stays open at cloth level where the cushions come in
+  const linMat = new T3.MeshPhongMaterial({ color: '#19191c', specular: '#5a5a62', shininess: 55, side: T3.DoubleSide });
+  const LTOP = HR + 0.006, LBOT = -0.11;
+  for (const P of POCKETS) {
+    const ao = Math.atan2(P.y - cy, P.x - cx), half = P.side ? 1.62 : 2.05, a0 = ao - half, a1 = ao + half, ri = P.r - 0.002, ro = P.r + LT;
+    // inner and outer walls as smooth curved surfaces, end caps where the U stops
+    const H = LTOP - LBOT, th0 = Math.PI / 2 - a1, thL = a1 - a0;
+    for (const rad of [ri, ro]) { const w = new T3.Mesh(new T3.CylinderGeometry(rad, rad, H, 64, 1, true, th0, thL), linMat); w.position.set(P.x, LBOT + H / 2, P.y); sc.add(w); }
+    for (const a of [a0, a1]) { const cap = new T3.Mesh(new T3.PlaneGeometry(ro - ri, H), linMat); cap.rotation.y = -a; cap.position.set(P.x + Math.cos(a) * (ri + ro) / 2, LBOT + H / 2, P.y + Math.sin(a) * (ri + ro) / 2); sc.add(cap); }
+    // rolled lip along the top edge, with round ends
+    const lr = (ri + ro) / 2, tube = LT * 0.62, lip = new T3.TorusGeometry(lr, tube, 10, 48, a1 - a0); lip.rotateX(Math.PI / 2); lip.rotateY(-a0);
+    const l = new T3.Mesh(lip, linMat); l.position.set(P.x, LTOP, P.y); sc.add(l);
+    for (const a of [a0, a1]) { const e = new T3.Mesh(new T3.SphereGeometry(tube, 10, 8), linMat); e.position.set(P.x + Math.cos(a) * lr, LTOP, P.y + Math.sin(a) * lr); sc.add(e); }
+  }
+  for (const P of POCKETS) { const w = new T3.Mesh(new T3.CylinderGeometry(P.r - 0.003, P.r - 0.003, 0.142, 48, 1, true), linMat); w.position.set(P.x, -0.071, P.y); sc.add(w); }
   // pocket bottoms, deep inside the holes
   const botMat = new T3.MeshBasicMaterial({ color: '#060608' });
   for (const P of POCKETS) { const g = new T3.CircleGeometry(P.r, 28); g.rotateX(-Math.PI / 2); const m = new T3.Mesh(g, botMat); m.position.set(P.x, -0.14, P.y); sc.add(m); }
