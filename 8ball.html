@@ -308,13 +308,7 @@ html.float .power small, html.float .spin::after { color: #fff; text-shadow: 0 1
 #fpanel hr { border: 0; border-top: 1px solid #3d3129; margin: 7px 0; }
 #fpanel button { width: 100%; margin-top: 8px; padding: 7px; border-radius: 10px; background: rgba(255,255,255,.08); }
 #fpanel small { display: block; margin-top: 8px; color: #bba98e; font-weight: 700; font-size: 11.5px; line-height: 1.35; }
-#farr { position: fixed; inset: 0; z-index: 35; pointer-events: none; }
-#farr .fh { position: fixed; pointer-events: auto; cursor: move; outline: 2px dashed #e9b949; outline-offset: 3px; background: rgba(233,185,73,.12); border-radius: 10px; touch-action: none; }
-#farr .ftab { background: rgba(233,185,73,.05); }
-#farr .fh span { position: absolute; left: 0; top: -27px; background: #e9b949; color: #2a1a00; font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
-#farr .fres { position: absolute; right: -11px; bottom: -11px; width: 22px; height: 22px; border-radius: 6px; background: #e9b949; cursor: nwse-resize; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
-#farrbar { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); pointer-events: auto; display: flex; gap: 12px; align-items: center; padding: 7px 8px 7px 14px; border-radius: 12px; background: rgba(20,15,12,.96); border: 1px solid #5a4636; box-shadow: 0 8px 22px rgba(0,0,0,.5); font-weight: 800; font-size: 13.5px; color: #f3e6cf; white-space: nowrap; }
-#farrbar button { background: #e9b949; color: #2a1a00; padding: 6px 16px; border-radius: 9px; font-weight: 900; }
+html.falt, html.falt * { cursor: move !important; }
 </style>
 </head>
 <body>
@@ -3082,7 +3076,7 @@ function tryResume() {
 }
 const FPIECES = [['hud', 'Player cards'], ['power', 'Power / strike'], ['spin', 'Spin'], ['fine', 'Fine aim wheel'], ['zoom', 'Zoom & fast-forward'], ['cam', 'Turn camera (3D)']];
 const fel = k => ({ hud: $('game').querySelector('.hud'), power: $('power'), spin: $('spinBtn'), fine: $('fine'), zoom: $('zoomBox'), cam: $('camRot'), bar: $('fbar') })[k];
-let ARR = false, fHit = null, fDown = 0;
+let fHit = null, fDown = 0;
 // where the table goes (its box also holds the controls that haven't been moved on their own)
 function floatBox() {
   const vw = innerWidth, vh = innerHeight;
@@ -3099,7 +3093,6 @@ function floatApply() {
   placeBar();
   for (const [k, p] of Object.entries(FS.pos)) { const el = fel(k); if (el && k !== 'bar') place(el, clamp(p.x, 40 - el.offsetWidth, vw - 40), clamp(p.y, 0, vh - 30)); }
   for (const [k] of FPIECES) { const el = fel(k); if (el) el.classList.toggle('foff', !!FS.off[k]); }
-  if (ARR) drawHandles();
 }
 function placeBar() {
   const bar = $('fbar'), vw = innerWidth, vh = innerHeight, p = FS.pos.bar;
@@ -3115,7 +3108,7 @@ function placeMenu() {
   place(m, clamp(FB.x + (FB.w - w) / 2, 8, innerWidth - w - 8), clamp(FB.y + (FB.h - h) / 2, 8, innerHeight - h - 8));
 }
 function floatScreen(k) {
-  if (k === 'menu') { setArrange(false); requestAnimationFrame(() => { placeMenu(); placeBar(); }); }
+  if (k === 'menu') requestAnimationFrame(() => { placeMenu(); placeBar(); });
   else requestAnimationFrame(placeBar);
 }
 // the table's outline on screen (with its sides in the 3D view), for deciding which clicks belong to the game
@@ -3134,11 +3127,20 @@ function inHull(h, x, y, pad) {
     if ((ex * (y - a[1]) - ey * (x - a[0])) / len < -pad) return false; }
   return true;
 }
-function floatHit(x, y) {
+// which movable piece is under a point (by its box, so greyed-out controls count too)
+function pieceAt(x, y) {
+  for (const k of ['bar', ...FPIECES.map(p => p[0])]) {
+    const el = fel(k); if (!el || el.hidden || el.classList.contains('foff') || (k !== 'bar' && $('game').hidden)) continue;
+    const r = el.getBoundingClientRect(); if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return k;
+  }
+  return null;
+}
+const onFloatTable = (x, y) => G && !$('game').hidden && VIEW.area && ((SV.zoom || 1) <= 1 || onTable(x, y)) && inHull(tableHull(), x, y, 10);
+function floatHit(x, y, alt) {
+  if (alt && (pieceAt(x, y) || onFloatTable(x, y))) return true;
   const el = document.elementFromPoint(x, y);
   if (!el) return false;
-  if (ARR) return !!el.closest('.fh,#farrbar,#fbar,#fpanel');
-  if (el === cv) { if (!G || $('game').hidden) return false; if ((SV.zoom || 1) > 1 && !onTable(x, y)) return false; return inHull(tableHull(), x, y, 10); }
+  if (el === cv) return !!onFloatTable(x, y);
   if (el === document.documentElement || el === document.body || el.matches('.app,#game,.stage,.ov,.hud')) return false;
   return true;
 }
@@ -3154,35 +3156,17 @@ function startMove(k, e, resize) {
       if (resize) { const s = clamp(Math.max((A.tw + dx) / A.tw, (A.th + dy) / A.th), 0.3, 4); FS.tbl = { x: A.left - (A.left - FB.x) * s, y: A.top - (A.top - FB.y) * s, w: FB.w * s, h: FB.h * s }; }
       else FS.tbl = { ...FB, x: FB.x + dx, y: FB.y + dy };
       layout();
-    } else { FS.pos[k] = { x: r0.left + dx, y: r0.top + dy }; if (k === 'bar') placeBar(); else place(el, FS.pos[k].x, FS.pos[k].y); if (ARR) drawHandles(); }
+    } else { FS.pos[k] = { x: r0.left + dx, y: r0.top + dy }; if (k === 'bar') placeBar(); else place(el, FS.pos[k].x, FS.pos[k].y); }
   };
   const mv = ev => { if (ev.pointerId !== id) return; last = ev; if (!raf) raf = requestAnimationFrame(apply); };
-  const up = ev => { if (ev.pointerId !== id) return; removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); if (raf) cancelAnimationFrame(raf); apply(); fsave(); if (ARR) drawHandles(); };
+  const up = ev => { if (ev.pointerId !== id) return; removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); if (raf) cancelAnimationFrame(raf); apply(); fsave(); };
   addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
-}
-function drawHandles() {
-  const lay = $('farr'); lay.querySelectorAll('.fh').forEach(h => h.remove());
-  const add = (k, r, label, resize) => {
-    const h = document.createElement('div'); h.className = 'fh' + (k === 'table' ? ' ftab' : ''); h.dataset.k = k;
-    Object.assign(h.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-    h.innerHTML = `<span>${label}</span>${resize ? '<b class="fres" title="Drag to resize"></b>' : ''}`; lay.append(h);
-  };
-  if (G && !$('game').hidden && VIEW.area) {
-    const hl = tableHull(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [a, b] of hl) { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, a); y1 = Math.max(y1, b); }
-    add('table', { left: x0, top: y0, width: x1 - x0, height: y1 - y0 }, '8 Ball table · drag the corner to resize', true);
-    for (const [k, n] of FPIECES) { const el = fel(k); if (!el || FS.off[k] || el.hidden) continue; const r = el.getBoundingClientRect(); if (r.width && r.height) add(k, r, n); }
-  }
-}
-function setArrange(on) {
-  ARR = !!on; $('farr').hidden = !ARR; $('fbar').querySelector('[data-f=move]').classList.toggle('on', ARR);
-  if (ARR) { $('fpanel').hidden = true; if ($('game').hidden) { toast('Start a game to move the table and controls', ''); ARR = false; $('farr').hidden = true; $('fbar').querySelector('[data-f=move]').classList.remove('on'); return; } drawHandles(); }
-  else $('farr').querySelectorAll('.fh').forEach(h => h.remove());
 }
 function renderFPanel() {
   $('fpanel').innerHTML = `<b>SHOW</b>${FPIECES.map(([k, n]) => `<label><input type="checkbox" data-p="${k}" ${FS.off[k] ? '' : 'checked'}> ${n}</label>`).join('')}
     <hr><label><input type="checkbox" data-v ${SV.view === 'iso' ? 'checked' : ''}> Angled 3D table</label>
     <button data-r>Reset positions</button>
-    <small>Move pieces with <b style="display:inline;font-size:inherit;letter-spacing:0;color:#f3e6cf">✥ Move</b>, or hold Alt and drag any piece.${FS.off.power ? '<br>⚠ With Power hidden you can\'t shoot.' : ''}</small>`;
+    <small>Hold <b style="display:inline;font-size:inherit;letter-spacing:0;color:#f3e6cf">Alt</b> and drag the table or anything else to move it. Alt + scroll on the table resizes it.${FS.off.power ? '<br>⚠ With Power hidden you can\'t shoot.' : ''}</small>`;
 }
 function floatLayerBtn() { const b = $('fbar').querySelector('[data-f=layer]'); b.textContent = FS.layer === 'desk' ? '🖥 On desktop' : '📌 On top'; b.title = FS.layer === 'desk' ? 'Sits behind your windows, on the desktop. Click to keep it on top instead' : 'Stays on top of your windows. Click to put it on the desktop, behind them'; }
 async function floatExit() {
@@ -3195,19 +3179,16 @@ function floatInit() {
   if (!window.pocketDesktop) document.documentElement.classList.add('fweb');
   document.title = '8 Ball · Float';
   const bar = document.createElement('div'); bar.id = 'fbar';
-  bar.innerHTML = '<i class="fgrip" title="Drag to move the toolbar">⠿</i><button data-f="menu" title="Menu (Esc)">☰</button><button data-f="move" title="Move and resize the table and controls">✥ Move</button><button data-f="pieces" title="Show or hide pieces">👁 Pieces</button><button data-f="layer"></button><button data-f="exit" title="Back to the Arcade window">✕</button>';
+  bar.innerHTML = '<i class="fgrip" title="Drag to move the toolbar">⠿</i><button data-f="menu" title="Menu (Esc)">☰</button><button data-f="pieces" title="Show or hide pieces">👁 Pieces</button><button data-f="layer"></button><button data-f="exit" title="Back to the Arcade window">✕</button>';
   const pn = document.createElement('div'); pn.id = 'fpanel'; pn.hidden = true;
-  const arr = document.createElement('div'); arr.id = 'farr'; arr.hidden = true;
-  arr.innerHTML = '<div id="farrbar">✥ Drag the table or any control to move it · the table\'s corner resizes it <button data-f="done">Done</button></div>';
-  document.body.append(bar, pn, arr);
+  document.body.append(bar, pn);
   floatLayerBtn();
   if (window.pocketDesktop && pocketDesktop.floatLayer) pocketDesktop.floatLayer(FS.layer);
   bar.querySelector('.fgrip').addEventListener('pointerdown', e => startMove('bar', e));
   bar.addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b) return; const f = b.dataset.f;
     if (f === 'menu') { if (G && !$('game').hidden) openPause(); else $('setBtn').click(); }
-    else if (f === 'move') setArrange(!ARR);
-    else if (f === 'pieces') { pn.hidden = !pn.hidden; if (!pn.hidden) { renderFPanel(); setArrange(false); } placeBar(); }
+    else if (f === 'pieces') { pn.hidden = !pn.hidden; if (!pn.hidden) renderFPanel(); placeBar(); }
     else if (f === 'layer') { FS.layer = FS.layer === 'desk' ? 'top' : 'desk'; fsave(); floatLayerBtn(); if (window.pocketDesktop && pocketDesktop.floatLayer) pocketDesktop.floatLayer(FS.layer); else toast('This works in the Arcade app', ''); }
     else if (f === 'exit') floatExit();
   });
@@ -3217,22 +3198,26 @@ function floatInit() {
     else if (t.hasAttribute('data-v')) { SV.view = t.checked ? 'iso' : 'top'; save(); VIEW.yaw = null; if (G && !$('game').hidden) layout(); }
   });
   pn.addEventListener('click', e => { if (e.target.closest('[data-r]')) { FS.pos = {}; delete FS.tbl; fsave(); if (G && !$('game').hidden) layout(); else { placeMenu(); placeBar(); } } });
-  arr.addEventListener('pointerdown', e => {
-    if (e.target.closest('[data-f=done]')) return;
-    const h = e.target.closest('.fh'); if (h) startMove(h.dataset.k, e, e.target.classList.contains('fres'));
-  });
-  arr.addEventListener('click', e => { if (e.target.closest('[data-f=done]')) setArrange(false); });
-  // hold Alt and drag any piece to move it
+  // hold Alt and left-drag anything (table, controls, toolbar) to move it; Alt + scroll on the table resizes it
   addEventListener('pointerdown', e => {
-    if (!e.altKey || ARR || $('game').hidden) return;
-    for (const [k] of FPIECES) { const el = fel(k); if (el && el.contains(e.target)) return startMove(k, e); }
-    if (e.target === cv && G && floatHit(e.clientX, e.clientY)) startMove('table', e);
+    if (!e.altKey || e.button !== 0) return;
+    const k = pieceAt(e.clientX, e.clientY);
+    if (k) return startMove(k, e);
+    if (onFloatTable(e.clientX, e.clientY)) startMove('table', e);
   }, true);
-  addEventListener('keydown', e => { if (e.key === 'Escape' && ARR) { e.stopImmediatePropagation(); setArrange(false); } }, true);
+  addEventListener('wheel', e => {
+    if (!e.altKey || !onFloatTable(e.clientX, e.clientY)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const FB = floatBox(), s = clamp(Math.pow(1.07, -Math.sign(e.deltaY)), 0.5, 2), w = clamp(FB.w * s, 300, innerWidth * 1.5), k = w / FB.w;
+    FS.tbl = { x: e.clientX - (e.clientX - FB.x) * k, y: e.clientY - (e.clientY - FB.y) * k, w, h: FB.h * k }; layout(); clearTimeout(window.__fwT); window.__fwT = setTimeout(fsave, 300);
+  }, { capture: true, passive: false });
+  const altCur = e => document.documentElement.classList.toggle('falt', !!(e.altKey && (fDown ? true : pieceAt(e.clientX, e.clientY) || onFloatTable(e.clientX, e.clientY))));
+  addEventListener('keyup', e => { if (e.key === 'Alt') { e.preventDefault(); document.documentElement.classList.remove('falt'); } });
+  addEventListener('keydown', e => { if (e.key === 'Alt') e.preventDefault(); });
   // the leave-to-Arcade link in the pause menu takes you back to the app window instead
   document.addEventListener('click', e => { const a = e.target.closest('a[href="./"]'); if (a) { e.preventDefault(); floatExit(); } }, true);
   // clicks only belong to the game where there's something to click; everywhere else they go to your desktop
-  addEventListener('mousemove', e => fsend(fDown > 0 || floatHit(e.clientX, e.clientY)), true);
+  addEventListener('mousemove', e => { fsend(fDown > 0 || floatHit(e.clientX, e.clientY, e.altKey)); altCur(e); }, true);
   addEventListener('pointerdown', () => { fDown++; }, true);
   addEventListener('pointerup', e => { fDown = 0; fsend(floatHit(e.clientX, e.clientY)); }, true);
   addEventListener('blur', () => { fDown = 0; });
