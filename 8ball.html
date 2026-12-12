@@ -979,7 +979,7 @@ function camera() {
   let S = A.S;
   if (VIEW.iso) {
     const yaw = VIEW.yaw, k = Math.sin(curPitch()), c = Math.cos(yaw), sn = Math.sin(yaw), hz = Math.cos(curPitch());
-    const bx = A.left + A.tw / 2, by = A.top + A.th / 2 + hz * (R * 2 + ISO_RAILH - isoBelow()) * S / 2;
+    const bx = A.left + A.tw / 2, by = A.top + A.th / 2 + (A.hz || 0) * (R * 2 + ISO_RAILH - isoBelow()) * S / 2;   // fixed pivot: tilting doesn't slide the table
     VIEW.M = [c * S, k * sn * S, -sn * S, k * c * S, bx - (c * A.Cx - sn * A.Cy) * S, by - k * (sn * A.Cx + c * A.Cy) * S];
     // ball sprites follow the camera in small steps (redrawing them every frame isn't needed for round balls)
     const yq = Math.round(yaw / 0.06) * 0.06, cq = Math.cos(yq), sq = Math.sin(yq);
@@ -987,7 +987,7 @@ function camera() {
   } else { VIEW.M = A.M0.slice(); VIEW.hz = 0; VIEW.cam = A.port ? CAM_PORT : CAM_TOP; }
   // zoom: blow the view up around the cue ball (or the middle), then slide it so the table fills the play area
   const z = clamp(SV.zoom || 1, 0.5, 4);
-  if (z > 1) {
+  if (z > 1 && !VIEW.iso) {
     const areaL = A.areaL, areaR = areaL + A.aw, areaT = (A.oy || 0) + 6, areaB = (A.oy || 0) + A.sh - 6;
     const F = G && G.balls[0].on ? G.balls[0] : { x: L / 2, y: W / 2 }, M0 = VIEW.M, px = M0[0] * F.x + M0[2] * F.y + M0[4], py = M0[1] * F.x + M0[3] * F.y + M0[5];
     const cx = (areaL + areaR) / 2, cy = (areaT + areaB) / 2;
@@ -998,7 +998,8 @@ function camera() {
     VIEW.M = [M0[0] * z, M0[1] * z, M0[2] * z, M0[3] * z, M0[4] * z + ox, M0[5] * z + oy];
     VIEW.box = { left: Math.max(nl, areaL), top: Math.max(nt, areaT), w: Math.min(nl + nw, areaR) - Math.max(nl, areaL), h: Math.min(nt + nh, areaB) - Math.max(nt, areaT) };
     S *= z;
-  } else if (z < 1) {
+  } else if (z !== 1 && (z < 1 || VIEW.iso)) {
+    // 3D (and zooming out): grow or shrink around the middle of the table, so turning spins it in place instead of sliding it around
     const cx = A.left + A.tw / 2, cy = A.top + A.th / 2, M0 = VIEW.M;
     VIEW.M = [M0[0] * z, M0[1] * z, M0[2] * z, M0[3] * z, (M0[4] - cx) * z + cx, (M0[5] - cy) * z + cy];
     VIEW.box = { left: cx - A.tw * z / 2, top: cy - A.th * z / 2, w: A.tw * z, h: A.th * z }; S *= z;
@@ -2474,7 +2475,7 @@ function startTurn() {
   if (G.over) return;
   const pl = G.players[G.turn];
   G.phase = 'aim'; G.botAim = false; G.call8 = null;
-  if ((SV.zoom || 1) > 1) { VIEW.pan = { x: 0, y: 0 }; camera(); tableCanvas = null; }
+  if ((SV.zoom || 1) > 1 && !VIEW.iso) { VIEW.pan = { x: 0, y: 0 }; camera(); tableCanvas = null; }
   if (!G.balls[0].on) { // ball in hand: put the cue ball somewhere sensible
     const c = G.balls[0]; c.on = true; c.vx = c.vy = 0; c.dirty = true;
     let x = HEAD.x, y = HEAD.y;
