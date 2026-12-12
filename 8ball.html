@@ -763,13 +763,13 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 let VIEW = { S: 100, ox: 0, oy: 0, port: false, dpr: 1, w: 0, h: 0 };
 let tableCanvas = null;
 const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'], black: ['#3a3a42', '#2c2c33', '#1f1f25'], pink: ['#e88ab4', '#d6739f', '#bd5f89'], orange: ['#ef8c3c', '#db7a2e', '#c06724'], gray: ['#8a929c', '#77808a', '#646c76'], yellow: ['#e8c54a', '#d4b03a', '#b8952c'] };
-const TPAD = { vampire: [0.012, 0.09] };
-const tpad = st => TPAD[st || SV.style] || [0, 0];
+const TPAD = { vampire: [0.14, 0.2, 0.1] };   // extra room: head end, foot end, each side
+const tpad = st => TPAD[st || SV.style] || [0, 0, 0];
 function layout() {
   const st = $('stage').getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1);
   VIEW.dpr = dpr; VIEW.w = st.width; VIEW.h = st.height;
   cv.width = Math.round(st.width * dpr); cv.height = Math.round(st.height * dpr);
-  const [pdx, pdy] = tpad(), TL = L + 2 * BORDER + 2 * pdx, TW = W + 2 * BORDER + 2 * pdy;
+  const [pdh, pdf, pdy] = tpad(), TL = L + 2 * BORDER + pdh + pdf, TW = W + 2 * BORDER + 2 * pdy;
   const port = st.height > st.width * 1.05;
   VIEW.port = port;
   // controls get their own columns so nothing ever overlaps:
@@ -782,7 +782,7 @@ function layout() {
   const left = port ? gap + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2;
   const top = (st.height - th) / 2;
   VIEW.box = { left, top, w: tw, h: th };
-  VIEW.ox = left + (BORDER + (port ? pdy : pdx)) * S; VIEW.oy = top + (BORDER + (port ? pdx : pdy)) * S;   // screen point of table (0,0)
+  VIEW.ox = left + (BORDER + (port ? pdy : pdh)) * S; VIEW.oy = top + (BORDER + (port ? pdh : pdy)) * S;   // screen point of table (0,0)
   const pw = $('power'), fn = $('fine'), sb = $('spinBtn'), SPIN_H = 52 + 18, LABEL = 22;
   const place = (el, x, y, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (h != null) el.style.height = h + 'px'; };
   if (port) {
@@ -1197,9 +1197,9 @@ Object.assign(TABLE_X, {
       scatter(x, 70, 23, (px, py, r) => { x.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.6})`; x.beginPath(); x.arc(px, py, 0.002 + r() * 0.003, 0, 7); x.fill(); }); },
     cush: ['#1b3c80', '#07112b'], nose: 'rgba(210,225,255,.7)', cap: (x, P, pr) => { const g = x.createRadialGradient(P.x - pr * .4, P.y - pr * .5, 0, P.x, P.y, pr + 0.026); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#aab6cf'); g.addColorStop(1, '#4a5570'); return g; }, hole: '#000', dots: '#dfe7ff' }),
   // a coffin: narrow head, wide shoulders, tapering foot; dark wood, brass fittings, tufted red velvet lining
-  vampire: () => { const B = BORDER, [PX, PY] = TPAD.vampire, HX = -B - PX, FX = L + B + PX, sx = -B + 0.25 * (L + 2 * B), EY = -B + 0.012, SY = -B - PY;
-    const edgeY = t => t < sx ? EY + (SY - EY) * (t - HX) / (sx - HX) : SY + (EY - SY) * (t - sx) / (FX - sx);
-    const outline = (x, ins) => { const e = ins || 0, pts = [[HX + e, EY + e * 0.7], [sx, SY + e], [FX - e, EY + e * 0.7], [FX - e, W - EY - e * 0.7], [sx, W - SY - e], [HX + e, W - EY - e * 0.7]];
+  vampire: () => { const B = BORDER, [PH, PF, PY] = TPAD.vampire, HX = -B - PH, FX = L + B + PF, sx = HX + 0.25 * (FX - HX), EH = -B + 0.03, EF = -B + 0.014, SY = -B - PY;
+    const edgeY = t => t < sx ? EH + (SY - EH) * (t - HX) / (sx - HX) : SY + (EF - SY) * (t - sx) / (FX - sx);
+    const outline = (x, ins) => { const e = ins || 0, pts = [[HX + e, EH + e * 0.7], [sx, SY + e], [FX - e, EF + e * 0.7], [FX - e, W - EF - e * 0.7], [sx, W - SY - e], [HX + e, W - EH - e * 0.7]];
       x.beginPath(); x.moveTo((pts[0][0] + pts[5][0]) / 2, (pts[0][1] + pts[5][1]) / 2); for (let k = 0; k < 6; k++) { const a = pts[k], b2 = pts[(k + 1) % 6]; x.arcTo(a[0], a[1], b2[0], b2[1], 0.02); } x.closePath(); };
     const silver = (x, x0, y0, x1, y1) => { const g = x.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#b4bac4'); g.addColorStop(1, '#4a505a'); return g; };
     return themedTable({ outline, railDark: '#030102', rail: x => { const g = x.createLinearGradient(0, -B, 0, W + B); g.addColorStop(0, '#2c140c'); g.addColorStop(0.5, '#160804'); g.addColorStop(1, '#070302'); return g; },
@@ -1209,7 +1209,8 @@ Object.assign(TABLE_X, {
         x.fillStyle = silver(x, 0, -B, 0, -B + 0.02); for (let k = 1; k < 28; k++) { const t = HX + k / 28 * (FX - HX); if (t > -0.06 && t < 0.03 || t > L - 0.03 && t < L + 0.06 || Math.abs(t - L / 2) < 0.1) continue;
           const yT = edgeY(t); for (const yy of [yT + 0.018, W - yT - 0.018]) { x.beginPath(); x.arc(t, yy, 0.0055, 0, 7); x.fill(); } }
         // silver cross on the head end
-        x.fillStyle = silver(x, HX, W / 2 - 0.04, HX + 0.1, W / 2 + 0.04); x.fillRect(HX + 0.03, W / 2 - 0.007, 0.08, 0.014); x.fillRect(HX + 0.052, W / 2 - 0.034, 0.014, 0.068); },
+        x.fillStyle = silver(x, HX, W / 2 - 0.08, HX + 0.16, W / 2 + 0.08); x.fillRect(HX + 0.035, W / 2 - 0.011, 0.13, 0.022); x.fillRect(HX + 0.07, W / 2 - 0.055, 0.022, 0.11);
+        x.strokeStyle = 'rgba(200,206,216,.35)'; x.lineWidth = 0.003; x.strokeRect(FX - 0.17, W / 2 - 0.12, 0.13, 0.24); },
       lip: 'rgba(220,226,236,.22)', cushBack: '#0a0403', felt: ['#6a0a14', '#1c0206'],
       feltArt: x => { // tufted velvet: diamond quilting with a button at every crossing
         const st = 0.16; x.lineWidth = 0.006;
@@ -2270,8 +2271,8 @@ const PREV = {};
 function previewTable(style) {
   const k = 't' + style + SV.felt + SV.balls; if (PREV[k]) return PREV[k];
   const saveV = { ...VIEW }, saveS = SV.style;
-  const [pdx, pdy] = tpad(style), w = 240, h = 136, TLn = L + 2 * BORDER + 2 * pdx, TWn = W + 2 * BORDER + 2 * pdy, S2 = Math.min((w - 8) / TLn, (h - 8) / TWn);
-  Object.assign(VIEW, { S: S2, port: false, dpr: 1, w, h, cw: w, ch: h, ox: (w - TLn * S2) / 2 + (BORDER + pdx) * S2, oy: (h - TWn * S2) / 2 + (BORDER + pdy) * S2 });
+  const [pdh, pdf, pdy] = tpad(style), w = 240, h = 136, TLn = L + 2 * BORDER + pdh + pdf, TWn = W + 2 * BORDER + 2 * pdy, S2 = Math.min((w - 8) / TLn, (h - 8) / TWn);
+  Object.assign(VIEW, { S: S2, port: false, dpr: 1, w, h, cw: w, ch: h, ox: (w - TLn * S2) / 2 + (BORDER + pdh) * S2, oy: (h - TWn * S2) / 2 + (BORDER + pdy) * S2 });
   SV.style = style;
   let url = '';
   try {
