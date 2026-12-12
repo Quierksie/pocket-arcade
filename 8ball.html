@@ -979,15 +979,13 @@ function buildIsoTex() {
   const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const solid = mk(); solid.getContext('2d').putImageData(sol, 0, 0);
   const rail = mk(), rx = rail.getContext('2d'); rx.drawImage(solid, 0, 0); rx.globalCompositeOperation = 'destination-out'; rx.fillRect(ox, oy, L * texS, W * texS);
-  // pockets: keep each pocket's whole rim up on the rail, then cut one clean round hole straight down through it
-  rx.globalCompositeOperation = 'source-over';
-  for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K; rx.save(); rx.beginPath(); rx.arc(ox + P.x * texS, oy + P.y * texS, (pr + 0.03) * texS, 0, 7); rx.clip(); rx.drawImage(solid, 0, 0); rx.restore(); }
+  // pockets go DOWN: the hole is cut straight through the raised rail, and on the cloth the pocket is just an opening (no rim)
   rx.globalCompositeOperation = 'destination-out';
-  for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K; rx.beginPath(); rx.arc(ox + P.x * texS, oy + P.y * texS, pr * 0.97 * texS, 0, 7); rx.fill(); }
+  for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K; rx.beginPath(); rx.arc(ox + P.x * texS, oy + P.y * texS, pr * texS, 0, 7); rx.fill(); }
   rx.globalCompositeOperation = 'source-over';
-  // and the cloth level under each hole is just the dark inside of the pocket
   const fx = full.getContext('2d'); fx.fillStyle = '#020203';
-  for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K; fx.beginPath(); fx.arc(ox + P.x * texS, oy + P.y * texS, pr * 0.99 * texS, 0, 7); fx.fill(); }
+  for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K; fx.beginPath(); fx.arc(ox + P.x * texS, oy + P.y * texS, pr * texS, 0, 7); fx.fill();
+    fx.save(); fx.beginPath(); fx.rect(ox, oy, L * texS, W * texS); fx.clip(); fx.beginPath(); fx.arc(ox + P.x * texS, oy + P.y * texS, (pr + 0.03) * texS, 0, 7); fx.fill(); fx.restore(); }
   const dark = (c, pct) => { const d = mk(), x = d.getContext('2d'); x.filter = `brightness(${pct}%)`; x.drawImage(c, 0, 0); return d; };
   const shadow = mk(), shx = shadow.getContext('2d'); shx.filter = `blur(${Math.round(texS * 0.03)}px) brightness(0)`; shx.drawImage(solid, 0, 0);
   isoTex = { key: SV.style + SV.felt, texS, ox, oy, full, side: dark(solid, 26), sideTop: dark(solid, 45), rail, wall: dark(rail, 38), wallTop: dark(rail, 60), shadow };
@@ -1004,6 +1002,15 @@ function drawIsoTable() {
     x.globalAlpha = 0.5; at(t.shadow, depth + 8); x.globalAlpha = 1;
     for (let o = depth; o > 1.5; o -= 1.5) at(t.side, o);                 // the table's outer sides
     at(t.sideTop, 1); at(t.full, 0);                                        // the top: cloth, pockets, rails
+    // pocket recesses: the far inside wall shows, the bottom is dark (seen from above at an angle)
+    const tt = (dy) => x.setTransform(M[0] * d, M[1] * d, M[2] * d, M[3] * d, M[4] * d, (M[5] + dy) * d), deep = VIEW.hz * 0.045 * VIEW.S;
+    for (const P of POCKETS) { const pr = (P.side ? 0.05 : 0.056) * K;
+      for (const pass of [0, 1]) {
+        x.save(); tt(0); x.beginPath();
+        if (pass === 0) { x.arc(P.x, P.y, pr, 0, 7); x.clip(); } else { x.rect(0, 0, L, W); x.clip(); x.beginPath(); x.arc(P.x, P.y, pr + 0.03, 0, 7); x.clip(); }
+        tt(0); const wg = x.createLinearGradient(P.x, P.y - pr, P.x, P.y + pr); wg.addColorStop(0, '#2a2a30'); wg.addColorStop(0.6, '#121215'); wg.addColorStop(1, '#060607'); x.fillStyle = wg; x.fillRect(P.x - 0.2, P.y - 0.2, 0.4, 0.4);
+        tt(deep); x.fillStyle = '#000'; x.beginPath(); x.arc(P.x, P.y, pr + (pass ? 0.03 : 0), 0, 7); x.fill();
+        x.restore(); } }
     for (let o = 1; o < railH; o += 1) at(o < railH - 2 ? t.wall : t.wallTop, -o);   // rails standing up off the cloth
     at(t.rail, -railH);
     isoCompKey = key;
