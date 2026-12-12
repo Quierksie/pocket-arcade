@@ -283,6 +283,38 @@ header .ib, header a { background: linear-gradient(180deg, #24548f, #153a6c); bo
 .need { display: block; color: var(--soft); font-size: 12px; margin-top: 6px; font-weight: 700; }
 .opt2 em { font-style: normal; font-size: 11.5px; font-weight: 900; margin-top: -3px; }
 .opt2.eq { box-shadow: inset 0 0 0 2px rgba(95,224,122,.6); }
+
+/* ===== floating mode (Arcade app: the game sits on your desktop) ===== */
+html.float, html.float body, html.float body.ingame, html.float .app, html.float #game, html.float .stage { background: transparent !important; background-image: none !important; }
+html.fweb body.float { background: linear-gradient(135deg, #22314f, #3b2a4d 55%, #1f3b4a) !important; }
+html.float header, html.float .minimenu { display: none !important; }
+html.float #game { position: fixed; inset: 0; }
+html.float .stage { position: fixed; inset: 0; }
+html.float .hud { position: fixed; z-index: 6; margin: 0; padding: 0 !important; max-width: none !important; }
+html.float #menu { position: fixed; z-index: 8; flex: none; width: min(500px, 94vw); max-height: 86vh; background: rgba(22,17,13,.96); border: 1px solid #5a4636; border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.55); padding: 8px 16px 18px; }
+html.float .ov { background: transparent; pointer-events: none; }
+html.float .ov > * { pointer-events: auto; }
+html.float .power small, html.float .spin::after { color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.foff { display: none !important; }
+#fbar { position: fixed; z-index: 40; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(20,15,12,.92); border: 1px solid #5a4636; box-shadow: 0 8px 22px rgba(0,0,0,.45); font-size: 13px; font-weight: 800; color: #f3e6cf; }
+#fbar button { padding: 6px 9px; border-radius: 10px; background: rgba(255,255,255,.06); white-space: nowrap; }
+#fbar button:hover { background: rgba(255,255,255,.15); }
+#fbar button.on { background: #e9b949; color: #2a1a00; }
+#fbar .fgrip { cursor: grab; padding: 4px 5px; opacity: .75; font-style: normal; touch-action: none; }
+#fpanel { position: fixed; z-index: 41; width: 236px; background: rgba(20,15,12,.97); border: 1px solid #5a4636; border-radius: 14px; padding: 10px 12px; box-shadow: 0 12px 30px rgba(0,0,0,.5); font-size: 13.5px; font-weight: 800; color: #f3e6cf; }
+#fpanel b { display: block; font-size: 10.5px; letter-spacing: .12em; color: #c9b08a; margin: 2px 0 4px; }
+#fpanel label { display: flex; gap: 8px; align-items: center; padding: 4px 2px; cursor: pointer; }
+#fpanel input { accent-color: #e9b949; width: 16px; height: 16px; margin: 0; }
+#fpanel hr { border: 0; border-top: 1px solid #3d3129; margin: 7px 0; }
+#fpanel button { width: 100%; margin-top: 8px; padding: 7px; border-radius: 10px; background: rgba(255,255,255,.08); }
+#fpanel small { display: block; margin-top: 8px; color: #bba98e; font-weight: 700; font-size: 11.5px; line-height: 1.35; }
+#farr { position: fixed; inset: 0; z-index: 35; pointer-events: none; }
+#farr .fh { position: fixed; pointer-events: auto; cursor: move; outline: 2px dashed #e9b949; outline-offset: 3px; background: rgba(233,185,73,.12); border-radius: 10px; touch-action: none; }
+#farr .ftab { background: rgba(233,185,73,.05); }
+#farr .fh span { position: absolute; left: 0; top: -27px; background: #e9b949; color: #2a1a00; font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
+#farr .fres { position: absolute; right: -11px; bottom: -11px; width: 22px; height: 22px; border-radius: 6px; background: #e9b949; cursor: nwse-resize; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+#farrbar { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); pointer-events: auto; display: flex; gap: 12px; align-items: center; padding: 7px 8px 7px 14px; border-radius: 12px; background: rgba(20,15,12,.96); border: 1px solid #5a4636; box-shadow: 0 8px 22px rgba(0,0,0,.5); font-weight: 800; font-size: 13.5px; color: #f3e6cf; white-space: nowrap; }
+#farrbar button { background: #e9b949; color: #2a1a00; padding: 6px 16px; border-radius: 9px; font-weight: 900; }
 </style>
 </head>
 <body>
@@ -335,6 +367,11 @@ const KEY = 'pocketArcade.8ball.v1';
 let SV = {};
 try { SV = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { SV = {}; }
 SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.view = SV.view === 'iso' ? 'iso' : 'top'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
+// floating mode (Arcade app): the table sits on your desktop, every piece can be moved or hidden. Its own view setting, so the normal game keeps yours
+const FLOAT = /[?&]float=1/.test(location.search) ? { realView: SV.view } : null, FKEY = 'pocketArcade.8ball.float', RKEY = 'pocketArcade.8ball.resume';
+let FS = {};
+if (FLOAT) { try { FS = JSON.parse(localStorage.getItem(FKEY) || '{}') || {}; } catch (e) { FS = {}; } FS.pos = FS.pos || {}; FS.off = FS.off || {}; FS.view = FS.view === 'top' ? 'top' : 'iso'; FS.layer = FS.layer === 'desk' ? 'desk' : 'top'; SV.view = FS.view; }
+const fsave = () => { try { localStorage.setItem(FKEY, JSON.stringify(FS)); } catch (e) { } };
 SV.games = SV.games || 0; if (SV.timer == null) SV.timer = 60; const TABLE_STYLES = [['bunny', 'Mochi Bunny'], ['panda', 'Sleepy Panda'], ['kitty', 'Kitty Café'], ['bear', 'Honey Bear'], ['toon', 'Cartoon'], ['pixel', 'Pixel'], ['royal', 'Royal'], ['ice', 'Ice'], ['candy', 'Candy'], ['beach', 'Beach'], ['sakura', 'Sakura'], ['sky', 'Sky'], ['lemon', 'Lemonade'], ['pastel', 'Pastel'], ['paper', 'Notebook'], ['icecream', 'Ice Cream'],
   ['sigil', 'Sigil'], ['chromethorn', 'Chrome Thorn'], ['neonsigil', 'Neon Sigil'], ['bloodsigil', 'Blood Sigil'], ['inksigil', 'Ink Sigil'], ['watcher', 'The Watcher'], ['rorschach', 'Rorschach'], ['magentaink', 'Magenta Ink'], ['pro', 'Pro'], ['neon', 'Neon'], ['space', 'Space'], ['lava', 'Lava'], ['gold', 'Gold'], ['midnight', 'Midnight'], ['vampire', 'Vampire'], ['matrix', 'Matrix'], ['synthwave', 'Synthwave'], ['ocean', 'Ocean'], ['jungle', 'Jungle'], ['carbon', 'Carbon'], ['holiday', 'Holiday']];
 const COZY_TABLES = ['bunny', 'panda', 'kitty', 'bear'];
@@ -414,7 +451,7 @@ const cbOwned = id => { const it = CB_SHOP.find(c => c[0] === id); return !!it &
 if (!SV.ballsV) { SV.ballsV = 1; SV.balls = 'match'; }   // one time: balls now follow the table theme (still changeable)
 if (SV.balls !== 'match' && !(SV.balls.startsWith('t:') && TB[SV.balls.slice(2)]) && !BALL_STYLES.some(t => t[0] === SV.balls)) SV.balls = BALL_STYLES.some(t => t[0] === SV.style) ? SV.style : 'pro'; // ball look, picked separately
 const STY = () => SV.style;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)); } catch (e) { } };
+const save = () => { if (FLOAT) { FS.view = SV.view; fsave(); } try { localStorage.setItem(KEY, JSON.stringify(FLOAT ? { ...SV, view: FLOAT.realView } : SV)); } catch (e) { } };
 
 // =====================================================================
 // TABLE GEOMETRY (metres). Play area is [0,L] x [0,W] measured to the cushion noses.
@@ -847,12 +884,14 @@ let tableCanvas = null, tcM = null;
 const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'], black: ['#3a3a42', '#2c2c33', '#1f1f25'], pink: ['#e88ab4', '#d6739f', '#bd5f89'], orange: ['#ef8c3c', '#db7a2e', '#c06724'], gray: ['#8a929c', '#77808a', '#646c76'], yellow: ['#e8c54a', '#d4b03a', '#b8952c'] };
 const TPAD = { vampire: [0.3, 0.44, 0.17] };   // extra room: head end, foot end, each side
 const tpad = st => TPAD[st || SV.style] || [0, 0, 0];
-const isMini = () => (innerWidth < 470 && innerHeight < 720) || innerHeight < 330 || innerWidth < 330;
+const isMini = () => !FLOAT && ((innerWidth < 470 && innerHeight < 720) || innerHeight < 330 || innerWidth < 330);
 function layout() {
   document.body.classList.toggle('mini', isMini());
-  const st = $('stage').getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1);
-  VIEW.dpr = dpr; VIEW.w = st.width; VIEW.h = st.height;
-  cv.width = Math.round(st.width * dpr); cv.height = Math.round(st.height * dpr);
+  const st0 = $('stage').getBoundingClientRect(), FB = FLOAT ? floatBox() : null, st = FB ? { width: FB.w, height: FB.h } : st0, OX = FB ? FB.x : 0, OY = FB ? FB.y : 0;
+  const dpr = Math.min(FLOAT ? 1.6 : 2.5, window.devicePixelRatio || 1);
+  VIEW.dpr = dpr; VIEW.w = st0.width; VIEW.h = st0.height;
+  const cw = Math.round(st0.width * dpr), chh = Math.round(st0.height * dpr);
+  if (cv.width !== cw || cv.height !== chh) { cv.width = cw; cv.height = chh; }
   const [pdh, pdf, pdy] = tpad(), TL = L + 2 * BORDER + pdh + pdf, TW = W + 2 * BORDER + 2 * pdy;
   // upright or sideways: whichever makes the table bigger (small windows usually want upright)
   const mini = document.body.classList.contains('mini'), col = mini ? 40 : 60, gap = mini ? 4 : 10;
@@ -861,11 +900,11 @@ function layout() {
   VIEW.port = port;
   // controls get their own columns so nothing ever overlaps:
   // landscape: power on the left, fine aim + spin on the right; portrait: all three down the right side; desktop: all on the right
-  const desk = !mini && !port && st.width >= 900 && matchMedia('(pointer: fine)').matches;
+  const desk = FLOAT ? !port : !mini && !port && st.width >= 900 && matchMedia('(pointer: fine)').matches;
   const aw = st.width - (port || mini ? col + gap * 2 : desk ? col * 2 + gap * 5 : col * 2 + gap * 4), ah = st.height - (mini ? 6 : 12);
   let S, tw, th, left, top;
   VIEW.iso = SV.view === 'iso';
-  const A = VIEW.area = { port, desk, col, gap, aw, ah, sh: st.height, areaL: port || mini || desk ? gap : col + gap * 2 };
+  const A = VIEW.area = { port, desk, col, gap, aw, ah, sh: st.height, areaL: (port || mini || desk ? gap : col + gap * 2) + OX, oy: OY };
   if (VIEW.iso) {
     // angled camera: one fixed size that fits the table at every turn, so turning never zooms in and out
     const k = port ? 0.62 : ISO_K, hz = Math.sqrt(1 - k * k), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy], Cx = (xs[0] + xs[1]) / 2, Cy = W / 2;
@@ -875,14 +914,14 @@ function layout() {
       bwM = Math.max(bwM, x1 - x0); bhM = Math.max(bhM, y1 - y0); }
     bhM += hz * (ISO_DEPTH + ISO_RAILH + R * 2);
     S = Math.min(aw / bwM, ah / bhM); tw = bwM * S; th = bhM * S;
-    left = A.areaL + (aw - tw) / 2; top = (st.height - th) / 2;
+    left = A.areaL + (aw - tw) / 2; top = (st.height - th) / 2 + OY;
     Object.assign(A, { k, hz, Cx, Cy, S, left, top, tw, th, base: port ? Math.PI / 2 : ISO_YAW });
     if (VIEW.yaw == null || VIEW.yawBase !== A.base) VIEW.yaw = A.base + (SV.yawOff || 0);
     VIEW.yawBase = A.base;
   } else {
     S = port ? Math.min(aw / TW, ah / TL) : Math.min(aw / TL, ah / TW);
     tw = (port ? TW : TL) * S; th = (port ? TL : TW) * S;
-    left = port || mini ? gap + (aw - tw) / 2 : desk ? gap * 2 + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2; top = (st.height - th) / 2;
+    left = OX + (port || mini ? gap + (aw - tw) / 2 : desk ? gap * 2 + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2); top = (st.height - th) / 2 + OY;
     const ox = left + (BORDER + (port ? pdy : pdh)) * S, oy = top + (BORDER + (port ? pdh : pdy)) * S;   // screen point of table (0,0)
     Object.assign(A, { S, left, top, tw, th, M0: port ? [0, S, -S, 0, ox + W * S, oy] : [S, 0, 0, S, ox, oy] });
   }
@@ -919,9 +958,12 @@ function layout() {
   else if (desk) place(zb, left + tw + gap * 2, top + th - 46);
   else if (port) place(zb, left + tw / 2 - 66, top + 3);
   else place(zb, left + tw * 0.25 - 66, top + 3);
-  tableCanvas = null; isoTex = null;
-  if (G) G.balls.forEach(b => b.dirty = true);
+  // moving the floating table only slides it: no need to repaint the table art
+  const lk = [cv.width, cv.height, S.toFixed(5), VIEW.iso, SV.style, SV.felt].join();
+  if (!FLOAT || lk !== VIEW.lk) { tableCanvas = null; isoTex = null; if (G) G.balls.forEach(b => b.dirty = true); }
+  VIEW.lk = lk;
   camera();
+  if (FLOAT) floatApply();
   requestAnimationFrame(() => { pcueKey = ''; renderPowerCue(); });
 }
 function place(el, x, y, h) { el.style.left = x + 'px'; el.style.top = y + 'px'; if (h != null) el.style.height = h + 'px'; }
@@ -940,7 +982,7 @@ function camera() {
   // zoom: blow the view up around the cue ball (or the middle), then slide it so the table fills the play area
   const z = clamp(SV.zoom || 1, 1, 3);
   if (z > 1) {
-    const areaL = A.areaL, areaR = areaL + A.aw, areaT = 6, areaB = A.sh - 6;
+    const areaL = A.areaL, areaR = areaL + A.aw, areaT = (A.oy || 0) + 6, areaB = (A.oy || 0) + A.sh - 6;
     const F = G && G.balls[0].on ? G.balls[0] : { x: L / 2, y: W / 2 }, M0 = VIEW.M, px = M0[0] * F.x + M0[2] * F.y + M0[4], py = M0[1] * F.x + M0[3] * F.y + M0[5];
     const cx = (areaL + areaR) / 2, cy = (areaT + areaB) / 2;
     let nl = cx + (A.left - px) * z, nt = cy + (A.top - py) * z; const nw = A.tw * z, nh = A.th * z;
@@ -2782,6 +2824,7 @@ function showScreen(k) {
   $('title').textContent = '8 Ball';
   $('back').textContent = k === 'game' ? '‹ Menu' : '‹ Arcade';
   if (k === 'menu') { renderMenu(); document.querySelectorAll('.ov').forEach(o => o.remove()); }
+  if (FLOAT) floatScreen(k);
 }
 $('miniMenu').onclick = () => openPause();
 $('back').onclick = e => { if (!$('game').hidden) { e.preventDefault(); openPause(); } };
@@ -2798,6 +2841,7 @@ function openPause() {
     <button class="rowbtn" data-p="settings" style="margin-top:12px">Settings<i>›</i></button>
     <button class="rowbtn" data-p="cust">Customize<i>›</i></button>
     <button class="rowbtn" data-p="rules">How to play<i>›</i></button>
+    ${!FLOAT && window.pocketDesktop && pocketDesktop.openFloat ? `<button class="rowbtn" data-p="float">🪟 Float on your desktop<i>›</i></button>` : ''}
     <div class="pgrid" style="grid-template-columns:1fr 1fr"><button class="btn alt" data-p="menu">8 Ball menu</button><a class="btn alt" href="./" style="text-align:center;text-decoration:none">Arcade</a></div></div>`;
   const close = () => { ov.remove(); PAUSED = false; };
   ov.onclick = e => {
@@ -2812,6 +2856,7 @@ function openPause() {
     else if (k === 'settings') { close(); $('setBtn').click(); }
     else if (k === 'cust') { close(); openCustomize(); }
     else if (k === 'rules') { close(); $('rulesBtn').click(); }
+    else if (k === 'float') { close(); pocketDesktop.openFloat(); }
   };
   document.body.append(ov);
 }
@@ -3006,6 +3051,194 @@ function openCustomize(tab) {
   };
   draw(); document.body.append(ov);
 }
+
+// =====================================================================
+// FLOATING MODE + carrying a game between windows
+// =====================================================================
+// save the game in progress (waits for the balls to stop) so another window can pick it up
+window.__poolSnap = () => new Promise(res => {
+  const t0 = performance.now();
+  const tick = () => {
+    if (!G || G.over || $('game').hidden) { try { localStorage.removeItem(RKEY); } catch (e) { } return res(false); }
+    if (G.phase !== 'aim') return performance.now() - t0 < 12000 ? setTimeout(tick, 150) : res(false);
+    const s = { t: Date.now(), mode: G.mode, turn: G.turn, breaker: G.breaker, isBreak: G.isBreak, ballInHand: G.ballInHand, shots: G.shots,
+      players: G.players.map(p => ({ name: p.name, col: p.col, bot: p.bot ? p.bot.id : null, group: p.group || null })), balls: G.balls.map(b => ({ n: b.n, x: b.x, y: b.y, on: b.on })) };
+    try { localStorage.setItem(RKEY, JSON.stringify(s)); } catch (e) { return res(false); }
+    res(true);
+  };
+  tick();
+});
+function tryResume() {
+  if (!/[?&]resume=1/.test(location.search)) return false;
+  let s = null; try { s = JSON.parse(localStorage.getItem(RKEY) || 'null'); localStorage.removeItem(RKEY); } catch (e) { }
+  try { history.replaceState(null, '', location.pathname + (FLOAT ? '?float=1' : '')); } catch (e) { }
+  if (!s || Date.now() - s.t > 864e5 || !Array.isArray(s.balls) || s.balls.length !== 16 || !Array.isArray(s.players)) return false;
+  const players = s.players.map(p => { const o = { name: p.name, col: p.col, group: p.group || null }; if (p.bot) o.bot = BOTS.find(b => b.id === p.bot); return o; });
+  if (players.some((p, i) => s.players[i].bot && !p.bot)) return false;
+  G = { mode: s.mode, players, turn: s.turn, balls: s.balls.map(b => { const o = newBall(b.n, b.x, b.y); o.on = !!b.on; return o; }), isBreak: !!s.isBreak, ballInHand: !!s.ballInHand, phase: 'aim', over: null, breaker: s.breaker || 0, shots: s.shots || 0 };
+  AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = [];
+  showScreen('game'); renderHud(); requestAnimationFrame(() => { layout(); drawSpinMini(); startTurn(); });
+  return true;
+}
+const FPIECES = [['hud', 'Player cards'], ['power', 'Power / strike'], ['spin', 'Spin'], ['fine', 'Fine aim wheel'], ['zoom', 'Zoom & fast-forward'], ['cam', 'Turn camera (3D)']];
+const fel = k => ({ hud: $('game').querySelector('.hud'), power: $('power'), spin: $('spinBtn'), fine: $('fine'), zoom: $('zoomBox'), cam: $('camRot'), bar: $('fbar') })[k];
+let ARR = false, fHit = null, fDown = 0;
+// where the table goes (its box also holds the controls that haven't been moved on their own)
+function floatBox() {
+  const vw = innerWidth, vh = innerHeight;
+  let b = FS.tbl;
+  if (!b) { const w = Math.round(clamp(vw * 0.5, 480, 1000)), h = Math.round(w * 0.62); b = { x: vw - w - 30, y: vh - h - 40, w, h }; }
+  const w = clamp(b.w, 300, Math.max(300, vw * 1.5)), h = clamp(b.h, 200, Math.max(200, vh * 1.5));
+  return { x: clamp(b.x, 120 - w, vw - 120), y: clamp(b.y, -h * 0.5, vh - 100), w, h };
+}
+function floatApply() {
+  const A = VIEW.area, vw = innerWidth, vh = innerHeight, hud = fel('hud');
+  hud.style.width = Math.round(clamp(A.tw * 0.9, 340, 640)) + 'px';
+  if (!FS.pos.hud) place(hud, A.left + (A.tw - hud.offsetWidth) / 2, Math.max(4, A.top - hud.offsetHeight - 6));
+  const t = $('toast'); t.style.left = (A.left + A.tw / 2) + 'px'; t.style.top = (A.top + 8) + 'px';
+  placeBar();
+  for (const [k, p] of Object.entries(FS.pos)) { const el = fel(k); if (el && k !== 'bar') place(el, clamp(p.x, 40 - el.offsetWidth, vw - 40), clamp(p.y, 0, vh - 30)); }
+  for (const [k] of FPIECES) { const el = fel(k); if (el) el.classList.toggle('foff', !!FS.off[k]); }
+  if (ARR) drawHandles();
+}
+function placeBar() {
+  const bar = $('fbar'), vw = innerWidth, vh = innerHeight, p = FS.pos.bar;
+  let x, y;
+  if (p) { x = p.x; y = p.y; }
+  else if (VIEW.area && !$('game').hidden) { x = VIEW.area.left + 6; y = VIEW.area.top + VIEW.area.th + 10; }
+  else { const r = $('menu').getBoundingClientRect(); x = r.left + 6; y = r.bottom + 8 + bar.offsetHeight > vh ? r.top - bar.offsetHeight - 8 : r.bottom + 8; }
+  place(bar, clamp(x, 40 - bar.offsetWidth, vw - 60), clamp(y, 0, vh - bar.offsetHeight));
+  const pn = $('fpanel'); if (!pn.hidden) { const r = bar.getBoundingClientRect(), up = r.top > vh / 2; place(pn, clamp(r.left, 4, vw - 244), up ? Math.max(4, r.top - pn.offsetHeight - 6) : r.bottom + 6); }
+}
+function placeMenu() {
+  const m = $('menu'), FB = floatBox(), w = m.offsetWidth, h = m.offsetHeight;
+  place(m, clamp(FB.x + (FB.w - w) / 2, 8, innerWidth - w - 8), clamp(FB.y + (FB.h - h) / 2, 8, innerHeight - h - 8));
+}
+function floatScreen(k) {
+  if (k === 'menu') { setArrange(false); requestAnimationFrame(() => { placeMenu(); placeBar(); }); }
+  else requestAnimationFrame(placeBar);
+}
+// the table's outline on screen (with its sides in the 3D view), for deciding which clicks belong to the game
+function tableHull() {
+  const [pdh, pdf, pdy] = tpad(), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy], hz = VIEW.hz || 0, S = VIEW.S;
+  const up = hz * (ISO_RAILH + R * 2) * S, dn = hz * (ISO_DEPTH + 0.02) * S, pts = [];
+  for (const x of xs) for (const y of ys) { const [a, b] = T(x, y); pts.push([a, b - up], [a, b + dn]); }
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], hi = [];
+  for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+  return lo.slice(0, -1).concat(hi.slice(0, -1));
+}
+function inHull(h, x, y, pad) {
+  for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length], ex = b[0] - a[0], ey = b[1] - a[1], len = Math.hypot(ex, ey) || 1;
+    if ((ex * (y - a[1]) - ey * (x - a[0])) / len < -pad) return false; }
+  return true;
+}
+function floatHit(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el) return false;
+  if (ARR) return !!el.closest('.fh,#farrbar,#fbar,#fpanel');
+  if (el === cv) { if (!G || $('game').hidden) return false; if ((SV.zoom || 1) > 1 && !onTable(x, y)) return false; return inHull(tableHull(), x, y, 10); }
+  if (el === document.documentElement || el === document.body || el.matches('.app,#game,.stage,.ov,.hud')) return false;
+  return true;
+}
+const fsend = h => { if (h !== fHit) { fHit = h; if (window.pocketDesktop && pocketDesktop.floatHit) pocketDesktop.floatHit(h); } };
+// drag a piece (or the table) somewhere else; the table's corner handle resizes it
+function startMove(k, e, resize) {
+  e.preventDefault(); e.stopPropagation();
+  const sx = e.clientX, sy = e.clientY, id = e.pointerId, FB = floatBox(), A = { ...VIEW.area }, el = k === 'table' ? null : fel(k), r0 = el && el.getBoundingClientRect();
+  let raf = 0, last = null;
+  const apply = () => {
+    raf = 0; if (!last) return; const dx = last.clientX - sx, dy = last.clientY - sy;
+    if (k === 'table') {
+      if (resize) { const s = clamp(Math.max((A.tw + dx) / A.tw, (A.th + dy) / A.th), 0.3, 4); FS.tbl = { x: A.left - (A.left - FB.x) * s, y: A.top - (A.top - FB.y) * s, w: FB.w * s, h: FB.h * s }; }
+      else FS.tbl = { ...FB, x: FB.x + dx, y: FB.y + dy };
+      layout();
+    } else { FS.pos[k] = { x: r0.left + dx, y: r0.top + dy }; if (k === 'bar') placeBar(); else place(el, FS.pos[k].x, FS.pos[k].y); if (ARR) drawHandles(); }
+  };
+  const mv = ev => { if (ev.pointerId !== id) return; last = ev; if (!raf) raf = requestAnimationFrame(apply); };
+  const up = ev => { if (ev.pointerId !== id) return; removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); if (raf) cancelAnimationFrame(raf); apply(); fsave(); if (ARR) drawHandles(); };
+  addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+}
+function drawHandles() {
+  const lay = $('farr'); lay.querySelectorAll('.fh').forEach(h => h.remove());
+  const add = (k, r, label, resize) => {
+    const h = document.createElement('div'); h.className = 'fh' + (k === 'table' ? ' ftab' : ''); h.dataset.k = k;
+    Object.assign(h.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    h.innerHTML = `<span>${label}</span>${resize ? '<b class="fres" title="Drag to resize"></b>' : ''}`; lay.append(h);
+  };
+  if (G && !$('game').hidden && VIEW.area) {
+    const hl = tableHull(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [a, b] of hl) { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, a); y1 = Math.max(y1, b); }
+    add('table', { left: x0, top: y0, width: x1 - x0, height: y1 - y0 }, '8 Ball table · drag the corner to resize', true);
+    for (const [k, n] of FPIECES) { const el = fel(k); if (!el || FS.off[k] || el.hidden) continue; const r = el.getBoundingClientRect(); if (r.width && r.height) add(k, r, n); }
+  }
+}
+function setArrange(on) {
+  ARR = !!on; $('farr').hidden = !ARR; $('fbar').querySelector('[data-f=move]').classList.toggle('on', ARR);
+  if (ARR) { $('fpanel').hidden = true; if ($('game').hidden) { toast('Start a game to move the table and controls', ''); ARR = false; $('farr').hidden = true; $('fbar').querySelector('[data-f=move]').classList.remove('on'); return; } drawHandles(); }
+  else $('farr').querySelectorAll('.fh').forEach(h => h.remove());
+}
+function renderFPanel() {
+  $('fpanel').innerHTML = `<b>SHOW</b>${FPIECES.map(([k, n]) => `<label><input type="checkbox" data-p="${k}" ${FS.off[k] ? '' : 'checked'}> ${n}</label>`).join('')}
+    <hr><label><input type="checkbox" data-v ${SV.view === 'iso' ? 'checked' : ''}> Angled 3D table</label>
+    <button data-r>Reset positions</button>
+    <small>Move pieces with <b style="display:inline;font-size:inherit;letter-spacing:0;color:#f3e6cf">✥ Move</b>, or hold Alt and drag any piece.${FS.off.power ? '<br>⚠ With Power hidden you can\'t shoot.' : ''}</small>`;
+}
+function floatLayerBtn() { const b = $('fbar').querySelector('[data-f=layer]'); b.textContent = FS.layer === 'desk' ? '🖥 On desktop' : '📌 On top'; b.title = FS.layer === 'desk' ? 'Sits behind your windows, on the desktop. Click to keep it on top instead' : 'Stays on top of your windows. Click to put it on the desktop, behind them'; }
+async function floatExit() {
+  const s = await window.__poolSnap();
+  if (window.pocketDesktop && pocketDesktop.floatExit) pocketDesktop.floatExit(s);
+  else location.href = '8ball.html' + (s ? '?resume=1' : '');
+}
+function floatInit() {
+  document.documentElement.classList.add('float'); document.body.classList.add('float');
+  if (!window.pocketDesktop) document.documentElement.classList.add('fweb');
+  document.title = '8 Ball · Float';
+  const bar = document.createElement('div'); bar.id = 'fbar';
+  bar.innerHTML = '<i class="fgrip" title="Drag to move the toolbar">⠿</i><button data-f="menu" title="Menu (Esc)">☰</button><button data-f="move" title="Move and resize the table and controls">✥ Move</button><button data-f="pieces" title="Show or hide pieces">👁 Pieces</button><button data-f="layer"></button><button data-f="exit" title="Back to the Arcade window">✕</button>';
+  const pn = document.createElement('div'); pn.id = 'fpanel'; pn.hidden = true;
+  const arr = document.createElement('div'); arr.id = 'farr'; arr.hidden = true;
+  arr.innerHTML = '<div id="farrbar">✥ Drag the table or any control to move it · the table\'s corner resizes it <button data-f="done">Done</button></div>';
+  document.body.append(bar, pn, arr);
+  floatLayerBtn();
+  if (window.pocketDesktop && pocketDesktop.floatLayer) pocketDesktop.floatLayer(FS.layer);
+  bar.querySelector('.fgrip').addEventListener('pointerdown', e => startMove('bar', e));
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('[data-f]'); if (!b) return; const f = b.dataset.f;
+    if (f === 'menu') { if (G && !$('game').hidden) openPause(); else $('setBtn').click(); }
+    else if (f === 'move') setArrange(!ARR);
+    else if (f === 'pieces') { pn.hidden = !pn.hidden; if (!pn.hidden) { renderFPanel(); setArrange(false); } placeBar(); }
+    else if (f === 'layer') { FS.layer = FS.layer === 'desk' ? 'top' : 'desk'; fsave(); floatLayerBtn(); if (window.pocketDesktop && pocketDesktop.floatLayer) pocketDesktop.floatLayer(FS.layer); else toast('This works in the Arcade app', ''); }
+    else if (f === 'exit') floatExit();
+  });
+  pn.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.p) { if (t.checked) delete FS.off[t.dataset.p]; else FS.off[t.dataset.p] = 1; fsave(); if (G && !$('game').hidden) layout(); renderFPanel(); }
+    else if (t.hasAttribute('data-v')) { SV.view = t.checked ? 'iso' : 'top'; save(); VIEW.yaw = null; if (G && !$('game').hidden) layout(); }
+  });
+  pn.addEventListener('click', e => { if (e.target.closest('[data-r]')) { FS.pos = {}; delete FS.tbl; fsave(); if (G && !$('game').hidden) layout(); else { placeMenu(); placeBar(); } } });
+  arr.addEventListener('pointerdown', e => {
+    if (e.target.closest('[data-f=done]')) return;
+    const h = e.target.closest('.fh'); if (h) startMove(h.dataset.k, e, e.target.classList.contains('fres'));
+  });
+  arr.addEventListener('click', e => { if (e.target.closest('[data-f=done]')) setArrange(false); });
+  // hold Alt and drag any piece to move it
+  addEventListener('pointerdown', e => {
+    if (!e.altKey || ARR || $('game').hidden) return;
+    for (const [k] of FPIECES) { const el = fel(k); if (el && el.contains(e.target)) return startMove(k, e); }
+    if (e.target === cv && G && floatHit(e.clientX, e.clientY)) startMove('table', e);
+  }, true);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && ARR) { e.stopImmediatePropagation(); setArrange(false); } }, true);
+  // the leave-to-Arcade link in the pause menu takes you back to the app window instead
+  document.addEventListener('click', e => { const a = e.target.closest('a[href="./"]'); if (a) { e.preventDefault(); floatExit(); } }, true);
+  // clicks only belong to the game where there's something to click; everywhere else they go to your desktop
+  addEventListener('mousemove', e => fsend(fDown > 0 || floatHit(e.clientX, e.clientY)), true);
+  addEventListener('pointerdown', () => { fDown++; }, true);
+  addEventListener('pointerup', e => { fDown = 0; fsend(floatHit(e.clientX, e.clientY)); }, true);
+  addEventListener('blur', () => { fDown = 0; });
+  addEventListener('resize', () => { if ($('game').hidden) placeMenu(); placeBar(); });
+  fsend(false);
+}
 // =====================================================================
 // START
 // =====================================================================
@@ -3013,13 +3246,14 @@ $('sndBtn').classList.toggle('off', !SV.sound);
 drawIcon($('heroBall'), 8);
 document.fonts && document.fonts.ready.then(() => { drawIcon($('heroBall'), 8); renderMenu(); });
 renderMenu();
-showScreen('menu');
+if (FLOAT) floatInit();
+if (!tryResume()) showScreen('menu');
 // re-measure whenever the table area changes size (window resize, HUD filling in, phone rotation)
 new ResizeObserver(() => { if (!$('game').hidden) { layout(); drawPower(); } }).observe($('stage'));
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 // for tests
-window.__pool = { needCall, get G() { return G; }, set AIM(a) { AIM = a; }, get AIM() { return AIM; }, shoot, simulate, judge, rack, potLines, BOTS, POCKETS, AIMPTS, L, W, R, D, step, newEv, cloneBalls, newGame, speedFor, botPlan, canPlace, T, TI, SV: () => SV };
+window.__pool = { floatHit: (x, y) => FLOAT ? floatHit(x, y) : null, FS: () => FS, needCall, get G() { return G; }, set AIM(a) { AIM = a; }, get AIM() { return AIM; }, shoot, simulate, judge, rack, potLines, BOTS, POCKETS, AIMPTS, L, W, R, D, step, newEv, cloneBalls, newGame, speedFor, botPlan, canPlace, T, TI, SV: () => SV };
 </script>
 </body>
 </html>

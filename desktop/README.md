@@ -20,3 +20,4 @@ Local: `npm install`, then `npm start` to try it, `npm run dist` to build.
 - v1.2.3: "Restart to update" reopens the app after installing (clean quit before the installer runs, plus a hidden PowerShell helper that starts Arcade if the installer didn't).
 - v1.2.4: (Hive bee overlay — removed in 1.2.5)
 - v1.2.5: Removed the Hive bee game and its desktop overlay.
+- v1.2.6: 🪟 Float in the menu bar (or ☰ in 8 Ball → Float on your desktop): 8 Ball sits on your desktop in a see-through window and brings the game you're playing with it. Only the table and its controls take clicks. The toolbar has ✥ Move (drag the table, its corner to resize, or any control on its own; Alt+drag works too), 👁 Pieces (hide any control, switch the 3D view), 📌 On top / 🖥 On desktop (behind your windows), and ✕ to go back to the app window with your game.

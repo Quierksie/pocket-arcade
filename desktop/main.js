@@ -196,6 +196,86 @@ function restartToUpdate() {
   setImmediate(() => { app.removeAllListeners('window-all-closed'); for (const w of BrowserWindow.getAllWindows()) { w.removeAllListeners('close'); } autoUpdater.quitAndInstall(true, true); });
 }
 
+
+// ---------- 🪟 Float: 8 Ball sits right on your desktop in a see-through window ----------
+// The window covers the screen but only the table and its controls take clicks; everything else goes to whatever is underneath.
+// "On top" keeps it above your windows, "On desktop" tucks it just above the wallpaper, behind them.
+let fwin = null, floatLayer = 'top', floatCarry = false, deskHelper = null, quitting = false;
+app.on('before-quit', () => { quitting = true; });
+async function openFloat() {
+  if (fwin && !fwin.isDestroyed()) { fwin.show(); fwin.focus(); return; }
+  // bring the game in progress along
+  let carry = false;
+  try { if (wc && /8ball\.html/.test(wc.getURL())) carry = !!(await wc.executeJavaScript('window.__poolSnap ? __poolSnap() : false')); } catch (e) { }
+  const d = win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay(), a = d.workArea;
+  fwin = new BrowserWindow({ x: a.x, y: a.y, width: a.width, height: a.height, transparent: true, frame: false, hasShadow: false, resizable: false, maximizable: false,
+    fullscreenable: false, backgroundColor: '#00000000', title: 'Arcade · 8 Ball', icon: ICON, show: false,
+    webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'preload.js') } });
+  fwin.setIgnoreMouseEvents(true, { forward: true });
+  applyLayer();
+  const fwc = fwin.webContents;
+  fwc.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'F5') { e.preventDefault(); fwc.reloadIgnoringCache(); } });
+  fwc.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url) && !ours(url)) shell.openExternal(url); return { action: 'deny' }; });
+  fwc.on('will-navigate', (e, url) => { if (!/8ball\.html/.test(url)) { e.preventDefault(); if (ours(url)) { floatCarry = false; fwin.close(); } else if (/^https?:/.test(url)) shell.openExternal(url); } });
+  fwin.once('ready-to-show', () => { fwin.show(); applyLayer(); });
+  fwin.on('blur', () => { if (floatLayer === 'desk') sendToBack(); });
+  fwin.on('closed', () => { fwin = null; if (!quitting) backFromFloat(); });
+  floatCarry = false;
+  fwin.loadURL(SITE + '8ball.html?float=1' + (carry ? '&resume=1' : ''));
+  if (win && !win.isDestroyed()) { if (carry) wc.loadURL(SITE + '8ball.html'); win.hide(); }
+}
+function backFromFloat() {
+  const carry = floatCarry; floatCarry = false;
+  if (!win || win.isDestroyed()) { createWindow(); if (carry) wc.loadURL(SITE + '8ball.html?resume=1'); return; }
+  if (carry) wc.loadURL(SITE + '8ball.html?resume=1');
+  win.show(); win.focus();
+}
+function applyLayer() {
+  if (!fwin || fwin.isDestroyed()) return;
+  if (floatLayer === 'desk') { fwin.setAlwaysOnTop(false); sendToBack(); }
+  else fwin.setAlwaysOnTop(true, 'floating');
+}
+// Windows has no "send to back" in Electron: a small hidden PowerShell helper (started once) moves the window
+// to just above the desktop wallpaper whenever asked
+function deskProc() {
+  if (process.platform !== 'win32') return null;
+  if (deskHelper && deskHelper.exitCode === null && !deskHelper.killed) return deskHelper;
+  const ps = [
+    "Add-Type -TypeDefinition @'",
+    'using System; using System.Runtime.InteropServices;',
+    'public static class PAW {',
+    '  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);',
+    '  [DllImport("user32.dll")] static extern IntPtr FindWindow(string c, string n);',
+    '  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);',
+    '  public static void Back(long v) {',
+    '    IntPtr h = new IntPtr(v), p = FindWindow("Progman", null), after = new IntPtr(1);',
+    '    if (p != IntPtr.Zero) { IntPtr prev = GetWindow(p, 3); if (prev == h) return; if (prev != IntPtr.Zero) after = prev; }',
+    '    SetWindowPos(h, after, 0, 0, 0, 0, 0x0213);',
+    '  }',
+    '}',
+    "'@",
+    'while ($true) { $l = [Console]::In.ReadLine(); if ($l -eq $null) { break }; try { [PAW]::Back([long]$l) } catch {} }'].join('\n');
+  try {
+    deskHelper = require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
+    deskHelper.on('error', () => { deskHelper = null; });
+    deskHelper.stdin.on('error', () => { });
+  } catch (e) { deskHelper = null; }
+  return deskHelper;
+}
+function sendToBack() {
+  if (!fwin || fwin.isDestroyed()) return;
+  const h = deskProc(); if (!h) return;
+  const b = fwin.getNativeWindowHandle(), id = b.length >= 8 ? b.readBigUInt64LE(0).toString() : String(b.readUInt32LE(0));
+  try { h.stdin.write(id + '\n'); } catch (e) { }
+}
+const fromFloat = e => fwin && !fwin.isDestroyed() && e.sender === fwin.webContents;
+function floatIpc() {
+  ipcMain.on('float-open', e => { if (wc && e.sender === wc) openFloat(); });
+  ipcMain.on('float-hit', (e, on) => { if (fromFloat(e)) fwin.setIgnoreMouseEvents(!on, { forward: true }); });
+  ipcMain.on('float-layer', (e, k) => { if (!fromFloat(e)) return; floatLayer = k === 'desk' ? 'desk' : 'top'; applyLayer(); });
+  ipcMain.on('float-exit', (e, carried) => { if (!fromFloat(e)) return; floatCarry = !!carried; fwin.close(); });
+}
+
 // ---------- pin, title, sizes, menu ----------
 function setPin(on) { win.setAlwaysOnTop(on, 'floating'); buildMenu(); refreshTitle(); saveState(); }
 const togglePin = () => setPin(!win.isAlwaysOnTop());
@@ -236,6 +316,7 @@ function buildMenu() {
     ...(updReady ? [{ label: '⬆ Restart to update', click: restartToUpdate }] : []),
     { label: pinned ? '📌 Unpin' : '📌 Pin on top', click: togglePin },
     { label: '⟳ Reload', click: freshReload },
+    { label: '🪟 Float', click: openFloat },
     { label: mode === 'crop' ? '✂ Uncrop' : '✂ Crop', click: toggleCrop },
     { label: 'Go', submenu: [
       { label: 'Chess', ...k('CmdOrCtrl+1'), click: go('chess.html') },
@@ -307,10 +388,11 @@ function createWindow() {
   wc.loadURL(st.url && ours(st.url) ? st.url : SITE + 'chess.html');
 }
 
-if (process.env.PA_TEST) global.__pa = () => ({ win, view, wc, mode, crop, pre });
+if (process.env.PA_TEST) global.__pa = () => ({ win, view, wc, mode, crop, pre, fwin, floatLayer });
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (!win) { createWindow(); return; } if (win.isMinimized()) win.restore(); win.focus(); });
-  app.whenReady().then(() => { createWindow(); setupUpdates(); });
+  app.on('second-instance', () => { if (fwin && !fwin.isDestroyed()) { fwin.show(); fwin.focus(); return; } if (!win) { createWindow(); return; } if (!win.isVisible()) win.show(); if (win.isMinimized()) win.restore(); win.focus(); });
+  app.whenReady().then(() => { floatIpc(); createWindow(); setupUpdates(); });
+  app.on('will-quit', () => { try { if (deskHelper) deskHelper.kill(); } catch (e) { } });
   app.on('window-all-closed', () => app.quit());
 }

@@ -30,6 +30,7 @@ Tap to mine, sell ores, upgrade your gear and drill toward the planet core.
 
 ## 8 Ball
 
+- Floating mode: `8ball.html?float=1` (opened by the app's 🪟 Float). Transparent page; the table is fitted in a movable box (`FS.tbl`) on a full-screen canvas, controls keep their default spot next to it until moved (`FS.pos`), any can be hidden (`FS.off`). `floatHit` tells the app which clicks belong to the game (table outline from `tableHull`). Own view setting (`FS.view`, default angled). `__poolSnap()` + `?resume=1` carry a game between windows.
 - Cyber Sigil set: `sigil()` draws a mirrored thorn sigil (seeded), `thornPath` a tapered curved thorn, `chromeGrad` polished metal. 4 tables (Sigil, Chrome Thorn, Neon Sigil, Blood Sigil) with matching ball sets, 6 cues (own shop section, `set: 'sigil'`), 3 cue ball skins.
 - Angled view is drawn from textures (`buildIsoTex` once, `drawIsoTable` per camera change): solid sides, rails raised `ISO_RAILH` off the cloth, camera eases to the turn target, fixed size at every angle. `camera()` is the cheap per-frame part of `layout()`. Ctrl + drag pans.
 - Mini mode (`body.mini`, tiny windows): no header (☰ opens the pause menu, which also has zoom and fast forward), thin player strip, one slim control column.
