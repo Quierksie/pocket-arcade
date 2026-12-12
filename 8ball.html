@@ -72,6 +72,7 @@ h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: v
 .hud .mid { text-align: center; font-size: 12px; font-weight: 900; color: var(--soft); letter-spacing: .05em; min-width: 40px; }
 .stage { flex: 1; position: relative; min-height: 0; touch-action: none; }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .power { position: absolute; width: 46px; display: flex; flex-direction: column; align-items: center; gap: 6px; touch-action: none; z-index: 3; }
 .ptrack { position: relative; width: 30px; flex: 1; border-radius: 15px; background: linear-gradient(90deg, #0f0b08, #2a211a 50%, #0f0b08); box-shadow: inset 0 0 0 2px #4a3a2e, 0 4px 10px rgba(0,0,0,.4); overflow: hidden; cursor: grab; }
 .pfill { position: absolute; left: 0; right: 0; top: 0; height: 0; background: linear-gradient(#7cc05a, #e9b949 60%, #ff5a3c); opacity: .85; }
@@ -337,6 +338,7 @@ html.falt, html.falt * { cursor: move !important; }
   <section id="game" hidden>
     <div class="hud"><button class="minimenu" id="miniMenu" title="Menu (Esc)">☰</button><div class="pl" id="pl0"></div><div class="mid" id="hudMid"></div><div class="pl" id="pl1"></div></div>
     <div class="stage" id="stage">
+      <canvas id="gl" hidden></canvas>
       <canvas id="cv"></canvas>
       <div class="camrot zoombox" id="zoomBox"><button data-z="-1" title="Zoom out (-)">−</button><button data-z="1" title="Zoom in (+)">+</button><button class="ff" id="ffBtn" title="Fast forward (F)">⏩</button></div>
       <div class="camrot" id="camRot" hidden><button data-r="-1" title="Turn the camera (Q)">⟲</button><button data-r="1" title="Turn the camera (E)">⟳</button></div>
@@ -878,8 +880,10 @@ let tableCanvas = null, tcM = null;
 const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'], black: ['#3a3a42', '#2c2c33', '#1f1f25'], pink: ['#e88ab4', '#d6739f', '#bd5f89'], orange: ['#ef8c3c', '#db7a2e', '#c06724'], gray: ['#8a929c', '#77808a', '#646c76'], yellow: ['#e8c54a', '#d4b03a', '#b8952c'] };
 const TPAD = { vampire: [0.3, 0.44, 0.17] };   // extra room: head end, foot end, each side
 const tpad = st => TPAD[st || SV.style] || [0, 0, 0];
-// how far the turnable camera leans: 0 = looking straight down at the table (both sides look the same), 1 = the old angled look
-const isoTilt = () => clamp(SV.tilt == null ? 0 : +SV.tilt || 0, 0, 1);
+// 3D camera height: 90° = straight down, lower = more from the side (right-drag or R/F to change)
+const PITCH_MIN = 0.26, curPitch = () => clamp(SV.pitch == null ? 1.0 : +SV.pitch || 1.0, PITCH_MIN, Math.PI / 2);
+// how far below the cloth the table goes on screen: the real 3D table has a body and legs
+const isoBelow = () => G3.on ? G3.FLOOR_D : ISO_DEPTH;
 const isMini = () => !FLOAT && ((innerWidth < 470 && innerHeight < 720) || innerHeight < 330 || innerWidth < 330);
 function layout() {
   document.body.classList.toggle('mini', isMini());
@@ -900,15 +904,17 @@ function layout() {
   const aw = st.width - (port || mini ? col + gap * 2 : desk ? col * 2 + gap * 5 : col * 2 + gap * 4), ah = st.height - (mini ? 6 : 12);
   let S, tw, th, left, top;
   VIEW.iso = SV.view === 'iso';
+  G3.on = false; if (VIEW.iso) { if (window.THREE) G3.on = g3Init(); else g3Load(); }
+  $('gl').hidden = !G3.on; if (G3.on) { G3.r.setPixelRatio(dpr); G3.r.setSize(Math.max(1, st0.width), Math.max(1, st0.height), false); G3.rk = ''; }
   const A = VIEW.area = { port, desk, col, gap, aw, ah, sh: st.height, areaL: (port || mini || desk ? gap : col + gap * 2) + OX, oy: OY };
   if (VIEW.iso) {
     // angled camera: one fixed size that fits the table at every turn, so turning never zooms in and out
-    const k = 1 - isoTilt() * (1 - (port ? 0.62 : ISO_K)), hz = Math.sqrt(Math.max(0, 1 - k * k)), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy], Cx = (xs[0] + xs[1]) / 2, Cy = W / 2;
+    const k = Math.sin(curPitch()), hz = Math.cos(curPitch()), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy], Cx = (xs[0] + xs[1]) / 2, Cy = W / 2;
     let bwM = 0, bhM = 0;
     for (let i = 0; i < 48; i++) { const yw = i * Math.PI / 24, c = Math.cos(yw), sn = Math.sin(yw); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (const X of xs) for (const Y of ys) { const px = c * (X - Cx) - sn * (Y - Cy), py = k * (sn * (X - Cx) + c * (Y - Cy)); x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
       bwM = Math.max(bwM, x1 - x0); bhM = Math.max(bhM, y1 - y0); }
-    bhM += hz * (ISO_DEPTH + ISO_RAILH + R * 2);
+    bhM += hz * (isoBelow() + ISO_RAILH + R * 2);
     S = Math.min(aw / bwM, ah / bhM); tw = bwM * S; th = bhM * S;
     left = A.areaL + (aw - tw) / 2; top = (st.height - th) / 2 + OY;
     Object.assign(A, { k, hz, Cx, Cy, S, left, top, tw, th, base: port ? Math.PI / 2 : ISO_YAW });
@@ -968,15 +974,15 @@ function camera() {
   const A = VIEW.area; if (!A) return;
   let S = A.S;
   if (VIEW.iso) {
-    const yaw = VIEW.yaw, k = A.k, c = Math.cos(yaw), sn = Math.sin(yaw), hz = A.hz;
-    const bx = A.left + A.tw / 2, by = A.top + A.th / 2 + hz * (R * 2 + ISO_RAILH - ISO_DEPTH) * S / 2;
+    const yaw = VIEW.yaw, k = Math.sin(curPitch()), c = Math.cos(yaw), sn = Math.sin(yaw), hz = Math.cos(curPitch());
+    const bx = A.left + A.tw / 2, by = A.top + A.th / 2 + hz * (R * 2 + ISO_RAILH - isoBelow()) * S / 2;
     VIEW.M = [c * S, k * sn * S, -sn * S, k * c * S, bx - (c * A.Cx - sn * A.Cy) * S, by - k * (sn * A.Cx + c * A.Cy) * S];
     // ball sprites follow the camera in small steps (redrawing them every frame isn't needed for round balls)
     const yq = Math.round(yaw / 0.06) * 0.06, cq = Math.cos(yq), sq = Math.sin(yq);
     VIEW.hz = hz; VIEW.k = k; VIEW.cam = { key: 'iso' + k + yq.toFixed(2), r: [cq, -sq, 0], dn: [k * sq, k * cq, hz], f: [-hz * sq, -hz * cq, k] };
   } else { VIEW.M = A.M0.slice(); VIEW.hz = 0; VIEW.cam = A.port ? CAM_PORT : CAM_TOP; }
   // zoom: blow the view up around the cue ball (or the middle), then slide it so the table fills the play area
-  const z = clamp(SV.zoom || 1, 1, 3);
+  const z = clamp(SV.zoom || 1, 0.5, 4);
   if (z > 1) {
     const areaL = A.areaL, areaR = areaL + A.aw, areaT = (A.oy || 0) + 6, areaB = (A.oy || 0) + A.sh - 6;
     const F = G && G.balls[0].on ? G.balls[0] : { x: L / 2, y: W / 2 }, M0 = VIEW.M, px = M0[0] * F.x + M0[2] * F.y + M0[4], py = M0[1] * F.x + M0[3] * F.y + M0[5];
@@ -988,6 +994,10 @@ function camera() {
     VIEW.M = [M0[0] * z, M0[1] * z, M0[2] * z, M0[3] * z, M0[4] * z + ox, M0[5] * z + oy];
     VIEW.box = { left: Math.max(nl, areaL), top: Math.max(nt, areaT), w: Math.min(nl + nw, areaR) - Math.max(nl, areaL), h: Math.min(nt + nh, areaB) - Math.max(nt, areaT) };
     S *= z;
+  } else if (z < 1) {
+    const cx = A.left + A.tw / 2, cy = A.top + A.th / 2, M0 = VIEW.M;
+    VIEW.M = [M0[0] * z, M0[1] * z, M0[2] * z, M0[3] * z, (M0[4] - cx) * z + cx, (M0[5] - cy) * z + cy];
+    VIEW.box = { left: cx - A.tw * z / 2, top: cy - A.th * z / 2, w: A.tw * z, h: A.th * z }; S *= z;
   } else VIEW.box = { left: A.left, top: A.top, w: A.tw, h: A.th };
   // Ctrl + drag pans the view
   const pn = VIEW.pan || (VIEW.pan = { x: 0, y: 0 }); pn.x = clamp(pn.x, -A.tw, A.tw); pn.y = clamp(pn.y, -A.th, A.th);
@@ -1900,7 +1910,7 @@ function ballSprite(b, rpx, port) {
   if (!b.cv || b.cv.width !== size) { b.cv = document.createElement('canvas'); b.cv.width = b.cv.height = size; b.cx2 = b.cv.getContext('2d'); b.img = b.cx2.createImageData(size, size); b.dirty = true; }
   const C = port && port.r ? port : port ? CAM_PORT : CAM_TOP;
   if (!b.dirty && b.port === C.key && b.sty === st) return b.cv;
-  b.dirty = false; b.port = C.key; b.sty = st;
+  b.dirty = false; b.port = C.key; b.sty = st; b.ver = (b.ver || 0) + 1;
   const M = b.m, c = size / 2;
   if (st === 'pixel') {
     // draw tiny, then blow it up with hard edges
@@ -1944,19 +1954,20 @@ const drawCall = {};
 function frame() {
   const d = VIEW.dpr;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-  if (VIEW.iso) drawIsoTable();
+  if (G3.on) { }
+  else if (VIEW.iso) drawIsoTable();
   else {
     const M = VIEW.M;
     if (!tableCanvas || !tcM || [0, 1, 2, 3].some(i => Math.abs(M[i] - tcM[i]) > 1e-6)) { tableCanvas = drawTable(); tcM = M.slice(); }
     ctx.drawImage(tableCanvas, (M[4] - tcM[4]) * VIEW.dpr, (M[5] - tcM[5]) * VIEW.dpr);
   }
-  if (!G) return;
+  if (!G) { if (G3.on) g3Render(); return; }
   ctx.setTransform(d, 0, 0, d, 0, 0);
   const rpx = R * VIEW.S;
   // sinking balls (shrink into the pocket)
   const now = performance.now();
-  sinking = sinking.filter(s => now - s.t < 260);
-  for (const s of sinking) {
+  sinking = sinking.filter(s => now - s.t < (G3.on ? 520 : 260));
+  if (!G3.on) for (const s of sinking) {
     const k = (now - s.t) / 260, P = POCKETS[s.p];
     const [x, y] = TB2(s.x + (P.x - s.x) * k, s.y + (P.y - s.y) * k);
     const sp = ballSprite(s.b, rpx * d, VIEW.cam); ctx.globalAlpha = 1 - k * 0.7;
@@ -1964,7 +1975,7 @@ function frame() {
   }
   // shadows
   const cb = curBalls(), tsp = cb.startsWith('t:') ? TB[cb.slice(2)] : null;
-  if (cb === 'neon' || (tsp && tsp.fin === 'glow')) { }
+  if (G3.on || cb === 'neon' || (tsp && tsp.fin === 'glow')) { }
   else if (VIEW.hz) for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.25, y + rpx * 0.12, rpx * 1.05, rpx * 1.05 * VIEW.k, 0, 0, 7); ctx.fill(); }
   else if (cb === 'toon' || cb === 'pixel' || (tsp && tsp.fin === 'toon')) for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(x + rpx * 0.28, y + rpx * 0.36, rpx, rpx * 0.92, 0, 0, 7); ctx.fill(); }
   else for (const b of G.balls) { if (!b.on) continue; const [x, y] = T(b.x, b.y); const sg = ctx.createRadialGradient(x + rpx * 0.15, y + rpx * 0.25, 0, x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25); sg.addColorStop(0, 'rgba(0,0,0,.30)'); sg.addColorStop(0.6, 'rgba(0,0,0,.16)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x + rpx * 0.15, y + rpx * 0.25, rpx * 1.25, 0, 7); ctx.fill(); }
@@ -1973,7 +1984,8 @@ function frame() {
   if (showAim) { ctx.save(); ctx.translate(0, -(VIEW.hz || 0) * R * VIEW.S); drawGuide(); ctx.restore(); }
   // balls
   const order = VIEW.hz ? G.balls.filter(b => b.on).sort((p, q) => T(p.x, p.y)[1] - T(q.x, q.y)[1]) : G.balls;
-  for (const b of order) {
+  if (G3.on) g3Render();
+  else for (const b of order) {
     if (!b.on) continue;
     const [x, y] = TB2(b.x, b.y), sp = ballSprite(b, rpx * d, VIEW.cam);
     if (cb === 'neon' || (tsp && tsp.fin === 'glow')) { ctx.shadowColor = tsp ? css(b.n === 0 ? tsp.cue : b.n === 8 ? tsp.e : tsp.pal[(b.n > 8 ? b.n - 8 : b.n) - 1]) : b.n === 0 ? '#9eeaff' : b.n === 8 ? '#d8d8f0' : css(COLORS[b.n > 8 ? b.n - 8 : b.n]); ctx.shadowBlur = rpx * 0.9; }
@@ -2650,10 +2662,12 @@ function toast(msg, kind) {
 let drag = null;
 const stageXY = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 let aimLock = false; // set after using the fine-aim wheel or power bar, so the mouse doesn't undo it
-const onTable = (sx, sy) => { const b = VIEW.box; return b && sx >= b.left && sx <= b.left + b.w && sy >= b.top && sy <= b.top + b.h; };
+// on the table as you see it (zoomed, panned or turned), pockets and rails included
+const onTable = (sx, sy) => !!VIEW.area && inHull(tableHull(), sx, sy, 12);
 cv.addEventListener('pointerdown', e => {
   if (e.ctrlKey) { const [sx, sy] = stageXY(e); drag = { kind: 'pan', id: e.pointerId, sx, sy, p0: { ...(VIEW.pan || { x: 0, y: 0 }) } }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } cv.style.cursor = 'grabbing'; return; }
-  if (VIEW.iso && e.button === 2) { drag = { kind: 'rot', id: e.pointerId, sx: stageXY(e)[0] }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } return; }
+  if ((e.button === 1 || e.button === 2) && e.shiftKey) { e.preventDefault(); const [sx, sy] = stageXY(e); drag = { kind: 'pan', id: e.pointerId, sx, sy, p0: { ...(VIEW.pan || { x: 0, y: 0 }) } }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } return; }
+  if (VIEW.iso && (e.button === 2 || e.button === 1)) { e.preventDefault(); const [sx, sy] = stageXY(e); drag = { kind: 'rot', id: e.pointerId, sx, sy }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } return; }
   if (!G || G.phase !== 'aim' || curBot() || G.over) return;
   const [sx, sy] = stageXY(e), [tx, ty] = TI(sx, sy), c = G.balls[0];
   if (!onTable(sx, sy)) return;
@@ -2667,7 +2681,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => {
   if (drag && drag.kind === 'pan' && e.pointerId === drag.id) { const [x, y] = stageXY(e); VIEW.pan = { x: drag.p0.x + x - drag.sx, y: drag.p0.y + y - drag.sy }; camera(); return; }
-  if (drag && drag.kind === 'rot' && e.pointerId === drag.id) { const x = stageXY(e)[0]; turnCam((x - drag.sx) * 0.006); drag.sx = x; return; }
+  if (drag && drag.kind === 'rot' && e.pointerId === drag.id) { const [x, y] = stageXY(e); turnCam((x - drag.sx) * 0.006); SV.pitch = clamp(curPitch() + (y - drag.sy) * 0.005, PITCH_MIN, Math.PI / 2); drag.sx = x; drag.sy = y; camera(); return; }
   if (!G || G.phase !== 'aim' || curBot() || G.over) return;
   const [sx, sy] = stageXY(e), [tx, ty] = TI(sx, sy), c = G.balls[0];
   if (!drag) { if (e.pointerType === 'mouse') cv.style.cursor = !onTable(sx, sy) ? 'default' : G.ballInHand && Math.hypot(tx - c.x, ty - c.y) < R * 2.6 ? 'grab' : 'crosshair'; return; }
@@ -2728,7 +2742,7 @@ $('ffBtn').onclick = () => setFF(FF() === 1 ? 2 : FF() === 2 ? 4 : 1);
 document.addEventListener('keydown', e => { if (G && !$('game').hidden && !document.querySelector('.ov') && (e.key === 'f' || e.key === 'F')) $('ffBtn').click(); });
 setTimeout(() => setFF(FF()), 0);
 // zoom (handy in a small window)
-function setZoom(z) { SV.zoom = clamp(Math.round(z * 4) / 4, 1, 3); save(); VIEW.pan = { x: 0, y: 0 }; camera(); tableCanvas = null; if (SV.zoom > 1) toast(`Zoom ${SV.zoom}×`, ''); }
+function setZoom(z) { SV.zoom = clamp(Math.round(z * 4) / 4, 0.5, 4); save(); VIEW.pan = { x: 0, y: 0 }; camera(); tableCanvas = null; if (SV.zoom !== 1) toast(`Zoom ${SV.zoom}×`, ''); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#zoomBox [data-z]'); if (b) setZoom((SV.zoom || 1) + +b.dataset.z * 0.25); });
 cv.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); e.stopImmediatePropagation(); setZoom((SV.zoom || 1) - Math.sign(e.deltaY) * 0.25); }, { passive: false, capture: true });
 document.addEventListener('keydown', e => { if (!G || $('game').hidden || document.querySelector('.ov')) return; if (e.key === '+' || e.key === '=') setZoom((SV.zoom || 1) + 0.25); if (e.key === '-' || e.key === '_') setZoom((SV.zoom || 1) - 0.25); });
@@ -2749,6 +2763,8 @@ cv.addEventListener('contextmenu', e => { if (VIEW.iso) e.preventDefault(); });
 })();
 document.addEventListener('keydown', e => {
   if (!G || $('game').hidden || G.phase !== 'aim' || curBot() || document.querySelector('.ov')) return;
+  if (VIEW.iso && (e.key === 'r' || e.key === 'R')) { SV.pitch = clamp(curPitch() + 0.06, PITCH_MIN, Math.PI / 2); camera(); save(); }
+  if (VIEW.iso && (e.key === 'v' || e.key === 'V')) { SV.pitch = clamp(curPitch() - 0.06, PITCH_MIN, Math.PI / 2); camera(); save(); }
   if (VIEW.iso && (e.key === 'q' || e.key === 'Q')) { turnCam(-0.08); save(); }
   if (VIEW.iso && (e.key === 'e' || e.key === 'E')) { turnCam(0.08); save(); }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { AIM -= (e.shiftKey ? 1 : 0.1) * Math.PI / 180; e.preventDefault(); }
@@ -2906,7 +2922,7 @@ $('setBtn').onclick = () => {
     ov.innerHTML = `<div class="card"><h3>Settings</h3>
       <button class="rowbtn" data-a="cust" style="margin-top:12px">Customize table, balls, cue &amp; cloth<i>›</i></button>
       <div class="lbl">Shot timer</div><div class="seg">${[[0, 'Off'], [30, '30s'], [60, '60s']].map(([v, n]) => `<button data-tm="${v}" class="${SV.timer === v ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Fixed</button><button data-cam="above" class="${SV.view === 'iso' && isoTilt() < 0.5 ? 'on' : ''}">From above ⟳</button><button data-cam="iso" class="${SV.view === 'iso' && isoTilt() >= 0.5 ? 'on' : ''}">Angled ⟳</button></div>
+      <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Flat</button><button data-cam="iso" class="${SV.view === 'iso' ? 'on' : ''}">3D</button></div>${SV.view === 'iso' ? '<p style="font-size:12.5px;margin:6px 0 0;text-align:left">Right-drag to spin and tilt · Shift + right-drag to move · Ctrl + scroll to zoom</p>' : ''}
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide !== 'off' ? 'on' : ''}">Short</button><button data-g="off" class="${SV.guide === 'off' ? 'on' : ''}">Off</button></div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
       <div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
@@ -2917,7 +2933,7 @@ $('setBtn').onclick = () => {
     if (!t) return;
     if (t.dataset.a === 'cust') { ov.remove(); openCustomize(); return; }
     if (t.dataset.g) SV.guide = t.dataset.g;
-    if (t.dataset.cam) { const c = t.dataset.cam; SV.view = c === 'top' ? 'top' : 'iso'; if (c !== 'top') SV.tilt = c === 'iso' ? 1 : 0; VIEW.yaw = null; if (G) layout(); }
+    if (t.dataset.cam) { SV.view = t.dataset.cam === 'iso' ? 'iso' : 'top'; VIEW.yaw = null; if (G) layout(); }
     if (t.dataset.tm != null) { SV.timer = +t.dataset.tm; if (G) { G.clock = performance.now(); G.clockUsed = 0; renderHud(); } }
     if (t.dataset.st) { SV.style = t.dataset.st; tableCanvas = null; if (G) layout(); if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } if (SV.balls === 'match') drawIcon($('heroBall'), 8); }
     if (t.dataset.bs) { SV.balls = t.dataset.bs; if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); } drawIcon($('heroBall'), 8); }
@@ -3061,6 +3077,154 @@ function openCustomize(tab) {
   draw(); document.body.append(ov);
 }
 
+
+// =====================================================================
+// REAL 3D TABLE (WebGL with three.js, loaded the first time the 3D view is used)
+// The camera is the same one the rest of the game uses (VIEW.M + pitch), so aiming, guides and the cue line up exactly.
+// The table is real geometry: cloth bed and raised rails with the pockets cut right through, a body, legs and a floor shadow.
+// Balls are their usual pictures placed in the 3D scene, so rails hide them and a potted ball drops down into the hole.
+// =====================================================================
+const G3 = { on: false, ok: null, loading: false, r: null, cam: null, scene: null, key: '', rk: '', balls: new Map(), BED: 0.19, HR: 0.042, FLOOR_D: 0.8 };
+function g3Load() {
+  if (window.THREE || G3.loading || G3.ok === false) return;
+  G3.loading = true; const s = document.createElement('script'); s.src = 'lib/three.min.js';
+  s.onload = () => { G3.loading = false; if (G && !$('game').hidden) layout(); };
+  s.onerror = () => { G3.loading = false; G3.ok = false; };
+  document.head.append(s);
+}
+function g3Init() {
+  if (G3.r) return true;
+  if (G3.ok === false) return false;
+  try {
+    const T3 = THREE, r = new T3.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
+    r.setClearColor(0x000000, 0); r.shadowMap.enabled = true; r.shadowMap.type = T3.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
+    r.outputColorSpace = T3.SRGBColorSpace;
+    const cam = new T3.OrthographicCamera(0, 1, 0, -1, 1, 60000); cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
+    G3.r = r; G3.cam = cam; G3.ok = true; return true;
+  } catch (e) { G3.ok = false; return false; }
+}
+// the table's top as seen straight down (the same art as the flat view), for the cloth and rail tops
+function g3Art() {
+  const [pdh, pdf, pdy] = tpad(), texS = 760, B = BORDER;
+  const w = Math.ceil((L + 2 * B + pdh + pdf) * texS) + 8, h = Math.ceil((W + 2 * B + 2 * pdy) * texS) + 8, ox = (B + pdh) * texS + 4, oy = (B + pdy) * texS + 4;
+  const save = { ...VIEW }; Object.assign(VIEW, { M: [texS, 0, 0, texS, ox, oy], S: texS, dpr: 1, cw: w, ch: h, hz: 0, iso: false, port: false, cam: CAM_TOP });
+  let full; try { full = drawTable(); } finally { for (const k of Object.keys(VIEW)) delete VIEW[k]; Object.assign(VIEW, save); }
+  return { full, w, h, ox, oy, texS, data: full.getContext('2d').getImageData(0, 0, w, h).data };
+}
+function g3Build() {
+  const T3 = THREE, A = g3Art(), sc = new T3.Scene(), [pdh, pdf, pdy] = tpad(), B = BORDER, HR = G3.HR, BED = G3.BED, FLOOR = -G3.FLOOR_D;
+  const x0 = -B - pdh, x1 = L + B + pdf, y0 = -B - pdy, y1 = W + B + pdy;
+  const tex = new T3.CanvasTexture(A.full); tex.colorSpace = T3.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 8;
+  tex.repeat.set(A.texS / A.w, A.texS / A.h); tex.offset.set(A.ox / A.w, A.oy / A.h);
+  const pick = (x, y, fb) => { const i = (Math.round(A.oy + y * A.texS) * A.w + Math.round(A.ox + x * A.texS)) * 4, d = A.data; return d[i + 3] > 200 ? new T3.Color().setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, T3.SRGBColorSpace) : new T3.Color(fb); };
+  const RAILW = B - CUSH, wood = pick(L * 0.3, -CUSH - RAILW * 0.5, '#7a4c30'), cush = pick(L * 0.3, -CUSH * 0.4, '#2f8a5a');
+  const woodSide = wood.clone().multiplyScalar(0.62), cushSide = cush.clone().multiplyScalar(0.72), liner = new T3.Color('#1d1d22'), legCol = wood.clone().multiplyScalar(0.5);
+  const rr = (sh, r) => { sh.moveTo(x0 + r, y0); sh.lineTo(x1 - r, y0); sh.quadraticCurveTo(x1, y0, x1, y0 + r); sh.lineTo(x1, y1 - r); sh.quadraticCurveTo(x1, y1, x1 - r, y1); sh.lineTo(x0 + r, y1); sh.quadraticCurveTo(x0, y1, x0, y1 - r); sh.lineTo(x0, y0 + r); sh.quadraticCurveTo(x0, y0, x0 + r, y0); return sh; };
+  const inPocket = (x, y, e) => POCKETS.some(P => Math.hypot(x - P.x, y - P.y) <= P.r + e);
+  const capMat = new T3.MeshBasicMaterial({ map: tex, alphaTest: 0.5 });
+  const sideMat = new T3.MeshLambertMaterial({ vertexColors: true });
+  // colour the walls: inside the pockets dark, cushion noses felt, the outside wood
+  const paintWalls = (g, inner) => {
+    const p = g.attributes.position, col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getZ(i);
+      const c = inPocket(x, y, 0.0015) ? liner : inner && x > -0.006 && x < L + 0.006 && y > -0.006 && y < W + 0.006 ? cushSide : woodSide;
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new T3.BufferAttribute(col, 3));
+  };
+  const flat = (g, top) => { g.rotateX(Math.PI / 2); g.translate(0, top, 0); return g; };
+  // bed: cloth on top, solid body below, pocket holes straight through
+  const bedShape = rr(new T3.Shape(), 0.1);
+  for (const P of POCKETS) { const h = new T3.Path(); h.absarc(P.x, P.y, P.r, 0, Math.PI * 2, true); bedShape.holes.push(h); }
+  const bedG = flat(new T3.ExtrudeGeometry(bedShape, { depth: BED, bevelEnabled: false, curveSegments: 28 }), 0); paintWalls(bedG, false);
+  const bed = new T3.Mesh(bedG, [capMat, sideMat]); bed.castShadow = true; sc.add(bed);
+  // rails + cushions, raised above the cloth; the hole is the playing area joined with the pockets
+  // exact outline of the playing area joined with the pockets: cushion noses, and the far side of each pocket circle
+  const cx = L / 2, cy = W / 2, pts = [], V = (x, y) => pts.push(new T3.Vector2(x, y));
+  const Q = POCKETS, hx = (P, ye, sg) => P.x + sg * Math.sqrt(Math.max(0, P.r * P.r - (ye - P.y) ** 2)), hy = (P, xe, sg) => P.y + sg * Math.sqrt(Math.max(0, P.r * P.r - (xe - P.x) ** 2));
+  const arc = (P, a, b) => {   // around the pocket from a to b, the long way (through the outside of the table)
+    const aa = Math.atan2(a[1] - P.y, a[0] - P.x), ab = Math.atan2(b[1] - P.y, b[0] - P.x), ao = Math.atan2(P.y - cy, P.x - cx), TAU = Math.PI * 2;
+    const up = ((ab - aa) % TAU + TAU) % TAU, oin = ((ao - aa) % TAU + TAU) % TAU, span = oin <= up ? up : up - TAU;
+    for (let k = 1; k < 48; k++) { const t = aa + span * k / 48; V(P.x + Math.cos(t) * P.r, P.y + Math.sin(t) * P.r); }
+  };
+  // straight cushion runs get extra points just inside each end, so the felt colour stops right at the pocket
+  const run = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), e = Math.min(0.012, l / 3); V(a[0], a[1]); V(a[0] + dx / l * e, a[1] + dy / l * e); V(b[0] - dx / l * e, b[1] - dy / l * e); };
+  const c0t = [hx(Q[0], 0, 1), 0], c1a = [hx(Q[1], 0, -1), 0], c1b = [hx(Q[1], 0, 1), 0], c2t = [hx(Q[2], 0, -1), 0], c2s = [L, hy(Q[2], L, 1)];
+  const c5s = [L, hy(Q[5], L, -1)], c5b = [hx(Q[5], W, -1), W], c4b = [hx(Q[4], W, 1), W], c4a = [hx(Q[4], W, -1), W], c3b = [hx(Q[3], W, 1), W], c3s = [0, hy(Q[3], 0, -1)], c0s = [0, hy(Q[0], 0, 1)];
+  run(c0t, c1a); V(...c1a); arc(Q[1], c1a, c1b); run(c1b, c2t); V(...c2t); arc(Q[2], c2t, c2s); run(c2s, c5s); V(...c5s); arc(Q[5], c5s, c5b);
+  run(c5b, c4b); V(...c4b); arc(Q[4], c4b, c4a); run(c4a, c3b); V(...c3b); arc(Q[3], c3b, c3s); run(c3s, c0s); V(...c0s); arc(Q[0], c0s, c0t);
+  for (let k = pts.length - 1; k > 0; k--) if (pts[k].distanceTo(pts[k - 1]) < 1e-6) pts.splice(k, 1);
+  const railShape = rr(new T3.Shape(), 0.1); railShape.holes.push(new T3.Path(pts));
+  const railG = flat(new T3.ExtrudeGeometry(railShape, { depth: HR, bevelEnabled: false, curveSegments: 28 }), HR); paintWalls(railG, true);
+  const rail = new T3.Mesh(railG, [capMat, sideMat]); rail.castShadow = true; sc.add(rail);
+  // pocket bottoms, deep inside the holes
+  const botMat = new T3.MeshBasicMaterial({ color: '#060608' });
+  for (const P of POCKETS) { const g = new T3.CircleGeometry(P.r, 28); g.rotateX(-Math.PI / 2); const m = new T3.Mesh(g, botMat); m.position.set(P.x, -0.14, P.y); sc.add(m); }
+  // legs and feet
+  const legMat = new T3.MeshLambertMaterial({ color: legCol }), legH = -BED - FLOOR;
+  for (const lx of [x0 + 0.17, x1 - 0.17]) for (const lz of [y0 + 0.15, y1 - 0.15]) {
+    const g = new T3.CylinderGeometry(0.062, 0.045, legH, 4, 1); g.rotateY(Math.PI / 4); const m = new T3.Mesh(g, legMat); m.position.set(lx, -BED - legH / 2, lz); m.castShadow = true; sc.add(m);
+    const fg = new T3.CylinderGeometry(0.06, 0.068, 0.035, 4, 1); fg.rotateY(Math.PI / 4); const f = new T3.Mesh(fg, legMat); f.position.set(lx, FLOOR + 0.0175, lz); f.castShadow = true; sc.add(f);
+  }
+  // a skirt under the rails so the legs meet a frame, not the bed edge
+  const skirtG = new T3.BoxGeometry(x1 - x0 - 0.12, 0.06, y1 - y0 - 0.12); const skirt = new T3.Mesh(skirtG, legMat); skirt.position.set((x0 + x1) / 2, -BED - 0.03, (y0 + y1) / 2); skirt.castShadow = true; sc.add(skirt);
+  // floor: shows only the shadow, so the table can float on your desktop
+  const fl = new T3.Mesh(new T3.PlaneGeometry(14, 14), new T3.ShadowMaterial({ opacity: 0.34 })); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, FLOOR, cy); fl.receiveShadow = true; sc.add(fl);
+  // light from above like a lamp over the table
+  sc.add(new T3.HemisphereLight(0xffffff, 0x3a3a44, 1.5));
+  const dl = new T3.DirectionalLight(0xffffff, 2.4); dl.position.set(cx - 0.9, 3.4, cy + 1.3); dl.target.position.set(cx, FLOOR, cy); sc.add(dl, dl.target);
+  dl.castShadow = true; dl.shadow.mapSize.set(2048, 2048); Object.assign(dl.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 0.5, far: 9 }); dl.shadow.camera.updateProjectionMatrix(); dl.shadow.bias = -0.0006; dl.shadow.normalBias = 0.01;
+  sc.traverse(o => { o.frustumCulled = false; });
+  // ball pictures and their soft shadows on the cloth
+  const sg = document.createElement('canvas'); sg.width = sg.height = 64; const sx = sg.getContext('2d'), gr = sx.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(0.55, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); sx.fillStyle = gr; sx.fillRect(0, 0, 64, 64);
+  G3.shTex = new T3.CanvasTexture(sg); G3.shGeo = new T3.PlaneGeometry(R * 2.8, R * 2.8); G3.shGeo.rotateX(-Math.PI / 2);
+  if (G3.scene) G3.scene.traverse(o => { if (o.geometry && !o.isSprite) o.geometry.dispose(); });
+  G3.scene = sc; G3.balls = new Map(); G3.r.shadowMap.needsUpdate = true;
+}
+function g3Ball(b) {
+  let o = G3.balls.get(b);
+  if (!o) {
+    const T3 = THREE, mat = new T3.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: true });
+    const sp = new T3.Sprite(mat); sp.frustumCulled = false; sp.renderOrder = 2;
+    const sh = new T3.Mesh(G3.shGeo, new T3.MeshBasicMaterial({ map: G3.shTex, transparent: true, depthWrite: false, opacity: 0.85 })); sh.frustumCulled = false; sh.renderOrder = 1;
+    G3.scene.add(sp, sh); o = { sp, sh, ver: -1, img: null }; G3.balls.set(b, o);
+  }
+  return o;
+}
+function g3Render() {
+  if (!G3.on || !G3.r) return;
+  const T3 = THREE, key = SV.style + SV.felt + (TPAD[SV.style] || '');
+  if (!G3.scene || G3.key !== key) { g3Build(); G3.key = key; G3.rk = ''; }
+  const M = VIEW.M, S = VIEW.S, k = VIEW.k || 1, hz = VIEW.hz || 0, d = VIEW.dpr, rpx = R * S, now = performance.now();
+  // where each ball is: on the table, or dropping into its pocket
+  const at = new Map();
+  if (G) {
+    for (const b of G.balls) if (b.on) at.set(b, [b.x, R, b.y, 1]);
+    for (const s of sinking) {
+      const t = (now - s.t) / 520, P = POCKETS[s.p], h = Math.min(1, t * 2.4), dn = clamp((t - 0.2) / 0.8, 0, 1);
+      at.set(s.b, [s.x + (P.x - s.x) * h, R - dn * dn * (R + 0.12), s.y + (P.y - s.y) * h, 1 - dn * 0.8]);
+    }
+  }
+  let rk = M.map(v => v.toFixed(2)).join() + k.toFixed(4) + VIEW.w + VIEW.h;
+  for (const [b, o] of G3.balls) if (!at.has(b)) { o.sp.visible = o.sh.visible = false; }
+  for (const [b, p] of at) {
+    const o = g3Ball(b), img = ballSprite(b, rpx * d, VIEW.cam);
+    if (o.img !== img) { if (o.sp.material.map) o.sp.material.map.dispose(); const t3 = new T3.CanvasTexture(img); t3.colorSpace = T3.SRGBColorSpace; t3.generateMipmaps = false; t3.minFilter = T3.LinearFilter; o.sp.material.map = t3; o.sp.material.needsUpdate = true; o.img = img; o.ver = b.ver; }
+    else if (o.ver !== b.ver) { o.sp.material.map.needsUpdate = true; o.ver = b.ver; }
+    o.sp.visible = true; o.sp.position.set(p[0], p[1], p[2]); o.sp.scale.set(img.width / d, img.height / d, 1);
+    o.sh.visible = p[1] > R * 0.6; o.sh.position.set(p[0] + 0.012, 0.0015, p[2] + 0.02);
+    rk += '|' + p[0].toFixed(4) + ',' + p[1].toFixed(4) + ',' + p[2].toFixed(4) + ',' + b.ver;
+  }
+  if (rk === G3.rk) return;   // nothing moved: the last picture is still right
+  G3.rk = rk;
+  // camera: the game's own table -> screen mapping, made 3D (up goes up the screen by hz, depth toward you)
+  const cam = G3.cam;
+  cam.matrixWorldInverse.set(M[0], 0, M[2], M[4], -M[1], hz * S, -M[3], -M[5], hz / k * M[1], k * S, hz / k * M[3], -30000, 0, 0, 0, 1);
+  cam.matrixWorld.copy(cam.matrixWorldInverse).invert();
+  cam.left = 0; cam.right = VIEW.w; cam.top = 0; cam.bottom = -VIEW.h; cam.near = 1; cam.far = 60000; cam.updateProjectionMatrix();
+  G3.r.render(G3.scene, cam);
+}
 // =====================================================================
 // FLOATING MODE + carrying a game between windows
 // =====================================================================
@@ -3096,7 +3260,7 @@ let fHit = null, fDown = 0;
 function floatBox() {
   const vw = innerWidth, vh = innerHeight;
   let b = FS.tbl;
-  if (!b) { const w = Math.round(clamp(vw * 0.5, 480, 1000)), h = Math.round(w * 0.62); b = { x: vw - w - 30, y: vh - h - 40, w, h }; }
+  if (!b) { const w = Math.round(clamp(vw * 0.6, 520, 1200)), h = Math.round(w * 0.66); b = { x: vw - w - 30, y: vh - h - 40, w, h }; }
   const w = clamp(b.w, 300, Math.max(300, vw * 1.5)), h = clamp(b.h, 200, Math.max(200, vh * 1.5));
   return { x: clamp(b.x, 120 - w, vw - 120), y: clamp(b.y, -h * 0.5, vh - 100), w, h };
 }
@@ -3129,7 +3293,7 @@ function floatScreen(k) {
 // the table's outline on screen (with its sides in the 3D view), for deciding which clicks belong to the game
 function tableHull() {
   const [pdh, pdf, pdy] = tpad(), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy], hz = VIEW.hz || 0, S = VIEW.S;
-  const up = hz * (ISO_RAILH + R * 2) * S, dn = hz * (ISO_DEPTH + 0.02) * S, pts = [];
+  const up = hz * (ISO_RAILH + R * 2) * S, dn = hz * ((G3.on ? G3.BED : ISO_DEPTH) + 0.02) * S, pts = [];
   for (const x of xs) for (const y of ys) { const [a, b] = T(x, y); pts.push([a, b - up], [a, b + dn]); }
   pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], hi = [];
@@ -3150,7 +3314,7 @@ function pieceAt(x, y) {
   }
   return null;
 }
-const onFloatTable = (x, y) => G && !$('game').hidden && VIEW.area && ((SV.zoom || 1) <= 1 || onTable(x, y)) && inHull(tableHull(), x, y, 10);
+const onFloatTable = (x, y) => G && !$('game').hidden && onTable(x, y);
 function floatHit(x, y, alt) {
   if (alt && (pieceAt(x, y) || onFloatTable(x, y))) return true;
   const el = document.elementFromPoint(x, y);
@@ -3179,8 +3343,8 @@ function startMove(k, e, resize) {
 }
 function renderFPanel() {
   $('fpanel').innerHTML = `<b>SHOW</b>${FPIECES.map(([k, n]) => `<label><input type="checkbox" data-p="${k}" ${FS.off[k] ? '' : 'checked'}> ${n}</label>`).join('')}
-    <hr><label><input type="checkbox" data-v ${SV.view === 'iso' ? 'checked' : ''}> Turnable table ⟲ ⟳</label>
-    ${SV.view === 'iso' ? `<label style="display:block">Tilt <input type="range" data-tilt min="0" max="100" value="${Math.round(isoTilt() * 100)}" style="width:100%;height:auto"></label>` : ''}
+    <hr><label><input type="checkbox" data-v ${SV.view === 'iso' ? 'checked' : ''}> 3D table</label>
+    ${SV.view === 'iso' ? '<small style="margin-top:2px">Right-drag to spin and tilt it, Shift + right-drag to move the view, Ctrl + scroll to zoom.</small>' : ''}
     <button data-r>Reset positions</button>
     <small>Hold <b style="display:inline;font-size:inherit;letter-spacing:0;color:#f3e6cf">Alt</b> and drag the table or anything else to move it. Alt + scroll on the table resizes it.${FS.off.power ? '<br>⚠ With Power hidden you can\'t shoot.' : ''}</small>`;
 }
@@ -3213,7 +3377,6 @@ function floatInit() {
     if (t.dataset.p) { if (t.checked) delete FS.off[t.dataset.p]; else FS.off[t.dataset.p] = 1; fsave(); if (G && !$('game').hidden) layout(); renderFPanel(); }
     else if (t.hasAttribute('data-v')) { SV.view = t.checked ? 'iso' : 'top'; save(); VIEW.yaw = null; if (G && !$('game').hidden) layout(); renderFPanel(); }
   });
-  pn.addEventListener('input', e => { if (!e.target.hasAttribute('data-tilt')) return; SV.tilt = +e.target.value / 100; if (G && !$('game').hidden) layout(); clearTimeout(window.__tiltT); window.__tiltT = setTimeout(save, 250); });
   pn.addEventListener('click', e => { if (e.target.closest('[data-r]')) { FS.pos = {}; delete FS.tbl; fsave(); if (G && !$('game').hidden) layout(); else { placeMenu(); placeBar(); } } });
   // hold Alt and left-drag anything (table, controls, toolbar) to move it; Alt + scroll on the table resizes it
   addEventListener('pointerdown', e => {
