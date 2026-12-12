@@ -3124,11 +3124,12 @@ function g3Build() {
   const capMat = new T3.MeshBasicMaterial({ map: tex, alphaTest: 0.5 });
   const sideMat = new T3.MeshLambertMaterial({ vertexColors: true });
   // colour the walls: inside the pockets dark, cushion noses felt, the outside wood
-  const paintWalls = (g, inner) => {
-    const p = g.attributes.position, col = new Float32Array(p.count * 3);
+  const paintWalls = (g, kind) => {
+    const p = g.attributes.position, col = new Float32Array(p.count * 3), e = CUSH + 0.006;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getZ(i);
-      const c = inPocket(x, y, 0.0015) ? liner : inner && x > -0.006 && x < L + 0.006 && y > -0.006 && y < W + 0.006 ? cushSide : woodSide;
+      // cushions: felt all round; rail frame: dark where it shows inside the pocket mouths, wood outside
+      const c = kind === 'cush' ? cushSide : inPocket(x, y, 0.0015) || (kind === 'frame' && x > -e && x < L + e && y > -e && y < W + e) ? liner : woodSide;
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
     g.setAttribute('color', new T3.BufferAttribute(col, 3));
@@ -3137,10 +3138,12 @@ function g3Build() {
   // bed: cloth on top, solid body below, pocket holes straight through
   const bedShape = rr(new T3.Shape(), 0.1);
   for (const P of POCKETS) { const h = new T3.Path(); h.absarc(P.x, P.y, P.r, 0, Math.PI * 2, true); bedShape.holes.push(h); }
-  const bedG = flat(new T3.ExtrudeGeometry(bedShape, { depth: BED, bevelEnabled: false, curveSegments: 28 }), 0); paintWalls(bedG, false);
+  const bedG = flat(new T3.ExtrudeGeometry(bedShape, { depth: BED, bevelEnabled: false, curveSegments: 28 }), 0); paintWalls(bedG, 'bed');
   const bed = new T3.Mesh(bedG, [capMat, sideMat]); bed.castShadow = true; sc.add(bed);
-  // rails + cushions, raised above the cloth; the hole is the playing area joined with the pockets
-  // exact outline of the playing area joined with the pockets: cushion noses, and the far side of each pocket circle
+  // the rail frame, raised; its hole is the cushion area joined with the pockets. The cushions are raised on their own,
+  // so the mouth between two cushion tips stays down at cloth level, leading into the pocket
+  // exact outline: the back of the cushions, and the far side of each pocket circle
+  const ex0 = -CUSH, ex1 = L + CUSH, ey0 = -CUSH, ey1 = W + CUSH;
   const cx = L / 2, cy = W / 2, pts = [], V = (x, y) => pts.push(new T3.Vector2(x, y));
   const Q = POCKETS, hx = (P, ye, sg) => P.x + sg * Math.sqrt(Math.max(0, P.r * P.r - (ye - P.y) ** 2)), hy = (P, xe, sg) => P.y + sg * Math.sqrt(Math.max(0, P.r * P.r - (xe - P.x) ** 2));
   const arc = (P, a, b) => {   // around the pocket from a to b, the long way (through the outside of the table)
@@ -3150,14 +3153,18 @@ function g3Build() {
   };
   // straight cushion runs get extra points just inside each end, so the felt colour stops right at the pocket
   const run = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), e = Math.min(0.012, l / 3); V(a[0], a[1]); V(a[0] + dx / l * e, a[1] + dy / l * e); V(b[0] - dx / l * e, b[1] - dy / l * e); };
-  const c0t = [hx(Q[0], 0, 1), 0], c1a = [hx(Q[1], 0, -1), 0], c1b = [hx(Q[1], 0, 1), 0], c2t = [hx(Q[2], 0, -1), 0], c2s = [L, hy(Q[2], L, 1)];
-  const c5s = [L, hy(Q[5], L, -1)], c5b = [hx(Q[5], W, -1), W], c4b = [hx(Q[4], W, 1), W], c4a = [hx(Q[4], W, -1), W], c3b = [hx(Q[3], W, 1), W], c3s = [0, hy(Q[3], 0, -1)], c0s = [0, hy(Q[0], 0, 1)];
+  const c0t = [hx(Q[0], ey0, 1), ey0], c1a = [hx(Q[1], ey0, -1), ey0], c1b = [hx(Q[1], ey0, 1), ey0], c2t = [hx(Q[2], ey0, -1), ey0], c2s = [ex1, hy(Q[2], ex1, 1)];
+  const c5s = [ex1, hy(Q[5], ex1, -1)], c5b = [hx(Q[5], ey1, -1), ey1], c4b = [hx(Q[4], ey1, 1), ey1], c4a = [hx(Q[4], ey1, -1), ey1], c3b = [hx(Q[3], ey1, 1), ey1], c3s = [ex0, hy(Q[3], ex0, -1)], c0s = [ex0, hy(Q[0], ex0, 1)];
   run(c0t, c1a); V(...c1a); arc(Q[1], c1a, c1b); run(c1b, c2t); V(...c2t); arc(Q[2], c2t, c2s); run(c2s, c5s); V(...c5s); arc(Q[5], c5s, c5b);
   run(c5b, c4b); V(...c4b); arc(Q[4], c4b, c4a); run(c4a, c3b); V(...c3b); arc(Q[3], c3b, c3s); run(c3s, c0s); V(...c0s); arc(Q[0], c0s, c0t);
   for (let k = pts.length - 1; k > 0; k--) if (pts[k].distanceTo(pts[k - 1]) < 1e-6) pts.splice(k, 1);
   const railShape = rr(new T3.Shape(), 0.1); railShape.holes.push(new T3.Path(pts));
-  const railG = flat(new T3.ExtrudeGeometry(railShape, { depth: HR, bevelEnabled: false, curveSegments: 28 }), HR); paintWalls(railG, true);
+  const railG = flat(new T3.ExtrudeGeometry(railShape, { depth: HR, bevelEnabled: false, curveSegments: 28 }), HR); paintWalls(railG, 'frame');
   const rail = new T3.Mesh(railG, [capMat, sideMat]); rail.castShadow = true; sc.add(rail);
+  for (const cp of cushionPolys()) {
+    const g = flat(new T3.ExtrudeGeometry(new T3.Shape(cp.map(([a, b]) => new T3.Vector2(a, b))), { depth: HR, bevelEnabled: false }), HR); paintWalls(g, 'cush');
+    const m = new T3.Mesh(g, [capMat, sideMat]); m.castShadow = true; sc.add(m);
+  }
   // pocket bottoms, deep inside the holes
   const botMat = new T3.MeshBasicMaterial({ color: '#060608' });
   for (const P of POCKETS) { const g = new T3.CircleGeometry(P.r, 28); g.rotateX(-Math.PI / 2); const m = new T3.Mesh(g, botMat); m.position.set(P.x, -0.14, P.y); sc.add(m); }
