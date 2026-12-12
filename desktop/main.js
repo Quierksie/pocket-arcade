@@ -178,7 +178,23 @@ function checkNow() {
     else say("You're up to date", 'Version ' + app.getVersion());
   }).catch(e => say("Couldn't check for updates", 'Check your internet and try again.'));
 }
-function restartToUpdate() { if (updReady && canUpdate()) { saveState(); setImmediate(() => autoUpdater.quitAndInstall(true, true)); } }
+function restartToUpdate() {
+  if (!updReady || !canUpdate()) return;
+  saveState();
+  // backup: a hidden helper waits for this app and the installer to finish, then opens Arcade again if the installer didn't
+  try {
+    const exe = process.execPath.replace(/'/g, "''"), ps = [
+      `try { Wait-Process -Id ${process.pid} -Timeout 30 -ErrorAction SilentlyContinue } catch {}`,
+      'Start-Sleep -Seconds 2',
+      '$t = 0; while ((Get-Process -Name "Arcade-Setup*" -ErrorAction SilentlyContinue) -and $t -lt 240) { Start-Sleep -Milliseconds 500; $t++ }',
+      'Start-Sleep -Seconds 1',
+      `if (-not (Get-Process -Name "Arcade" -ErrorAction SilentlyContinue)) { Start-Process -FilePath '${exe}' }`].join('; ');
+    // passed base64-encoded so no quoting can break on the way to PowerShell
+    require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch (e) { }
+  // close cleanly first so our own quit handler doesn't race the installer, then install silently and run the new version
+  setImmediate(() => { app.removeAllListeners('window-all-closed'); for (const w of BrowserWindow.getAllWindows()) { w.removeAllListeners('close'); } autoUpdater.quitAndInstall(true, true); });
+}
 
 // ---------- pin, title, sizes, menu ----------
 function setPin(on) { win.setAlwaysOnTop(on, 'floating'); buildMenu(); refreshTitle(); saveState(); }

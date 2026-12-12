@@ -17,3 +17,4 @@ Build: GitHub Actions builds `PocketArcade.exe` and publishes a release whenever
 Local: `npm install`, then `npm start` to try it, `npm run dist` to build.
 
 - v1.2.2: ⟳ Reload in the menu bar (also F5): clears the offline copy and reloads the newest version of the site; saves and sign-in are kept.
+- v1.2.3: "Restart to update" reopens the app after installing (clean quit before the installer runs, plus a hidden PowerShell helper that starts Arcade if the installer didn't).
