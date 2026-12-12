@@ -168,7 +168,31 @@ h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: v
 .app { position: relative; }
 .hud { width: 100%; max-width: 1040px; margin: 0 auto; }
 .camrot { position: absolute; z-index: 3; display: flex; gap: 6px; }
+/* mini mode: a tiny window. No header (☰ opens the menu), a thin player strip, slim controls, the rest is table */
+.minimenu { display: none; }
+body.mini.ingame header { display: none; }
+body.mini .hud { position: relative; padding: 4px 4px 4px 36px; gap: 4px; }
+body.mini .minimenu { display: grid; place-items: center; position: absolute; left: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: rgba(10,30,60,.8); color: #fff; font-size: 16px; cursor: pointer; padding: 0; }
+body.mini .pl { padding: 3px 7px; gap: 5px; border-radius: 10px; }
+body.mini .pl .av { width: 24px; height: 24px; font-size: 11px; border-width: 1px; }
+body.mini .pl b { font-size: 11.5px; }
+body.mini .pl .grp { min-height: 10px; margin-top: 1px; }
+body.mini .pl .grp img { width: 9px; height: 9px; }
+body.mini .pl .grp small { font-size: 8px; padding: 1px 4px; letter-spacing: 0; }
+body.mini .pl .tag { display: none; }
+body.mini .hud .mid { width: 24px; height: 24px; }
+body.mini .hud .mid img { width: 17px !important; height: 17px !important; }
+body.mini .power { width: 36px; gap: 3px; }
+body.mini .ptrack { width: 26px; }
+body.mini .power > small, body.mini .spin::after { display: none; }
+body.mini .spin { width: 36px; height: 36px; }
+body.mini .fine { display: none; }
+body.mini .zoombox { flex-direction: column; gap: 3px; }
+body.mini .zoombox button { width: 30px; height: 30px; font-size: 16px; min-width: 30px; padding: 0; }
+body.mini .camrot button { width: 30px; height: 30px; font-size: 16px; }
+body.mini .toast { font-size: 12px; padding: 6px 10px; }
 .camrot button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); background: rgba(10,30,60,.75); color: #fff; font-size: 22px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,.4); touch-action: none; }
+.zoombox { gap: 4px; }
 .zoombox button { width: 38px; height: 38px; font-size: 22px; opacity: .85; }
 .zoombox .ff { width: auto; min-width: 38px; padding: 0 9px; border-radius: 999px; font-size: 14px; }
 .zoombox .ff.on { background: linear-gradient(180deg, #f6d57a, #d9a33a); color: #2a1a00; opacity: 1; border-color: #fff3c0; }
@@ -285,7 +309,7 @@ header .ib, header a { background: linear-gradient(180deg, #24548f, #153a6c); bo
   </section>
 
   <section id="game" hidden>
-    <div class="hud"><div class="pl" id="pl0"></div><div class="mid" id="hudMid"></div><div class="pl" id="pl1"></div></div>
+    <div class="hud"><button class="minimenu" id="miniMenu" title="Menu (Esc)">☰</button><div class="pl" id="pl0"></div><div class="mid" id="hudMid"></div><div class="pl" id="pl1"></div></div>
     <div class="stage" id="stage">
       <canvas id="cv"></canvas>
       <div class="camrot zoombox" id="zoomBox"><button data-z="-1" title="Zoom out (-)">−</button><button data-z="1" title="Zoom in (+)">+</button><button class="ff" id="ffBtn" title="Fast forward (F)">⏩</button></div>
@@ -312,8 +336,9 @@ let SV = {};
 try { SV = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { SV = {}; }
 SV.rec = SV.rec || {}; SV.sound = SV.sound !== false; SV.guide = SV.guide || 'std'; SV.view = SV.view === 'iso' ? 'iso' : 'top'; SV.felt = SV.felt || 'green'; SV.names = SV.names || ['', ''];
 SV.games = SV.games || 0; if (SV.timer == null) SV.timer = 60; const TABLE_STYLES = [['bunny', 'Mochi Bunny'], ['panda', 'Sleepy Panda'], ['kitty', 'Kitty Café'], ['bear', 'Honey Bear'], ['toon', 'Cartoon'], ['pixel', 'Pixel'], ['royal', 'Royal'], ['ice', 'Ice'], ['candy', 'Candy'], ['beach', 'Beach'], ['sakura', 'Sakura'], ['sky', 'Sky'], ['lemon', 'Lemonade'], ['pastel', 'Pastel'], ['paper', 'Notebook'], ['icecream', 'Ice Cream'],
-  ['pro', 'Pro'], ['neon', 'Neon'], ['space', 'Space'], ['lava', 'Lava'], ['gold', 'Gold'], ['midnight', 'Midnight'], ['vampire', 'Vampire'], ['matrix', 'Matrix'], ['synthwave', 'Synthwave'], ['ocean', 'Ocean'], ['jungle', 'Jungle'], ['carbon', 'Carbon'], ['holiday', 'Holiday']];
+  ['sigil', 'Sigil'], ['chromethorn', 'Chrome Thorn'], ['neonsigil', 'Neon Sigil'], ['bloodsigil', 'Blood Sigil'], ['pro', 'Pro'], ['neon', 'Neon'], ['space', 'Space'], ['lava', 'Lava'], ['gold', 'Gold'], ['midnight', 'Midnight'], ['vampire', 'Vampire'], ['matrix', 'Matrix'], ['synthwave', 'Synthwave'], ['ocean', 'Ocean'], ['jungle', 'Jungle'], ['carbon', 'Carbon'], ['holiday', 'Holiday']];
 const COZY_TABLES = ['bunny', 'panda', 'kitty', 'bear'];
+const SIGIL_TABLES = ['sigil', 'chromethorn', 'neonsigil', 'bloodsigil'];
 const LIGHT_TABLES = ['toon', 'pixel', 'royal', 'ice', 'candy', 'beach', 'sakura', 'sky', 'lemon', 'pastel', 'paper', 'icecream'];
 // ball sets that go with the themed tables. pal = colours for 1-7 (and 9-15), fin = finish, mo = little pattern that rolls with the ball
 const TB = {
@@ -339,6 +364,10 @@ const TB = {
   carbon: { n: 'Carbon', pal: [[240, 190, 40], [40, 110, 230], [230, 50, 50], [140, 70, 210], [250, 120, 30], [30, 170, 90], [160, 40, 50]], e: [30, 32, 36], cue: [215, 220, 228], wh: [200, 205, 215], fin: 'metal', mo: 'grid', mc: [90, 95, 105] },
   holiday: { n: 'Holiday', pal: [[255, 215, 80], [60, 120, 200], [220, 40, 50], [150, 80, 170], [240, 130, 40], [30, 140, 70], [150, 30, 40]], e: [26, 72, 42], cue: [255, 255, 255], wh: [255, 252, 245], fin: 'gloss', mo: 'flakes', mc: [255, 255, 255] },
   lava: { n: 'Lava', pal: [[255, 220, 80], [80, 110, 200], [255, 80, 40], [160, 70, 140], [255, 140, 30], [80, 160, 90], [170, 40, 30]], e: [40, 16, 10], cue: [255, 238, 220], wh: [255, 232, 210], fin: 'gloss', mo: 'cracks', mc: [255, 150, 40] },
+  sigil: { n: 'Sigil', pal: [[235, 200, 90], [70, 120, 230], [220, 50, 60], [150, 80, 220], [240, 130, 50], [40, 170, 110], [150, 40, 60]], e: [10, 10, 12], cue: [236, 240, 245], wh: [200, 206, 214], fin: 'gloss', mo: 'thorns', mc: [230, 236, 244] },
+  chromethorn: { n: 'Chrome Thorn', pal: [[240, 200, 80], [60, 120, 230], [230, 50, 60], [150, 80, 220], [250, 130, 40], [40, 170, 100], [160, 40, 60]], e: [20, 22, 26], cue: [230, 234, 240], wh: [215, 220, 228], fin: 'metal', mo: 'thorns', mc: [20, 20, 24] },
+  neonsigil: { n: 'Neon Sigil', pal: [[255, 230, 90], [56, 246, 255], [255, 60, 120], [193, 60, 255], [255, 150, 60], [60, 255, 170], [255, 80, 220]], e: [230, 220, 255], cue: [200, 250, 255], fin: 'glow', mo: 'thorns' },
+  bloodsigil: { n: 'Blood Sigil', pal: [[220, 190, 120], [80, 90, 170], [200, 20, 36], [120, 40, 110], [200, 90, 50], [60, 120, 80], [120, 10, 24]], e: [8, 4, 5], cue: [235, 226, 226], wh: [225, 215, 215], fin: 'gloss', mo: 'thorns', mc: [20, 2, 6] },
   gold: { n: 'Gold', pal: [[255, 200, 60], [50, 100, 210], [210, 40, 50], [130, 60, 180], [240, 130, 40], [30, 150, 90], [140, 30, 40]], e: [60, 44, 18], cue: [255, 246, 220], wh: [255, 236, 180], fin: 'metal' },
 };
 // table -> the ball set that goes with it (plain tables use the classic sets)
@@ -355,13 +384,15 @@ const CUE_SHOP = [
   ['bloom', 'Bloom', 'epic', 400], ['butterfly', 'Butterfly', 'epic', 420], ['moon', 'Moonlight', 'epic', 500], ['trident', 'Trident', 'epic', 550], ['sword', 'Knight Sword', 'epic', 580], ['staff', 'Crystal Staff', 'epic', 600],
   ['gold', 'Solid Gold', 'legendary', 900], ['blood', 'Blood', 'legendary', 1000], ['ghost', 'Ghost', 'legendary', 1100], ['diamond', 'Diamond', 'legendary', 1200], ['dragon', 'Dragon', 'legendary', 1500],
   ['syringe', 'Syringe', 'epic', 500], ['bunnycue', 'Mochi Bunny', 'epic', 450], ['pandacue', 'Sleepy Panda', 'epic', 450], ['kittycue', 'Kitty Café', 'epic', 450], ['bearcue', 'Honey Bear', 'epic', 450],
+  ['thornvine', 'Thornvine', 'epic', 550], ['bloodsigilcue', 'Blood Sigil', 'epic', 600], ['chromehalo', 'Chrome Halo', 'legendary', 1100], ['sigilblade', 'Sigil Blade', 'legendary', 1300], ['neonsigilcue', 'Neon Sigil', 'legendary', 1400], ['steelwings', 'Steel Wings', 'legendary', 1500],
   ['fairy', 'Fairy Star', 'legendary', 1000], ['angel', 'Angel', 'legendary', 1200], ['demon', 'Demon', 'legendary', 1200], ['kraken', 'Kraken', 'legendary', 1300], ['phoenix', 'Phoenix', 'legendary', 1400], ['scepter', 'Royal Scepter', 'legendary', 1500],
 ];
 const CUE_STYLES = CUE_SHOP.map(c => [c[0], c[1]]);
 // cue ball skins: [id, name, rarity, price]
 const CB_SHOP = [['classic', 'Classic', 'free', 0], ['blood', 'Blood', 'free', 0], ['pearl', 'Pearl', 'common', 80], ['smiley', 'Smiley', 'common', 100], ['heart', 'Hearts', 'common', 120],
   ['glass', 'Glass', 'rare', 150], ['ice', 'Ice', 'rare', 150], ['baseball', 'Baseball', 'rare', 150], ['tennis', 'Tennis', 'rare', 150], ['watermelon', 'Watermelon', 'rare', 150], ['chrome', 'Chrome', 'rare', 200], ['moon', 'Moon', 'rare', 200], ['basketball', 'Basketball', 'rare', 200],
-  ['eyeball', 'Eyeball', 'epic', 250], ['galaxy', 'Galaxy', 'epic', 250], ['lava', 'Lava', 'epic', 250], ['toxic', 'Toxic', 'epic', 250], ['gold', 'Gold', 'legendary', 300], ['earth', 'Earth', 'legendary', 300], ['skull', 'Skull', 'legendary', 300], ['rainbow', 'Rainbow', 'legendary', 300]];
+  ['eyeball', 'Eyeball', 'epic', 250], ['galaxy', 'Galaxy', 'epic', 250], ['lava', 'Lava', 'epic', 250], ['toxic', 'Toxic', 'epic', 250], ['gold', 'Gold', 'legendary', 300], ['earth', 'Earth', 'legendary', 300], ['skull', 'Skull', 'legendary', 300], ['rainbow', 'Rainbow', 'legendary', 300],
+  ['sigilcb', 'Sigil', 'epic', 250], ['chromesigil', 'Chrome Sigil', 'legendary', 300], ['neonsigilcb', 'Neon Sigil', 'legendary', 300]];
 const RARITY = { free: ['Free', '#9fb7d8'], common: ['Common', '#b8c2cc'], rare: ['Rare', '#5aa9ff'], epic: ['Epic', '#c77dff'], legendary: ['Legendary', '#ffc93c'] };
 if (!TABLE_STYLES.some(t => t[0] === SV.style)) SV.style = 'pro'; // table look (Soft was dropped)
 if (!CUE_STYLES.some(t => t[0] === SV.cue)) SV.cue = 'classic';
@@ -804,62 +835,57 @@ function canPlace(bs, x, y, kitchen) {
 // =====================================================================
 const cv = $('cv'), ctx = cv.getContext('2d');
 let VIEW = { S: 100, M: [100, 0, 0, 100, 0, 0], hz: 0, cam: null, port: false, dpr: 1, w: 0, h: 0 };
-let tableCanvas = null;
+let tableCanvas = null, tcM = null;
 const FELTS = { green: ['#45b27a', '#3a9f6a', '#2f8a5a'], blue: ['#4f93d8', '#4282c6', '#3770ad'], red: ['#d4636a', '#c2555c', '#a8474e'], purple: ['#8f6ad0', '#7d5bbd', '#6a4ca3'], teal: ['#3db8ad', '#33a59b', '#2a8d84'], black: ['#3a3a42', '#2c2c33', '#1f1f25'], pink: ['#e88ab4', '#d6739f', '#bd5f89'], orange: ['#ef8c3c', '#db7a2e', '#c06724'], gray: ['#8a929c', '#77808a', '#646c76'], yellow: ['#e8c54a', '#d4b03a', '#b8952c'] };
 const TPAD = { vampire: [0.3, 0.44, 0.17] };   // extra room: head end, foot end, each side
 const tpad = st => TPAD[st || SV.style] || [0, 0, 0];
+const isMini = () => (innerWidth < 470 && innerHeight < 720) || innerHeight < 330 || innerWidth < 330;
 function layout() {
+  document.body.classList.toggle('mini', isMini());
   const st = $('stage').getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1);
   VIEW.dpr = dpr; VIEW.w = st.width; VIEW.h = st.height;
   cv.width = Math.round(st.width * dpr); cv.height = Math.round(st.height * dpr);
   const [pdh, pdf, pdy] = tpad(), TL = L + 2 * BORDER + pdh + pdf, TW = W + 2 * BORDER + 2 * pdy;
   // upright or sideways: whichever makes the table bigger (small windows usually want upright)
-  const fitP = Math.min((st.width - 80) / TW, (st.height - 12) / TL), fitL = Math.min((st.width - 160) / TL, (st.height - 12) / TW);
+  const mini = document.body.classList.contains('mini'), col = mini ? 40 : 60, gap = mini ? 4 : 10;
+  const fitP = Math.min((st.width - col - gap * 2) / TW, (st.height - 12) / TL), fitL = Math.min((st.width - col * 2 - gap * 4) / TL, (st.height - 12) / TW);
   const port = fitP > fitL * 1.02;
   VIEW.port = port;
   // controls get their own columns so nothing ever overlaps:
-  // landscape: power on the left, fine aim + spin on the right; portrait: all three down the right side
-  const col = 60, gap = 10;
-  const desk = !port && st.width >= 900 && matchMedia('(pointer: fine)').matches;   // desktop: every control on the right
-  const aw = st.width - (port ? col + gap * 2 : desk ? col * 2 + gap * 5 : col * 2 + gap * 4), ah = st.height - 12;
+  // landscape: power on the left, fine aim + spin on the right; portrait: all three down the right side; desktop: all on the right
+  const desk = !mini && !port && st.width >= 900 && matchMedia('(pointer: fine)').matches;
+  const aw = st.width - (port || mini ? col + gap * 2 : desk ? col * 2 + gap * 5 : col * 2 + gap * 4), ah = st.height - (mini ? 6 : 12);
   let S, tw, th, left, top;
   VIEW.iso = SV.view === 'iso';
+  const A = VIEW.area = { port, desk, col, gap, aw, ah, sh: st.height, areaL: port || mini || desk ? gap : col + gap * 2 };
   if (VIEW.iso) {
-    // isometric camera: turn the table ISO_YAW, look down at it from an angle (screen y squashed by ISO_K)
-    // upright phones look straight down the length of the table instead of across the diagonal, so it fills the screen
-    const yaw = (port ? Math.PI / 2 : ISO_YAW) + (SV.yawOff || 0), k = port ? 0.62 : ISO_K, c = Math.cos(yaw), sn = Math.sin(yaw), hz = Math.sqrt(1 - k * k), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy];
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const X of xs) for (const Y of ys) { const px = c * X - sn * Y, py = k * (sn * X + c * Y); x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
-    const bw = x1 - x0, bh = y1 - y0 + hz * (ISO_DEPTH + R * 2);
-    S = Math.min(aw / bw, ah / bh); tw = bw * S; th = bh * S;
-    left = port || desk ? gap * 2 + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2; top = (st.height - th) / 2;
-    VIEW.M = [c * S, k * sn * S, -sn * S, k * c * S, left - x0 * S, top + hz * R * 2 * S - y0 * S];
-    VIEW.hz = hz; VIEW.k = k; VIEW.cam = { key: 'iso' + (port ? 'p' : '') + yaw.toFixed(3), r: [c, -sn, 0], dn: [k * sn, k * c, hz], f: [-hz * sn, -hz * c, k] };
+    // angled camera: one fixed size that fits the table at every turn, so turning never zooms in and out
+    const k = port ? 0.62 : ISO_K, hz = Math.sqrt(1 - k * k), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy], Cx = (xs[0] + xs[1]) / 2, Cy = W / 2;
+    let bwM = 0, bhM = 0;
+    for (let i = 0; i < 48; i++) { const yw = i * Math.PI / 24, c = Math.cos(yw), sn = Math.sin(yw); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const X of xs) for (const Y of ys) { const px = c * (X - Cx) - sn * (Y - Cy), py = k * (sn * (X - Cx) + c * (Y - Cy)); x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+      bwM = Math.max(bwM, x1 - x0); bhM = Math.max(bhM, y1 - y0); }
+    bhM += hz * (ISO_DEPTH + ISO_RAILH + R * 2);
+    S = Math.min(aw / bwM, ah / bhM); tw = bwM * S; th = bhM * S;
+    left = A.areaL + (aw - tw) / 2; top = (st.height - th) / 2;
+    Object.assign(A, { k, hz, Cx, Cy, S, left, top, tw, th, base: port ? Math.PI / 2 : ISO_YAW });
+    if (VIEW.yaw == null || VIEW.yawBase !== A.base) VIEW.yaw = A.base + (SV.yawOff || 0);
+    VIEW.yawBase = A.base;
   } else {
     S = port ? Math.min(aw / TW, ah / TL) : Math.min(aw / TL, ah / TW);
     tw = (port ? TW : TL) * S; th = (port ? TL : TW) * S;
-    left = port ? gap + (aw - tw) / 2 : desk ? gap * 2 + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2; top = (st.height - th) / 2;
+    left = port || mini ? gap + (aw - tw) / 2 : desk ? gap * 2 + (aw - tw) / 2 : col + gap * 2 + (aw - tw) / 2; top = (st.height - th) / 2;
     const ox = left + (BORDER + (port ? pdy : pdh)) * S, oy = top + (BORDER + (port ? pdh : pdy)) * S;   // screen point of table (0,0)
-    VIEW.M = port ? [0, S, -S, 0, ox + W * S, oy] : [S, 0, 0, S, ox, oy];
-    VIEW.hz = 0; VIEW.cam = port ? CAM_PORT : CAM_TOP;
+    Object.assign(A, { S, left, top, tw, th, M0: port ? [0, S, -S, 0, ox + W * S, oy] : [S, 0, 0, S, ox, oy] });
   }
-  // zoom: blow the view up around the cue ball (or the middle), then slide it so the table fills the play area
-  const z = clamp(SV.zoom || 1, 1, 3);
-  if (z > 1) {
-    const areaL = port ? gap : desk ? gap : col + gap * 2, areaR = areaL + aw, areaT = 6, areaB = st.height - 6;
-    const F = G && G.balls[0].on ? G.balls[0] : { x: L / 2, y: W / 2 }, M0 = VIEW.M, px = M0[0] * F.x + M0[2] * F.y + M0[4], py = M0[1] * F.x + M0[3] * F.y + M0[5];
-    const cx = (areaL + areaR) / 2, cy = (areaT + areaB) / 2;
-    let nl = cx + (left - px) * z, nt = cy + (top - py) * z; const nw = tw * z, nh = th * z;
-    nl = nw > areaR - areaL ? clamp(nl, areaR - nw, areaL) : areaL + (areaR - areaL - nw) / 2;
-    nt = nh > areaB - areaT ? clamp(nt, areaB - nh, areaT) : areaT + (areaB - areaT - nh) / 2;
-    const ox = nl - left * z, oy = nt - top * z;   // screen' = screen * z + (ox, oy)
-    VIEW.M = [M0[0] * z, M0[1] * z, M0[2] * z, M0[3] * z, M0[4] * z + ox, M0[5] * z + oy];
-    VIEW.box = { left: Math.max(nl, areaL), top: Math.max(nt, areaT), w: Math.min(nl + nw, areaR) - Math.max(nl, areaL), h: Math.min(nt + nh, areaB) - Math.max(nt, areaT) };
-    S *= z;
-  } else VIEW.box = { left, top, w: tw, h: th };
-  VIEW.S = S;
-  const pw = $('power'), fn = $('fine'), sb = $('spinBtn'), SPIN_H = 52 + 18, LABEL = 22;
-  const place = (el, x, y, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (h != null) el.style.height = h + 'px'; };
-  if (port) {
+  const pw = $('power'), fn = $('fine'), sb = $('spinBtn'), SB = sb.offsetWidth || 52, PW = pw.offsetWidth || 54, SPIN_H = SB + (mini ? 4 : 18), LABEL = mini ? 4 : 22;
+  if (mini) {
+    // everything in one slim column: spin, power, zoom (fine aim: wheel / arrow keys)
+    const x = port ? left + tw + gap : left + tw + gap;
+    place(sb, x + (col - SB) / 2, top + 2);
+    const pTop = top + SPIN_H + 8, room = top + th - pTop - 104, ph = room >= 60 ? room : top + th - pTop - 4;
+    place(pw, x + (col - PW) / 2, pTop, ph); fn.hidden = true; $('zoomBox').hidden = room < 60;
+  } else if (port) {
     const x = left + tw + gap;
     place(sb, x + (col - 52) / 2, top + 4);
     const pTop = top + 4 + SPIN_H + 10, ph = Math.min(300, (top + th - pTop) * 0.62);
@@ -877,14 +903,53 @@ function layout() {
     place(sb, x + (col - 52) / 2, top + 4);
     fn.hidden = fH < 44; place(fn, x + (col - 30) / 2, fTop, Math.min(fH, 240));
   }
-  const cr = $('camRot'); cr.hidden = !VIEW.iso; if (VIEW.iso) place(cr, left + 6, top + th - 50);
-  place($('zoomBox'), port ? left + tw - 92 : left + 6, port ? top + 6 : top + 6);
-  tableCanvas = null;
+  const cr = $('camRot'); cr.hidden = !VIEW.iso; if (VIEW.iso) place(cr, left + 4, top + th - (mini ? 34 : 50));
+  // zoom / fast-forward buttons: never on top of a pocket
+  const zb = $('zoomBox'); if (!mini) zb.hidden = false;
+  if (mini) place(zb, left + tw + gap + (col - 30) / 2, top + th - 100);
+  else if (VIEW.iso) place(zb, left + 6, top + th - 100);
+  else if (desk) place(zb, left + tw + gap * 2, top + th - 46);
+  else if (port) place(zb, left + tw / 2 - 66, top + 3);
+  else place(zb, left + tw * 0.25 - 66, top + 3);
+  tableCanvas = null; isoTex = null;
   if (G) G.balls.forEach(b => b.dirty = true);
+  camera();
   requestAnimationFrame(() => { pcueKey = ''; renderPowerCue(); });
 }
+function place(el, x, y, h) { el.style.left = x + 'px'; el.style.top = y + 'px'; if (h != null) el.style.height = h + 'px'; }
+// work out VIEW.M (table -> screen) from the layout, the camera turn and the zoom. Cheap: safe to call every frame
+function camera() {
+  const A = VIEW.area; if (!A) return;
+  let S = A.S;
+  if (VIEW.iso) {
+    const yaw = VIEW.yaw, k = A.k, c = Math.cos(yaw), sn = Math.sin(yaw), hz = A.hz;
+    const bx = A.left + A.tw / 2, by = A.top + A.th / 2 + hz * (R * 2 + ISO_RAILH - ISO_DEPTH) * S / 2;
+    VIEW.M = [c * S, k * sn * S, -sn * S, k * c * S, bx - (c * A.Cx - sn * A.Cy) * S, by - k * (sn * A.Cx + c * A.Cy) * S];
+    // ball sprites follow the camera in small steps (redrawing them every frame isn't needed for round balls)
+    const yq = Math.round(yaw / 0.06) * 0.06, cq = Math.cos(yq), sq = Math.sin(yq);
+    VIEW.hz = hz; VIEW.k = k; VIEW.cam = { key: 'iso' + k + yq.toFixed(2), r: [cq, -sq, 0], dn: [k * sq, k * cq, hz], f: [-hz * sq, -hz * cq, k] };
+  } else { VIEW.M = A.M0.slice(); VIEW.hz = 0; VIEW.cam = A.port ? CAM_PORT : CAM_TOP; }
+  // zoom: blow the view up around the cue ball (or the middle), then slide it so the table fills the play area
+  const z = clamp(SV.zoom || 1, 1, 3);
+  if (z > 1) {
+    const areaL = A.areaL, areaR = areaL + A.aw, areaT = 6, areaB = A.sh - 6;
+    const F = G && G.balls[0].on ? G.balls[0] : { x: L / 2, y: W / 2 }, M0 = VIEW.M, px = M0[0] * F.x + M0[2] * F.y + M0[4], py = M0[1] * F.x + M0[3] * F.y + M0[5];
+    const cx = (areaL + areaR) / 2, cy = (areaT + areaB) / 2;
+    let nl = cx + (A.left - px) * z, nt = cy + (A.top - py) * z; const nw = A.tw * z, nh = A.th * z;
+    nl = nw > areaR - areaL ? clamp(nl, areaR - nw, areaL) : areaL + (areaR - areaL - nw) / 2;
+    nt = nh > areaB - areaT ? clamp(nt, areaB - nh, areaT) : areaT + (areaB - areaT - nh) / 2;
+    const ox = nl - A.left * z, oy = nt - A.top * z;   // screen' = screen * z + (ox, oy)
+    VIEW.M = [M0[0] * z, M0[1] * z, M0[2] * z, M0[3] * z, M0[4] * z + ox, M0[5] * z + oy];
+    VIEW.box = { left: Math.max(nl, areaL), top: Math.max(nt, areaT), w: Math.min(nl + nw, areaR) - Math.max(nl, areaL), h: Math.min(nt + nh, areaB) - Math.max(nt, areaT) };
+    S *= z;
+  } else VIEW.box = { left: A.left, top: A.top, w: A.tw, h: A.th };
+  // Ctrl + drag pans the view
+  const pn = VIEW.pan || (VIEW.pan = { x: 0, y: 0 }); pn.x = clamp(pn.x, -A.tw, A.tw); pn.y = clamp(pn.y, -A.th, A.th);
+  if (pn.x || pn.y) { VIEW.M[4] += pn.x; VIEW.M[5] += pn.y; VIEW.box = { ...VIEW.box, left: VIEW.box.left + pn.x, top: VIEW.box.top + pn.y }; }
+  VIEW.S = S;
+}
 // camera: VIEW.M maps table (x, y) to screen like a canvas transform; VIEW.cam says which way the camera looks (for the ball sprites)
-const ISO_YAW = Math.PI / 4, ISO_K = 0.5, ISO_DEPTH = 0.1;
+const ISO_YAW = Math.PI / 4, ISO_K = 0.5, ISO_DEPTH = 0.1, ISO_RAILH = 0.035;
 const CAM_TOP = { key: 'top', r: [1, 0, 0], dn: [0, 1, 0], f: [0, 0, 1] }, CAM_PORT = { key: 'port', r: [0, -1, 0], dn: [1, 0, 0], f: [0, 0, 1] };
 // table point -> screen (css px)
 function T(x, y) { const M = VIEW.M; return [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]; }
@@ -896,6 +961,40 @@ const TD = (dx, dy) => { const M = VIEW.M; return [(M[0] * dx + M[2] * dy) / VIE
 const TB2 = (x, y) => { const [a, b] = T(x, y); return [a, b - (VIEW.hz || 0) * R * VIEW.S]; };
 // put the canvas in table coordinates
 function tableTransform(c) { const M = VIEW.M, d = VIEW.dpr; c.setTransform(M[0] * d, M[1] * d, M[2] * d, M[3] * d, M[4] * d, M[5] * d); }
+let isoTex = null, isoComp = null, isoCompKey = '';
+function buildIsoTex() {
+  const [pdh, pdf, pdy] = tpad(), texS = clamp(Math.round(VIEW.S * VIEW.dpr), 260, 820), B = BORDER;
+  const w = Math.ceil((L + 2 * B + pdh + pdf) * texS) + 8, h = Math.ceil((W + 2 * B + 2 * pdy) * texS) + 8, ox = (B + pdh) * texS + 4, oy = (B + pdy) * texS + 4;
+  const save = { ...VIEW }; Object.assign(VIEW, { M: [texS, 0, 0, texS, ox, oy], S: texS, dpr: 1, cw: w, ch: h, hz: 0, iso: false, port: false, cam: CAM_TOP });
+  let full; try { full = drawTable(); } finally { for (const k of Object.keys(VIEW)) delete VIEW[k]; Object.assign(VIEW, save); }
+  // the solid table only (no drop shadow), its rails (cloth cut out), and darker copies for the sides
+  const src = full.getContext('2d').getImageData(0, 0, w, h), sol = new ImageData(w, h), sd = src.data, dd = sol.data;
+  for (let i = 0; i < sd.length; i += 4) if (sd[i + 3] > 230) { dd[i] = sd[i]; dd[i + 1] = sd[i + 1]; dd[i + 2] = sd[i + 2]; dd[i + 3] = 255; }
+  const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const solid = mk(); solid.getContext('2d').putImageData(sol, 0, 0);
+  const rail = mk(), rx = rail.getContext('2d'); rx.drawImage(solid, 0, 0); rx.globalCompositeOperation = 'destination-out'; rx.fillRect(ox, oy, L * texS, W * texS);
+  const dark = (c, pct) => { const d = mk(), x = d.getContext('2d'); x.filter = `brightness(${pct}%)`; x.drawImage(c, 0, 0); return d; };
+  const shadow = mk(), shx = shadow.getContext('2d'); shx.filter = `blur(${Math.round(texS * 0.03)}px) brightness(0)`; shx.drawImage(solid, 0, 0);
+  isoTex = { key: SV.style + SV.felt, texS, ox, oy, full, side: dark(solid, 26), sideTop: dark(solid, 45), rail, wall: dark(rail, 38), wallTop: dark(rail, 60), shadow };
+}
+function drawIsoTable() {
+  if (!isoTex || isoTex.key !== SV.style + SV.felt || VIEW.S * VIEW.dpr > isoTex.texS * 1.4 && isoTex.texS < 820) { buildIsoTex(); isoCompKey = ''; }
+  const M = VIEW.M, d = VIEW.dpr, key = M.map(v => v.toFixed(2)).join() + cv.width;
+  if (key !== isoCompKey) {
+    if (!isoComp || isoComp.width !== cv.width || isoComp.height !== cv.height) { isoComp = document.createElement('canvas'); isoComp.width = cv.width; isoComp.height = cv.height; }
+    const x = isoComp.getContext('2d'), t = isoTex, q = 1 / t.texS;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, isoComp.width, isoComp.height);
+    const at = (img, dy) => { x.setTransform(M[0] * q * d, M[1] * q * d, M[2] * q * d, M[3] * q * d, (M[4] - (M[0] * t.ox + M[2] * t.oy) * q) * d, (M[5] - (M[1] * t.ox + M[3] * t.oy) * q + dy) * d); x.drawImage(img, 0, 0); };
+    const depth = VIEW.hz * ISO_DEPTH * VIEW.S, railH = VIEW.hz * ISO_RAILH * VIEW.S;
+    x.globalAlpha = 0.5; at(t.shadow, depth + 8); x.globalAlpha = 1;
+    for (let o = depth; o > 1.5; o -= 1.5) at(t.side, o);                 // the table's outer sides
+    at(t.sideTop, 1); at(t.full, 0);                                        // the top: cloth, pockets, rails
+    for (let o = 1; o < railH; o += 1) at(o < railH - 2 ? t.wall : t.wallTop, -o);   // rails standing up off the cloth
+    at(t.rail, -railH);
+    isoCompKey = key;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(isoComp, 0, 0);
+}
 // angled view: give the table some thickness by stacking a darkened copy under it
 function withDepth(c) {
   if (!VIEW.hz) return c;
@@ -1169,6 +1268,35 @@ function themedTable(o) {
   return c;
 }
 const seeded = n => { let q = n; return () => (q = (q * 16807) % 2147483647) / 2147483647; };
+// chrome: bright and dark bands like polished metal
+function chromeGrad(x, x0, y0, x1, y1) { const g = x.createLinearGradient(x0, y0, x1, y1); [[0, '#f6f8fb'], [0.22, '#8d96a2'], [0.42, '#ffffff'], [0.58, '#4a525c'], [0.8, '#dfe5ec'], [1, '#3a4048']].forEach(([o, c]) => g.addColorStop(o, c)); return g; }
+// a tapered curved thorn from (x0, y0) to a sharp tip at (x1, y1)
+function thornPath(x, x0, y0, x1, y1, w, bend) {
+  const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1e-9, nx = -dy / l, ny = dx / l, mx = (x0 + x1) / 2 + nx * bend * l, my = (y0 + y1) / 2 + ny * bend * l;
+  x.moveTo(x0 + nx * w, y0 + ny * w); x.quadraticCurveTo(mx + nx * w * 0.5, my + ny * w * 0.5, x1, y1); x.quadraticCurveTo(mx - nx * w * 0.5, my - ny * w * 0.5, x0 - nx * w, y0 - ny * w); x.closePath();
+}
+// a whole sigil: a spine with mirrored curving thorns, branches and floating shards. size s, seed picks the design
+function sigil(x, cx, cy, s, seed, fill, rot) {
+  const r = seeded(seed * 7919 + 13); x.save(); x.translate(cx, cy); x.rotate(rot || 0); x.beginPath();
+  thornPath(x, 0, 0, 0, -s, s * 0.055, 0); thornPath(x, 0, 0, 0, s * 0.85, s * 0.05, 0);
+  const n = 4 + Math.floor(r() * 3);
+  for (let i = 0; i < n; i++) {
+    const y0 = (r() * 1.3 - 0.7) * s, ex = (0.25 + r() * 0.7) * s, ey = y0 + (r() - 0.6) * s, w = s * (0.018 + r() * 0.03), bend = r() * 0.8 - 0.4, br = r() < 0.6, t = 0.55 + r() * 0.3, bl = 0.1 + r() * 0.2, bd = r() - 0.7;
+    for (const m of [1, -1]) { thornPath(x, 0, y0, m * ex, ey, w, bend * m); if (br) { const bx = m * ex * t, by = y0 + (ey - y0) * t; thornPath(x, bx, by, bx + m * s * bl, by + bd * s * 0.35, w * 0.6, -bend * m * 0.8); } }
+  }
+  for (let i = 0; i < 3; i++) { const yy = (r() * 2 - 1) * s, xx = (0.3 + r() * 0.6) * s, h = s * 0.08; for (const m of [1, -1]) { x.moveTo(m * xx, yy - h); x.lineTo(m * xx + h * 0.3, yy); x.lineTo(m * xx, yy + h); x.lineTo(m * xx - h * 0.3, yy); x.closePath(); } }
+  x.fillStyle = typeof fill === 'function' ? fill(x, s) : fill; x.fill(); x.restore();
+}
+const chromeFill = (x, s) => chromeGrad(x, -s, -s, s, s);
+// a chain of thorns running along the rails
+function railThorns(x, fill, every = 0.075) {
+  const ys = [-CUSH - RAIL * 0.5, W + CUSH + RAIL * 0.5], xs = [-CUSH - RAIL * 0.5, L + CUSH + RAIL * 0.5]; x.beginPath();
+  for (const y of ys) for (let t = 0.12, k = 0; t < L - 0.1; t += every, k++) { if (Math.abs(t - L / 2) < 0.11) continue; const sg = k % 2 ? 1 : -1; thornPath(x, t - 0.02, y, t + 0.035, y + sg * RAIL * 0.32, 0.006, 0.25 * sg); }
+  for (const xx of xs) for (let t = 0.12, k = 0; t < W - 0.1; t += every, k++) { const sg = k % 2 ? 1 : -1; thornPath(x, xx, t - 0.02, xx + sg * RAIL * 0.32, t + 0.035, 0.006, -0.25 * sg); }
+  x.fillStyle = fill; x.fill();
+  x.lineWidth = 0.0025; x.strokeStyle = fill; x.beginPath(); for (const y of ys) { x.moveTo(0.1, y); x.lineTo(L / 2 - 0.11, y); x.moveTo(L / 2 + 0.11, y); x.lineTo(L - 0.1, y); } for (const xx of xs) { x.moveTo(xx, 0.1); x.lineTo(xx, W - 0.1); } x.stroke();
+}
+const pocketThorns = fill => (x, rr) => { x.beginPath(); for (const a of [-0.55, 0, 0.55]) thornPath(x, Math.cos(a) * (rr - 0.01), Math.sin(a) * (rr - 0.01), Math.cos(a) * (rr + 0.045), Math.sin(a) * (rr + 0.045), 0.007, 0.15); x.fillStyle = typeof fill === 'function' ? fill(x, rr) : fill; x.fill(); };
 const TABLE_X = {
   space: () => themedTable({
     railDark: '#0c0e14', rail: x => { const g = x.createLinearGradient(0, -BORDER, 0, W + BORDER); g.addColorStop(0, '#5a6274'); g.addColorStop(0.5, '#2a2f3b'); g.addColorStop(1, '#171a22'); return g; },
@@ -1253,6 +1381,33 @@ Object.assign(TABLE_X, {
         x.restore(); }); },
     cush: ['#d9962e', '#9a5514'], nose: 'rgba(255,215,130,.9)', cap: capCol('#f2b445'), hole: '#2a1404', dots: '#ffd27a',
     pocketArt: (x, rr) => { for (const sd of [-1, 1]) { const ex = Math.cos(sd * 0.95) * rr * 0.95, ey = Math.sin(sd * 0.95) * rr * 0.95; x.fillStyle = '#6a3810'; x.beginPath(); x.arc(ex, ey, 0.017, 0, 7); x.fill(); x.fillStyle = '#ffe0b0'; x.beginPath(); x.arc(ex, ey, 0.009, 0, 7); x.fill(); } } }),
+  // ----- cyber sigil -----
+  sigil: () => themedTable({ railDark: '#050608', rail: vGrad('#2e333b', '#0b0d10'), round: 0.06,
+    railArt: x => railThorns(x, chromeGrad(x, 0, -BORDER, L, W + BORDER)),
+    lip: 'rgba(230,236,244,.35)', cushBack: '#050506', felt: ['#1c1f25', '#060708'],
+    feltArt: x => { x.globalAlpha = 0.55; sigil(x, L / 2, W / 2, 0.36, 3, chromeFill, Math.PI / 2); x.globalAlpha = 0.28; for (const [px, py, sd] of [[0.42, 0.26, 5], [0.42, 0.74, 5], [L - 0.42, 0.26, 9], [L - 0.42, 0.74, 9]]) sigil(x, px, py, 0.13, sd, chromeFill, py < 0.5 ? 0 : Math.PI); x.globalAlpha = 1; },
+    cush: ['#23262c', '#08090b'], nose: 'rgba(220,228,238,.55)', cap: (x, P) => chromeGrad(x, P.x - 0.08, P.y - 0.08, P.x + 0.08, P.y + 0.08), hole: '#000', dots: '#d8dee6',
+    pocketArt: pocketThorns((x, rr) => chromeGrad(x, -rr, -rr, rr * 2, rr)) }),
+  chromethorn: () => themedTable({ railDark: '#2a2f36', rail: x => chromeGrad(x, 0, -BORDER, 0.4, W + BORDER), round: 0.06,
+    railArt: x => railThorns(x, '#0c0d10'),
+    lip: 'rgba(255,255,255,.6)', cushBack: '#1a1c20', felt: ['#6c737c', '#2c3036'],
+    feltArt: x => { x.globalAlpha = 0.7; sigil(x, L / 2, W / 2, 0.38, 11, '#0c0d10', Math.PI / 2); x.globalAlpha = 0.35; for (const [px, py] of [[0.45, 0.5], [L - 0.45, 0.5]]) sigil(x, px, py, 0.2, 17, '#0c0d10', Math.PI / 2); x.globalAlpha = 1; },
+    cush: ['#5a6068', '#24282d'], nose: 'rgba(255,255,255,.6)', cap: () => '#0c0d10', hole: '#000', dots: '#0c0d10',
+    pocketArt: pocketThorns('#0c0d10') }),
+  neonsigil: () => themedTable({ railDark: '#000', rail: vGrad('#14101e', '#050308'), round: 0.06,
+    railArt: x => { x.save(); x.shadowColor = '#38f6ff'; x.shadowBlur = 10 * VIEW.dpr; railThorns(x, '#38f6ff'); x.restore(); },
+    lip: 'rgba(56,246,255,.5)', cushBack: '#030206', felt: ['#120c24', '#04030a'],
+    feltArt: x => { x.save(); x.shadowBlur = 16 * VIEW.dpr; x.shadowColor = '#c13cff'; x.globalAlpha = 0.5; sigil(x, L / 2, W / 2, 0.42, 21, '#c13cff', Math.PI / 2);
+      x.shadowColor = '#38f6ff'; x.globalAlpha = 0.8; sigil(x, L / 2, W / 2, 0.3, 23, '#38f6ff', Math.PI / 2); x.globalAlpha = 0.45; for (const [px, py] of [[0.4, 0.5], [L - 0.4, 0.5]]) sigil(x, px, py, 0.16, 29, '#38f6ff', Math.PI / 2); x.restore(); },
+    cush: ['#1c1430', '#06040c'], nose: 'rgba(56,246,255,.7)', cap: () => '#06040c', hole: '#000', dots: '#38f6ff',
+    pocketArt: (x, rr) => { x.save(); x.shadowColor = '#38f6ff'; x.shadowBlur = 8 * VIEW.dpr; pocketThorns('#38f6ff')(x, rr); x.restore(); } }),
+  bloodsigil: () => themedTable({ railDark: '#000', rail: vGrad('#1a0507', '#050102'), round: 0.06,
+    railArt: x => railThorns(x, '#b0101e'),
+    lip: 'rgba(220,40,50,.4)', cushBack: '#050102', felt: ['#2e060a', '#080102'],
+    feltArt: x => { x.save(); x.shadowColor = '#ff1a2e'; x.shadowBlur = 12 * VIEW.dpr; x.globalAlpha = 0.6; sigil(x, L / 2, W / 2, 0.4, 31, '#b0101e', Math.PI / 2); x.restore(); x.globalAlpha = 0.85; sigil(x, L / 2, W / 2, 0.26, 37, '#050102', Math.PI / 2);
+      x.globalAlpha = 0.35; for (const [px, py] of [[0.42, 0.3], [0.42, 0.7], [L - 0.42, 0.3], [L - 0.42, 0.7]]) sigil(x, px, py, 0.11, 41, '#b0101e', py < 0.5 ? 0 : Math.PI); x.globalAlpha = 1; },
+    cush: ['#3a080d', '#0a0103'], nose: 'rgba(255,60,70,.5)', cap: (x, P) => chromeGrad(x, P.x - 0.08, P.y - 0.08, P.x + 0.08, P.y + 0.08), hole: '#000', dots: '#b0101e',
+    pocketArt: pocketThorns('#b0101e') }),
   // ----- light -----
   beach: () => themedTable({ railDark: '#a8834a', rail: vGrad('#f0d49a', '#c9a464'),
     railArt: x => { x.strokeStyle = 'rgba(120,80,30,.35)'; x.lineWidth = 0.004; for (let k = 0; k < 16; k++) { const a = -BORDER + k * (L + 2 * BORDER) / 15; x.beginPath(); x.moveTo(a, -BORDER); x.lineTo(a, -CUSH); x.moveTo(a, W + CUSH); x.lineTo(a, W + BORDER); x.stroke(); } for (let k = 0; k < 8; k++) { const a = k * W / 7; x.beginPath(); x.moveTo(-BORDER, a); x.lineTo(-CUSH, a); x.moveTo(L + CUSH, a); x.lineTo(L + BORDER, a); x.stroke(); } },
@@ -1385,6 +1540,7 @@ function motifHit(mo, lx, ly, lz) {
     case 'grid': return Math.abs(X / Math.max(0.2, Math.sin(ph))) > 0.44 || Math.abs(Y) > 0.44;
     case 'clouds': return h > 0.4 && (Math.hypot(X, Y) < 0.11 || Math.hypot(X - 0.12, Y + 0.02) < 0.08 || Math.hypot(X + 0.12, Y + 0.02) < 0.08);
     case 'bats': { if (h < 0.5) return false; const x = Math.abs(X); return Y < 0.06 && Y > -0.04 - 0.05 * Math.cos(x * 30) * (x > 0.05) && x < 0.2 && Y > -0.1 + x * 0.3; }
+    case 'thorns': { if (h < 0.3) return false; const x2 = h > 0.65 ? -X : X; return (Math.hypot(x2, Y) < 0.24 && Math.hypot(x2 - 0.1, Y + 0.09) > 0.21) || (Math.abs(x2 + 0.16) < 0.018 && Math.abs(Y - 0.02) < 0.15 - Math.abs(x2 + 0.16) * 4); }
     case 'cracks': return Math.abs(Math.sin(X * 14 + h * 6) * 0.07 - Y) < 0.025;
   }
   return false;
@@ -1458,6 +1614,10 @@ function cuePaint(id, u, w, rr, z, lx, ly, lz) {
         if ((lx - 0.22) ** 2 / 0.026 + (ly + 0.12) ** 2 / 0.032 < 1 || (lx + 0.22) ** 2 / 0.026 + (ly + 0.12) ** 2 / 0.032 < 1) c = dark;
         if (ly > 0.05 && ly < 0.22 && Math.abs(lx) < (0.22 - ly) * 0.45) c = dark;
         if (ly > 0.3 && ly < 0.5 && Math.abs(lx) < 0.24) { c = [245, 240, 226]; if (Math.abs(ly - 0.4) < 0.014 || ((Math.abs(lx) + 0.04) % 0.08) < 0.016 || ly < 0.315 || ly > 0.485 || Math.abs(lx) > 0.225) c = [70, 58, 50]; } } return matte(c); }
+    case 'sigilcb': return gloss(motifHit('thorns', lx, ly, lz) ? [210, 216, 226] : [14, 15, 18], 1.3);
+    case 'chromesigil': { if (motifHit('thorns', lx, ly, lz)) return matte([16, 16, 20]); const sky = w < -0.05 ? 1 : w < 0.12 ? 0.55 : 0.18, env = sky * (0.55 + 0.45 * (1 - rr)) + (w > 0.12 && w < 0.2 ? 0.5 : 0), spec = Math.pow(sh, 80) * 1.2; return [235, 238, 245].map(v => Math.min(255, v * (0.2 + env * 0.95) + 255 * (spec + env * env * 0.25))); }
+    case 'neonsigilcb': { const on = motifHit('thorns', lx, ly, lz), glow = [56, 246, 255]; let c = on ? glow : [14, 10, 26]; const rim = Math.max(0, (Math.sqrt(rr) - 0.7) / 0.3), hx = u + 0.4, hy = w + 0.45, hl = Math.max(0, 1 - Math.sqrt(hx * hx + hy * hy) / 0.3) * 0.5;
+      return c.map((v, i) => Math.min(255, v + [193, 60, 255][i] * rim * rim * 0.9 + 255 * hl)); }
     case 'rainbow': { const hh = ((((ly * 0.5 + 0.5 + lx * 0.08) * 6) % 6) + 6) % 6, f = hh - Math.floor(hh), q = Math.min(5, Math.floor(hh)); const tab = [[255, f * 255, 0], [(1 - f) * 255, 255, 0], [0, 255, f * 255], [0, (1 - f) * 255, 255], [f * 255, 0, 255], [255, 0, (1 - f) * 255]];
       return gloss(tab[q].map(v => v * 0.8 + 40)); }
   }
@@ -1616,9 +1776,13 @@ let AIM = 0, POWER = 0, SPIN = { x: 0, y: 0 }, pullShow = 0, strikeAnim = null, 
 const drawCall = {};
 function frame() {
   const d = VIEW.dpr;
-  if (!tableCanvas) tableCanvas = withDepth(drawTable());
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.drawImage(tableCanvas, 0, 0);
+  if (VIEW.iso) drawIsoTable();
+  else {
+    const M = VIEW.M;
+    if (!tableCanvas || !tcM || [0, 1, 2, 3].some(i => Math.abs(M[i] - tcM[i]) > 1e-6)) { tableCanvas = drawTable(); tcM = M.slice(); }
+    ctx.drawImage(tableCanvas, (M[4] - tcM[4]) * VIEW.dpr, (M[5] - tcM[5]) * VIEW.dpr);
+  }
   if (!G) return;
   ctx.setTransform(d, 0, 0, d, 0, 0);
   const rpx = R * VIEW.S;
@@ -1760,6 +1924,19 @@ function legalFirst(pl, n) {
 // bands: [from, to, colour] along the cue (0 = tip, 1 = butt); 'ring' bands are a touch wider
 const stripes = (from, to, n, col, w) => Array.from({ length: n }, (_, i) => { const a = from + (to - from) * i / n; return [a, a + (to - from) / n * (w || 0.5), col]; });
 const CUE_DEFS = {
+  // cyber sigil set
+  sigilblade: { set: 'sigil', grad: [[0, '#ffffff'], [0.3, '#9aa3ad'], [0.5, '#f4f6f8'], [0.75, '#5a626c'], [1, '#20242a']], bands: [[0.6, 0.62, '#0c0d10'], [0.72, 0.75, '#0c0d10']], ferrule: '#ffffff', tip: '#20242a', shine: .5,
+    deco: [{ k: 'thorn', row: [0.55, 0.9, 5], r: 1.9, side: 0, col: 'chrome' }, { k: 'sigilmark', t: 1.0, r: 3.4, col: 'chrome', seed: 3 }] },
+  thornvine: { set: 'sigil', bands: [[0.03, 0.995, '#121417'], [0.72, 0.74, '#c8ced8']], ferrule: '#c8ced8', tip: '#121417', shine: .15,
+    deco: [{ k: 'thorn', row: [0.14, 0.95, 10], r: 1.5, side: 0, col: 'chrome' }] },
+  chromehalo: { set: 'sigil', grad: [[0, '#ffffff'], [0.3, '#9aa3ad'], [0.5, '#f4f6f8'], [0.75, '#5a626c'], [1, '#20242a']], bands: [[0.72, 0.74, '#0c0d10']], ferrule: '#ffffff', tip: '#9aa3ad', shine: .55,
+    deco: [{ k: 'burst', t: 0.99, r: 2.8, col: 'chrome' }, { k: 'thorn', row: [0.78, 0.92, 3], r: 1.4, side: 0, col: 'chrome' }] },
+  neonsigilcue: { set: 'sigil', bands: [[0.03, 0.995, '#0c0a16'], [0.6, 0.62, '#38f6ff'], [0.72, 0.75, '#c13cff']], ferrule: '#38f6ff', tip: '#38f6ff', shine: .15, glow: '#38f6ff',
+    deco: [{ k: 'thorn', row: [0.3, 0.92, 7], r: 1.6, side: 0, col: '#38f6ff', glow: '#38f6ff' }, { k: 'sigilmark', t: 1.0, r: 3.4, col: '#c13cff', glow: '#c13cff', seed: 21 }] },
+  bloodsigilcue: { set: 'sigil', grad: [[0, '#7a0a12'], [0.5, '#3a0408'], [1, '#0a0102']], bands: [[0.72, 0.75, '#0a0102']], ferrule: '#ffd6da', tip: '#b0101e', shine: .25,
+    deco: [{ k: 'thorn', row: [0.25, 0.92, 8], r: 1.5, side: 0, col: '#050102' }, { k: 'sigilmark', t: 1.0, r: 3.2, col: '#b0101e', seed: 31 }] },
+  steelwings: { set: 'sigil', grad: [[0, '#ffffff'], [0.3, '#9aa3ad'], [0.5, '#f4f6f8'], [0.75, '#5a626c'], [1, '#20242a']], bands: [[0.72, 0.75, '#0c0d10']], ferrule: '#ffffff', tip: '#20242a', shine: .55,
+    deco: [{ k: 'bladewing', t: 0.8, r: 3.8, side: 0, col: 'chrome', under: 1 }, { k: 'sigilmark', t: 1.0, r: 2.6, col: 'chrome', seed: 9 }] },
   // drawn by hand (def.draw) instead of bands: needle tip, see-through barrel with liquid, flange, plunger
   syringe: { deco: [], bands: [], draw: (c, at, wd, px, py, w1) => {
     const B = w1 * 1.25, lw = Math.max(0.8, w1 * 0.14);
@@ -1860,7 +2037,9 @@ const CUE_DEFS = {
   ice: { grad: [[0, '#ffffff'], [0.5, '#cfeeff'], [1, '#6fb6e6']], bands: [[0.6, 0.62, '#c9d6e0'], [0.74, 0.8, '#9fb2c2'], [0.97, 0.995, '#c9d6e0']], ferrule: '#ffffff', tip: '#5ad1ff', shine: .35 },
 };
 function decoShape(c, d, w) {
-  const r = (d.r || 2) * w, edge = d.edge || 'rgba(0,0,0,.38)', lw = Math.max(0.7, w * 0.16);
+  const r = (d.r || 2) * w;
+  if (d.col === 'chrome') d = { ...d, col: chromeGrad(c, -r, -r, r * 1.5, r) };
+  const edge = d.edge || 'rgba(0,0,0,.38)', lw = Math.max(0.7, w * 0.16);
   const fs = (col) => { c.fillStyle = col; c.fill(); c.lineWidth = lw; c.strokeStyle = edge; c.stroke(); };
   const star = (rr, n, col, strk) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, q = i % 2 ? rr * 0.47 : rr; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); if (strk) fs(col); else { c.fillStyle = col; c.fill(); } };
   const y0 = w * 0.6;
@@ -1870,6 +2049,10 @@ function decoShape(c, d, w) {
       c.fillStyle = '#4a2a10'; c.beginPath(); c.arc(hx + r * 0.1, -r * 0.32, r * 0.09, 0, 7); c.arc(hx + r * 0.1, r * 0.32, r * 0.09, 0, 7); c.fill(); c.beginPath(); c.ellipse(hx - r * 0.24, 0, r * 0.1, r * 0.13, 0, 0, 7); c.fill();
       c.fillStyle = '#ff9f8a'; c.beginPath(); c.ellipse(hx - r * 0.15, -r * 0.55, r * 0.12, r * 0.08, 0, 0, 7); c.ellipse(hx - r * 0.15, r * 0.55, r * 0.12, r * 0.08, 0, 0, 7); c.fill();
       c.fillStyle = '#f0a52e'; c.beginPath(); c.moveTo(hx + r * 0.84, -r * 0.3); c.quadraticCurveTo(hx + r * 0.6, -r * 0.2, hx + r * 0.5, -r * 0.05); c.quadraticCurveTo(hx + r * 0.6, r * 0.05, hx + r * 0.84, r * 0.25); c.quadraticCurveTo(hx + r * 0.95, 0, hx + r * 0.84, -r * 0.3); c.fill(); break; }
+    case 'thorn': c.beginPath(); thornPath(c, -w * 0.2, w * 0.6, r * 0.75, w * 0.8 + r, w * 0.32, -0.28); fs(d.col); break;
+    case 'bladewing': c.beginPath(); for (let i = 0; i < 5; i++) { const a = Math.PI / 2 - 0.3 - i * 0.27, Lw = r * (1.25 - i * 0.15); thornPath(c, w * 0.2 * i, y0, w * 0.2 * i + Math.cos(a) * Lw, y0 + Math.sin(a) * Lw, w * 0.42, 0.12); } fs(d.col); break;
+    case 'burst': c.beginPath(); for (let i = 0; i < 14; i++) { const a = i * Math.PI * 2 / 14, l = r * (i % 2 ? 0.55 : 1); thornPath(c, r * 0.7 + Math.cos(a) * r * 0.15, Math.sin(a) * r * 0.15, r * 0.7 + Math.cos(a) * l, Math.sin(a) * l, w * 0.35, 0.18); } fs(d.col); break;
+    case 'sigilmark': sigil(c, r * 0.95, 0, r, d.seed || 1, d.col, Math.PI / 2); break;
     case 'bunnyhead': { const hx = r * 0.75; for (const sd of [-1, 1]) { c.save(); c.translate(hx + r * 0.5, sd * r * 0.38); c.rotate(sd * 0.22); c.beginPath(); c.ellipse(r * 0.55, 0, r * 0.7, r * 0.26, 0, 0, 7); fs(d.col); c.fillStyle = '#ffb3c1'; c.beginPath(); c.ellipse(r * 0.6, 0, r * 0.5, r * 0.12, 0, 0, 7); c.fill(); c.restore(); }
       c.beginPath(); c.arc(hx, 0, r * 0.82, 0, 7); fs(d.col); c.fillStyle = '#3a2a2a'; c.beginPath(); c.arc(hx + r * 0.08, -r * 0.32, r * 0.1, 0, 7); c.arc(hx + r * 0.08, r * 0.32, r * 0.1, 0, 7); c.fill();
       c.fillStyle = '#ff9fb0'; c.beginPath(); c.ellipse(hx - r * 0.2, -r * 0.48, r * 0.12, r * 0.08, 0, 0, 7); c.ellipse(hx - r * 0.2, r * 0.48, r * 0.12, r * 0.08, 0, 0, 7); c.fill(); c.fillStyle = '#ff7f9a'; c.beginPath(); c.arc(hx - r * 0.12, 0, r * 0.07, 0, 7); c.fill();
@@ -1987,7 +2170,7 @@ function startTurn() {
   if (G.over) return;
   const pl = G.players[G.turn];
   G.phase = 'aim'; G.botAim = false; G.call8 = null;
-  if ((SV.zoom || 1) > 1) layout();
+  if ((SV.zoom || 1) > 1) { VIEW.pan = { x: 0, y: 0 }; camera(); tableCanvas = null; }
   if (!G.balls[0].on) { // ball in hand: put the cue ball somewhere sensible
     const c = G.balls[0]; c.on = true; c.vx = c.vy = 0; c.dirty = true;
     let x = HEAD.x, y = HEAD.y;
@@ -2133,6 +2316,10 @@ function loop(t) {
     fxQ = [];
     if (!moving(G.balls) && G.ev) { acc = 0; G.phase = 'judging'; setTimeout(afterShot, 250 / FF()); }
   } else acc = 0;
+  if (VIEW.iso && VIEW.area && VIEW.area.base != null) {   // ease the camera toward where it's been turned
+    const want = VIEW.area.base + (SV.yawOff || 0), dif = want - VIEW.yaw;
+    if (Math.abs(dif) > 1e-4) { VIEW.yaw += Math.abs(dif) < 0.002 ? dif : dif * (1 - Math.pow(0.0005, dt)); camera(); }
+  }
   if (!$('game').hidden) { frame(); tickTimer(); }
   requestAnimationFrame(loop);
 }
@@ -2177,6 +2364,7 @@ const stageXY = e => { const r = cv.getBoundingClientRect(); return [e.clientX -
 let aimLock = false; // set after using the fine-aim wheel or power bar, so the mouse doesn't undo it
 const onTable = (sx, sy) => { const b = VIEW.box; return b && sx >= b.left && sx <= b.left + b.w && sy >= b.top && sy <= b.top + b.h; };
 cv.addEventListener('pointerdown', e => {
+  if (e.ctrlKey) { const [sx, sy] = stageXY(e); drag = { kind: 'pan', id: e.pointerId, sx, sy, p0: { ...(VIEW.pan || { x: 0, y: 0 }) } }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } cv.style.cursor = 'grabbing'; return; }
   if (VIEW.iso && e.button === 2) { drag = { kind: 'rot', id: e.pointerId, sx: stageXY(e)[0] }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } return; }
   if (!G || G.phase !== 'aim' || curBot() || G.over) return;
   const [sx, sy] = stageXY(e), [tx, ty] = TI(sx, sy), c = G.balls[0];
@@ -2190,6 +2378,7 @@ cv.addEventListener('pointerdown', e => {
   drag = { kind: 'aim', id: e.pointerId, sx, sy, moved: false, a0: AIM, f0: Math.atan2(ty - c.y, tx - c.x), tx, ty };
 });
 cv.addEventListener('pointermove', e => {
+  if (drag && drag.kind === 'pan' && e.pointerId === drag.id) { const [x, y] = stageXY(e); VIEW.pan = { x: drag.p0.x + x - drag.sx, y: drag.p0.y + y - drag.sy }; camera(); return; }
   if (drag && drag.kind === 'rot' && e.pointerId === drag.id) { const x = stageXY(e)[0]; turnCam((x - drag.sx) * 0.006); drag.sx = x; return; }
   if (!G || G.phase !== 'aim' || curBot() || G.over) return;
   const [sx, sy] = stageXY(e), [tx, ty] = TI(sx, sy), c = G.balls[0];
@@ -2212,6 +2401,7 @@ const endPtr = e => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
   if (d.kind === 'rot') { save(); return; }
+  if (d.kind === 'pan') { tableCanvas = null; cv.style.cursor = ''; return; }
   if (d.kind === 'aim' && !d.moved) { const c = G.balls[0]; if (Math.hypot(d.tx - c.x, d.ty - c.y) > R) AIM = Math.atan2(d.ty - c.y, d.tx - c.x); }
   if (d.kind === 'pull') {
     if (POWER > 0.03) { const p = POWER; POWER = 0; pullShow = 0; drawPower(); shoot(p); }
@@ -2250,15 +2440,15 @@ $('ffBtn').onclick = () => setFF(FF() === 1 ? 2 : FF() === 2 ? 4 : 1);
 document.addEventListener('keydown', e => { if (G && !$('game').hidden && !document.querySelector('.ov') && (e.key === 'f' || e.key === 'F')) $('ffBtn').click(); });
 setTimeout(() => setFF(FF()), 0);
 // zoom (handy in a small window)
-function setZoom(z) { SV.zoom = clamp(Math.round(z * 4) / 4, 1, 3); save(); layout(); if (SV.zoom > 1) toast(`Zoom ${SV.zoom}×`, ''); }
+function setZoom(z) { SV.zoom = clamp(Math.round(z * 4) / 4, 1, 3); save(); VIEW.pan = { x: 0, y: 0 }; camera(); tableCanvas = null; if (SV.zoom > 1) toast(`Zoom ${SV.zoom}×`, ''); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#zoomBox [data-z]'); if (b) setZoom((SV.zoom || 1) + +b.dataset.z * 0.25); });
 cv.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); e.stopImmediatePropagation(); setZoom((SV.zoom || 1) - Math.sign(e.deltaY) * 0.25); }, { passive: false, capture: true });
 document.addEventListener('keydown', e => { if (!G || $('game').hidden || document.querySelector('.ov')) return; if (e.key === '+' || e.key === '=') setZoom((SV.zoom || 1) + 0.25); if (e.key === '-' || e.key === '_') setZoom((SV.zoom || 1) - 0.25); });
 // turning the camera (angled view): hold the buttons, Q / E, or right-drag on the table
 let rotT = null;
-function turnCam(d) { SV.yawOff = ((SV.yawOff || 0) + d) % (Math.PI * 2); layout(); }
+function turnCam(d) { SV.yawOff = (SV.yawOff || 0) + d; }
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('#camRot [data-r]'); if (!b) return; e.preventDefault();
-  const d = +b.dataset.r * 0.05, tick = () => { turnCam(d); rotT = setTimeout(tick, 33); }; tick(); });
+  const d = +b.dataset.r * 0.035, tick = () => { turnCam(d); rotT = setTimeout(tick, 16); }; tick(); });
 const rotStop = () => { if (rotT) { clearTimeout(rotT); rotT = null; save(); } };
 document.addEventListener('pointerup', rotStop); document.addEventListener('pointercancel', rotStop);
 cv.addEventListener('contextmenu', e => { if (VIEW.iso) e.preventDefault(); });
@@ -2344,6 +2534,7 @@ function showScreen(k) {
   $('back').textContent = k === 'game' ? '‹ Menu' : '‹ Arcade';
   if (k === 'menu') { renderMenu(); document.querySelectorAll('.ov').forEach(o => o.remove()); }
 }
+$('miniMenu').onclick = () => openPause();
 $('back').onclick = e => { if (!$('game').hidden) { e.preventDefault(); openPause(); } };
 let PAUSED = false;
 function openPause() {
@@ -2354,6 +2545,7 @@ function openPause() {
     <div class="pgrid"><button class="btn" data-p="resume">Resume</button>
     <button class="btn alt" data-p="restart">Restart</button>
     ${canForfeit ? `<button class="btn danger" data-p="forfeit">${G.mode === 'bot' ? 'Forfeit' : `Forfeit (${esc(G.players[G.turn].name)})`}</button>` : ''}</div>
+    <div class="pgrid" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px"><button class="btn alt" data-p="zout">Zoom −</button><button class="btn alt" data-p="zin">Zoom +</button><button class="btn alt" data-p="ff">⏩ ${FF()}×</button></div>
     <button class="rowbtn" data-p="settings" style="margin-top:12px">Settings<i>›</i></button>
     <button class="rowbtn" data-p="cust">Customize<i>›</i></button>
     <button class="rowbtn" data-p="rules">How to play<i>›</i></button>
@@ -2363,6 +2555,8 @@ function openPause() {
     if (e.target === ov) return close();
     const a = e.target.closest('[data-p]'); if (!a) return; const k = a.dataset.p;
     if (k === 'resume') close();
+    else if (k === 'zin' || k === 'zout') setZoom((SV.zoom || 1) + (k === 'zin' ? 0.25 : -0.25));
+    else if (k === 'ff') { $('ffBtn').click(); a.textContent = `⏩ ${FF()}×`; }
     else if (k === 'restart') { close(); newGame(G.players.map(p => ({ name: p.name, bot: p.bot, col: p.col })), G.breaker, G.mode); }
     else if (k === 'forfeit') { if (!confirm('Forfeit this game?')) return; close(); const loser = G.mode === 'bot' ? G.players.findIndex(p => !p.bot) : G.turn; G.forfeit = true; gameOver(1 - loser, `${G.players[loser].name} forfeited`); }
     else if (k === 'menu') { close(); G = null; showScreen('menu'); }
@@ -2515,7 +2709,7 @@ function openCustomize(tab) {
   const draw = () => {
     let grid = '';
     const tile = ([k, n]) => `<button class="opt2${SV.style === k ? ' on' : ''}" data-k="style" data-v="${k}"><img src="${previewTable(k)}" alt="" loading="lazy"><span>${n}${TABLE_X[k] ? ' <i>own cloth</i>' : ''}</span></button>`;
-    if (cur === 'table') grid = `<h4 class="osec">Cozy</h4>` + TABLE_STYLES.filter(t => COZY_TABLES.includes(t[0])).map(tile).join('') + `<h4 class="osec">Light</h4>` + TABLE_STYLES.filter(t => LIGHT_TABLES.includes(t[0])).map(tile).join('') + `<h4 class="osec">Dark</h4>` + TABLE_STYLES.filter(t => !LIGHT_TABLES.includes(t[0]) && !COZY_TABLES.includes(t[0])).map(tile).join('');
+    if (cur === 'table') grid = `<h4 class="osec">Cozy</h4>` + TABLE_STYLES.filter(t => COZY_TABLES.includes(t[0])).map(tile).join('') + `<h4 class="osec">Light</h4>` + TABLE_STYLES.filter(t => LIGHT_TABLES.includes(t[0])).map(tile).join('') + `<h4 class="osec">Dark</h4>` + TABLE_STYLES.filter(t => !LIGHT_TABLES.includes(t[0]) && !COZY_TABLES.includes(t[0]) && !SIGIL_TABLES.includes(t[0])).map(tile).join('') + `<h4 class="osec">Cyber Sigil</h4>` + TABLE_STYLES.filter(t => SIGIL_TABLES.includes(t[0])).map(tile).join('');
     if (cur === 'balls') { const bt = ([k, n]) => `<button class="opt2${SV.balls === k ? ' on' : ''}" data-k="balls" data-v="${k}"><img src="${previewBalls(k)}" alt="" loading="lazy"><span>${n}</span></button>`;
       grid = bt(['match', `Match table ✦ <i>${esc((TABLE_STYLES.find(t => t[0] === SV.style) || ['', ''])[1])}</i>`]) + `<h4 class="osec">Classic</h4>` + BALL_STYLES.map(bt).join('') + `<h4 class="osec">Themed</h4>` + Object.keys(TB).map(k => bt(['t:' + k, TB[k].n])).join(''); }
     if (cur === 'cueball') {
@@ -2533,7 +2727,7 @@ function openCustomize(tab) {
         <div class="cuebtns">${owned ? (eq ? `<button class="btn alt" disabled>Equipped</button>` : `<button class="btn" data-cue="equip" data-id="${id}">Equip</button>`)
           : `<button class="btn alt" data-cue="try" data-id="${id}">Try it</button><button class="btn${can ? '' : ' poor'}" data-cue="buy" data-id="${id}">🎟 ${cost}</button>`}</div></div>
         ${!owned && !can ? `<small class="need">You need ${cost - tickets()} more tickets · finish 8 Ball games (+15 each) or do Chess quests</small>` : ''}</div>`
-        + [['Cues', false], ['Special shapes ✦', true]].map(([h, sh]) => `<h4 class="osec">${h}</h4>` + CUE_SHOP.filter(c => !!(CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco) === sh).map(([k, n, r, c]) => { const own = cueOwned(k); return `<button class="opt2 cue${k === id ? ' on' : ''}${SV.cue === k ? ' eq' : ''}" data-pick="${k}"><img src="${previewCue(k)}" alt="" loading="lazy"><span>${n}</span><em style="color:${RARITY[r][1]}">${SV.cue === k ? '✓ Equipped' : own ? 'Owned' : '🎟 ' + c}</em></button>`; }).join('')).join('');
+        + [['Cues', c => !(CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco)], ['Cyber Sigil ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].set === 'sigil'], ['Special shapes ✦', c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].deco && CUE_DEFS[c[0]].set !== 'sigil']].map(([h, f]) => `<h4 class="osec">${h}</h4>` + CUE_SHOP.filter(f).map(([k, n, r, c]) => { const own = cueOwned(k); return `<button class="opt2 cue${k === id ? ' on' : ''}${SV.cue === k ? ' eq' : ''}" data-pick="${k}"><img src="${previewCue(k)}" alt="" loading="lazy"><span>${n}</span><em style="color:${RARITY[r][1]}">${SV.cue === k ? '✓ Equipped' : own ? 'Owned' : '🎟 ' + c}</em></button>`; }).join('')).join('');
     }
     if (cur === 'cloth') grid = Object.entries(FELTS).map(([k, v]) => `<button class="opt2 cloth${SV.felt === k ? ' on' : ''}" data-k="felt" data-v="${k}"><i style="background:radial-gradient(circle at 40% 35%, ${v[0]}, ${v[2]})"></i><span>${k[0].toUpperCase() + k.slice(1)}</span></button>`).join('')
       + (TABLE_X[SV.style] ? `<p class="note2">The ${TABLE_STYLES.find(t => t[0] === SV.style)[1]} table has its own cloth, so this shows on the other tables.</p>` : '');

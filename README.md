@@ -30,6 +30,10 @@ Tap to mine, sell ores, upgrade your gear and drill toward the planet core.
 
 ## 8 Ball
 
+- Cyber Sigil set: `sigil()` draws a mirrored thorn sigil (seeded), `thornPath` a tapered curved thorn, `chromeGrad` polished metal. 4 tables (Sigil, Chrome Thorn, Neon Sigil, Blood Sigil) with matching ball sets, 6 cues (own shop section, `set: 'sigil'`), 3 cue ball skins.
+- Angled view is drawn from textures (`buildIsoTex` once, `drawIsoTable` per camera change): solid sides, rails raised `ISO_RAILH` off the cloth, camera eases to the turn target, fixed size at every angle. `camera()` is the cheap per-frame part of `layout()`. Ctrl + drag pans.
+- Mini mode (`body.mini`, tiny windows): no header (☰ opens the pause menu, which also has zoom and fast forward), thin player strip, one slim control column.
+
 - Pause menu (Esc or ‹ Menu): Resume, Restart, Forfeit (no tickets), Settings, Customize, How to play, 8 Ball menu, Arcade.
 - Zoom (− / + buttons, +/- keys, Ctrl+scroll) centres on the cue ball each turn; layout picks upright vs sideways by whichever gives the bigger table (small windows). Fast forward ⏩ 1×/2×/4× (F). Angled view turns 360° (⟲ ⟳, Q/E, right-drag). Desktop: spin, power and fine aim on the right; the power bar shows your equipped cue.
 - Bots: make-or-miss by `bot.make` minus shot difficulty; a miss uses the smallest aim error that keeps the ball out (jaw rattles instead of wild shots).
