@@ -377,7 +377,10 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 5px; border-radius: 5p
 @keyframes blink { 50% { opacity: .2; } }
 .foff { display: none !important; }
 body.ingame.hide-top header, body.hide-hud #game .hud, body.hide-power #power, body.hide-spin #spinBtn, body.hide-fine #fine, body.hide-zoom #zoomBox, body.hide-cam #camRot, body.hide-msg #toast { display: none !important; }
-.hidegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.hidegrid { display: grid; grid-template-columns: 1fr; gap: 5px; }
+.hidegrid .hrow { display: flex; gap: 6px; align-items: center; } .hidegrid .hrow > button { flex: 1; }
+.hidegrid .sz { display: flex; align-items: center; gap: 4px; } .hidegrid .sz b { min-width: 44px; text-align: center; font-size: 13px; }
+.hidegrid .sz button { width: 34px; padding: 8px 0; text-align: center; } .hidegrid .sz button::before { content: none; }
 .hidegrid button { font: 700 13px/1.2 system-ui, sans-serif; padding: 9px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.12); color: #fff; cursor: pointer; text-align: left; }
 .hidegrid button.off { background: rgba(0,0,0,.25); color: rgba(255,255,255,.45); text-decoration: line-through; }
 .hidegrid button::before { content: '✓ '; } .hidegrid button.off::before { content: '✕ '; }
@@ -1019,7 +1022,7 @@ function layout() {
   if (cv.width !== cw || cv.height !== chh) { cv.width = cw; cv.height = chh; }
   const [pdh, pdf, pdy] = tpad(), TL = L + 2 * BORDER + pdh + pdf, TW = W + 2 * BORDER + 2 * pdy;
   // upright or sideways: whichever makes the table bigger (small windows usually want upright)
-  const colsOff = ['power', 'spin', 'fine', 'zoom'].every(pieceOff), mini = document.body.classList.contains('mini'), col = colsOff ? 0 : mini ? 40 : 60, gap = mini ? 4 : 10;
+  const colsOff = ['power', 'spin', 'fine', 'zoom'].every(pieceOff), mini = document.body.classList.contains('mini'), colK = Math.max(...['power', 'spin', 'fine', 'zoom'].filter(k => !pieceOff(k)).map(pieceScale), 0.5), col = colsOff ? 0 : Math.round((mini ? 40 : 60) * colK), gap = mini ? 4 : 10;
   const fitP = Math.min((st.width - col - gap * 2) / TW, (st.height - 12) / TL), fitL = Math.min((st.width - col * 2 - gap * 4) / TL, (st.height - 12) / TW);
   const port = fitP > fitL * 1.02;
   VIEW.port = port;
@@ -1054,44 +1057,48 @@ function layout() {
     const ox = left + (BORDER + (port ? pdy : pdh)) * S, oy = top + (BORDER + (port ? pdh : pdy)) * S;   // screen point of table (0,0)
     Object.assign(A, { S, left, top, tw, th, M0: port ? [0, S, -S, 0, ox + W * S, oy] : [S, 0, 0, S, ox, oy] });
   }
-  const pw = $('power'), fn = $('fine'), sb = $('spinBtn'), SB = sb.offsetWidth || 52, PW = pw.offsetWidth || 54, SPIN_H = SB + (mini ? 4 : 18), LABEL = mini ? 4 : 22;
+  const pw = $('power'), fn = $('fine'), sb = $('spinBtn'), zb = $('zoomBox'), sP = pieceScale('power'), sS = pieceScale('spin'), sF = pieceScale('fine'), sZ = pieceScale('zoom'), sC = pieceScale('cam');
+  const ZH0 = ((zb.classList.contains('zcol') ? zb.offsetHeight : 0) || 120) * sZ + 6, SB = (sb.offsetWidth || 52) * sS, PW = (pw.offsetWidth || 54) * sP, FW = (fn.offsetWidth || 30) * sF, SPIN_H = SB + (mini ? 4 : 18) * sS, LABEL = (mini ? 4 : 22) * sP;
+  const ph_ = (el, x, y, h, k) => place(el, x, y, h / k);   // tall pieces: their scaled height fits the room given
   if (mini) {
     // everything in one slim column: spin, power, zoom (fine aim: wheel / arrow keys)
-    const x = port ? left + tw + gap : left + tw + gap;
+    const x = left + tw + gap;
     place(sb, x + (col - SB) / 2, top + 2);
-    const pTop = top + SPIN_H + 8, room = top + th - pTop - 104, ph = room >= 60 ? room : top + th - pTop - 4;
-    place(pw, x + (col - PW) / 2, pTop, ph); fn.hidden = true; $('zoomBox').hidden = room < 60;
+    const pTop = top + SPIN_H + 8, room = top + th - pTop - 104 * sZ, ph = room >= 60 ? room : top + th - pTop - 4;
+    ph_(pw, x + (col - PW) / 2, pTop, ph, sP); fn.hidden = true; zb.hidden = room < 60;
   } else if (port) {
     // phone upright: spin, power, fine aim, then zoom / fast-forward stacked at the bottom of the column (off the table)
     // the column runs the full height the table could use (in 3D the table itself can be shorter)
-    const x = left + tw + gap, ZH = 120, cT = Math.min(top, OY + gap), cB = Math.max(top + th, Math.min(cT + 640, OY + st.height - gap));
-    place(sb, x + (col - 52) / 2, cT + 4);
-    const pTop = cT + 4 + SPIN_H + 10, ph = Math.min(300, (cB - pTop - ZH) * 0.66);
-    place(pw, x + (col - 54) / 2, pTop, ph);
+    const x = left + tw + gap, ZH = ZH0, cT = Math.min(top, OY + gap), cB = Math.max(top + th, Math.min(cT + 640, OY + st.height - gap));
+    place(sb, x + (col - SB) / 2, cT + 4);
+    const pTop = cT + 4 + SPIN_H + 10, ph = Math.min(300 * sP, (cB - pTop - ZH) * 0.66);
+    ph_(pw, x + (col - PW) / 2, pTop, ph, sP);
     const fTop = pTop + ph + LABEL + 14, fH = cB - ZH - 10 - fTop;
-    fn.hidden = fH < 44; place(fn, x + (col - 30) / 2, fTop, Math.min(fH, 160));
-    place($('zoomBox'), x + (col - 38) / 2, cB - ZH + 4);
+    fn.hidden = fH < 44; ph_(fn, x + (col - FW) / 2, fTop, Math.min(fH, 160 * sF), sF);
+    place(zb, x + (col - 38 * sZ) / 2, cB - ZH + 4);
   } else if (desk) {
-    const x = left + tw + gap * 2, cTop = top + 4 + SPIN_H + 14, cH = Math.min(400, top + th - cTop - LABEL - 6);
-    place(sb, x + (col * 2 + gap - 52) / 2, top + 4);
-    place(pw, x + (col - 54) / 2, cTop, cH);
-    fn.hidden = cH < 44; place(fn, x + col + gap + (col - 30) / 2, cTop + 26, Math.min(cH - 26, 300));
+    const zRoom = VIEW.iso ? 0 : (zb.offsetHeight || 40) * sZ + 14, x = left + tw + gap * 2, cTop = top + 4 + SPIN_H + 14, cH = Math.min(400 * sP, top + th - cTop - LABEL - 6 - zRoom);
+    place(sb, x + (col * 2 + gap - SB) / 2, top + 4);
+    ph_(pw, x + (col - PW) / 2, cTop, cH, sP);
+    fn.hidden = cH < 44; ph_(fn, x + col + gap + (col - FW) / 2, cTop + 26, Math.min(cH - 26, 300 * sF), sF);
   } else {
     // phone sideways: power on the left with zoom / fast-forward under it, spin and fine aim on the right (nothing on the table)
-    const ZH = 120, lx = left - gap - col, cT = Math.min(top, OY + gap), cB = Math.max(top + th, OY + st.height - gap);
-    place(pw, lx + (col - 54) / 2, cT + 4, Math.min(340, cB - cT - LABEL - 10 - ZH - 6));
-    place($('zoomBox'), lx + (col - 38) / 2, cB - ZH + 4);
+    const ZH = ZH0, lx = left - gap - col, cT = Math.min(top, OY + gap), cB = Math.max(top + th, OY + st.height - gap);
+    ph_(pw, lx + (col - PW) / 2, cT + 4, Math.min(340 * sP, cB - cT - LABEL - 10 - ZH - 6), sP);
+    place(zb, lx + (col - 38 * sZ) / 2, cB - ZH + 4);
     const x = left + tw + gap, fTop = cT + 4 + SPIN_H + 12, fH = cB - fTop - 4;
-    place(sb, x + (col - 52) / 2, cT + 4);
-    fn.hidden = fH < 44; place(fn, x + (col - 30) / 2, fTop, Math.min(fH, 240));
+    place(sb, x + (col - SB) / 2, cT + 4);
+    fn.hidden = fH < 44; ph_(fn, x + (col - FW) / 2, fTop, Math.min(fH, 240 * sF), sF);
   }
   const cr = $('camRot'); cr.hidden = !VIEW.iso;
-  if (VIEW.iso) { const below = OY + st.height - (top + th); if (!desk && !mini && below > 52) place(cr, left + (tw - (cr.offsetWidth || 230)) / 2, top + th + 6); else place(cr, left + 4, top + th - (mini ? 34 : 50)); }
+  if (VIEW.iso) { cr.style.flexWrap = 'wrap'; cr.style.justifyContent = 'center'; cr.style.maxWidth = Math.max(96, Math.min(tw - 8, innerWidth - 8) / sC) + 'px'; }
+  if (VIEW.iso) { const below = OY + st.height - (top + th), cw2 = (cr.offsetWidth || 230) * sC, chh2 = (cr.offsetHeight || 44) * sC; const cx2 = clamp(left + (tw - cw2) / 2, Math.max(4, left), Math.max(4, Math.min(innerWidth - cw2 - 4, left + tw - cw2))); if (!desk && !mini && below > chh2 + 8) place(cr, cx2, top + th + 6); else place(cr, Math.max(4, left + 4), top + th - chh2 - (mini ? 0 : 6)); }
   // zoom / fast-forward buttons: never on top of a pocket
-  const zb = $('zoomBox'); if (!mini) zb.hidden = false;
-  if (mini) place(zb, left + tw + gap + (col - 30) / 2, top + th - 100);
-  else if (desk && VIEW.iso) place(zb, left + 6, top + th - 100);
-  else if (desk) place(zb, left + tw + gap * 2, top + th - 46);
+  if (!mini) zb.hidden = false;
+  const zbH = (zb.offsetHeight || 40) * sZ;
+  if (mini) place(zb, left + tw + gap + (col - 30 * sZ) / 2, top + th - 100 * sZ);
+  else if (desk && VIEW.iso) place(zb, left + 6, top + th - (cr.offsetHeight || 44) * sC - 14 - zbH);
+  else if (desk) place(zb, left + tw + gap * 2, top + th - zbH - 6);
   zb.classList.toggle('zcol', !mini && !desk);   // phones: a vertical stack in the side column
   // moving the floating table only slides it: no need to repaint the table art
   const lk = [cv.width, cv.height, S.toFixed(5), VIEW.iso, SV.style, SV.felt].join();
@@ -3243,8 +3250,23 @@ function setPiece(k, off) {
   if (FLOAT) { if (off) FS.off[k] = 1; else delete FS.off[k]; fsave(); if (G && !$('game').hidden) layout(); floatApply(); return; }
   SV.hide = SV.hide || {}; if (off) SV.hide[k] = 1; else delete SV.hide[k]; save(); applyHide(); if (G && !$('game').hidden) layout();
 }
+// sizes: every piece can be made smaller or bigger (Settings → On screen, or Alt + scroll over it on a computer)
+const pieceScale = k => clamp(+((FLOAT ? FS.size : SV.size) || {})[k] || 1, 0.5, 2.5);
+const pieceNode = k => ({ top: document.querySelector('header'), hud: $('game').querySelector('.hud'), power: $('power'), spin: $('spinBtn'), fine: $('fine'), zoom: $('zoomBox'), cam: $('camRot'), msg: $('toast') })[k];
+function applySizes() {
+  for (const [k] of PIECES) {
+    const el = pieceNode(k); if (!el) continue; const sc = pieceScale(k), flow = !FLOAT && (k === 'top' || k === 'hud');
+    if (flow) { el.style.zoom = sc === 1 ? '' : sc; continue; }   // in the page flow: zoom makes room for itself
+    el.style.scale = sc === 1 ? '' : sc; el.style.transformOrigin = sc === 1 ? '' : k === 'msg' ? '50% 0' : '0 0';
+  }
+}
+function setSize(k, v) {
+  v = Math.round(clamp(v, 0.5, 2.5) * 20) / 20;
+  const o = FLOAT ? (FS.size = FS.size || {}) : (SV.size = SV.size || {}); if (Math.abs(v - 1) < 0.01) delete o[k]; else o[k] = v;
+  if (FLOAT) fsave(); else save(); applySizes(); if (G && !$('game').hidden) layout();
+}
 const anyHidden = () => PIECES.some(([k]) => pieceOff(k)) || (FLOAT && FS.off.bar);
-function hideGrid() { return `<div class="hidegrid">${PIECES.filter(([k]) => !FLOAT || k !== 'top').map(([k, n]) => `<button data-hide="${k}" class="${pieceOff(k) ? 'off' : ''}">${n}</button>`).join('')}</div>
+function hideGrid() { return `<div class="hidegrid">${PIECES.filter(([k]) => !FLOAT || k !== 'top').map(([k, n]) => `<div class="hrow"><button data-hide="${k}" class="${pieceOff(k) ? 'off' : ''}">${n}</button><span class="sz"><button data-sz="${k}" data-d="-1" aria-label="Smaller">−</button><b>${Math.round(pieceScale(k) * 100)}%</b><button data-sz="${k}" data-d="1" aria-label="Bigger">+</button></span></div>`).join('')}</div>
   <p style="font-size:12.5px;opacity:.7;margin:6px 0 0">Tap to hide or show. ${TOUCH ? 'Tap the table with two fingers' : 'Press Esc'} to open the menu any time.${pieceOff('power') ? (TOUCH ? ' Power bar hidden: press on the cue ball, pull back and let go to shoot.' : ' Power bar hidden: press on the cue ball and pull back to shoot, or use W/S and Space.') : ''}</p>`; }
 function menuToggle() { if (closeTopOv()) return; if (G && !$('game').hidden) openPause(); else $('setBtn').click(); }
 function openPause() {
@@ -3368,6 +3390,7 @@ $('setBtn').onclick = () => {
     if (!t) return;
     if (t.dataset.a === 'cust') { ov.remove(); openCustomize(); return; }
     if (t.dataset.hide) { setPiece(t.dataset.hide, !pieceOff(t.dataset.hide)); draw(); return; }
+    if (t.dataset.sz) { setSize(t.dataset.sz, pieceScale(t.dataset.sz) + 0.1 * +t.dataset.d); draw(); return; }
     if (t.dataset.g) SV.guide = t.dataset.g;
     if (t.dataset.cam) { SV.view = t.dataset.cam === 'iso' ? 'iso' : 'top'; VIEW.yaw = null; if (G) layout(); }
     if (t.dataset.tm != null) { SV.timer = +t.dataset.tm; if (G) { G.clock = performance.now(); G.clockUsed = 0; renderHud(); } }
@@ -3929,7 +3952,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 128;
+const BUILD = 129;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -4397,7 +4420,7 @@ function floatApply() {
   // the power bar and fine-aim wheel keep one size: resizing or zooming the table doesn't stretch them
   $('power').style.height = '300px'; $('fine').style.height = '230px';
   hud.style.width = Math.round(clamp(A.tw * 0.9, 340, 640)) + 'px';
-  if (!FS.pos.hud) place(hud, A.left + (A.tw - hud.offsetWidth) / 2, Math.max(4, A.top - hud.offsetHeight - 6));
+  if (!FS.pos.hud) { const hs = pieceScale('hud'); place(hud, A.left + (A.tw - hud.offsetWidth * hs) / 2, Math.max(4, A.top - hud.offsetHeight * hs - 6)); }
   const t = $('toast'); t.style.left = (A.left + A.tw / 2) + 'px'; t.style.top = (A.top + 8) + 'px';
   placeBar();
   for (const [k, p] of Object.entries(FS.pos)) { const el = fel(k); if (el && k !== 'bar' && k !== 'menu') place(el, clamp(p.x, 40 - el.offsetWidth, vw - 40), clamp(p.y, 0, vh - 30)); }
@@ -4573,7 +4596,11 @@ drawIcon($('heroBall'), 8);
 document.fonts && document.fonts.ready.then(() => { drawIcon($('heroBall'), 8); renderMenu(); });
 renderMenu();
 if (FLOAT) floatInit();
-applyHide();
+applyHide(); applySizes();
+addEventListener('wheel', e => {   // Alt + scroll over a control makes it bigger or smaller
+  if (!e.altKey) return; const k = PIECES.map(p => p[0]).find(q => { const el = pieceNode(q); if (!el || el.offsetParent === null) return false; const r = el.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+  if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); setSize(k, pieceScale(k) * (e.deltaY < 0 ? 1.08 : 1 / 1.08));
+}, { passive: false, capture: true });
 setTimeout(() => { onInviteWatch(); if (SV.fr8) fr8Boot().catch(() => { }); }, 800);
 if (!tryResume()) {
   showScreen('menu');
