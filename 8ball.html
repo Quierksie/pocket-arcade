@@ -356,7 +356,7 @@ html.falt, html.falt * { cursor: move !important; }
       <canvas id="gl" hidden></canvas>
       <canvas id="cv"></canvas>
       <div class="camrot zoombox" id="zoomBox"><button data-z="-1" title="Zoom out (-)">−</button><button data-z="1" title="Zoom in (+)">+</button><button class="ff" id="ffBtn" title="Fast forward (F)">⏩</button></div>
-      <div class="camrot" id="camRot" hidden><button data-r="-1" title="Turn the camera (Q)">⟲</button><button data-r="1" title="Turn the camera (E)">⟳</button><button data-cv title="Cue view: look along your shot (C)">🎯</button></div>
+      <div class="camrot" id="camRot" hidden><button data-r="-1" title="Turn the camera (Q)">⟲</button><button data-r="1" title="Turn the camera (E or →)">⟳</button><button data-t="1" title="Tilt up (R or ↑)">▲</button><button data-t="-1" title="Tilt down (V or ↓)">▼</button><button data-cv title="Cue view: look along your shot (C)">🎯</button></div>
       <div class="power" id="power" title="Drag down to pull the cue back, let go to shoot"><span class="pct" id="pct">0%</span><div class="ptrack" id="ptrack"><div class="pfill" id="pfill"></div><canvas class="pcue" id="pcue" width="44" height="300"></canvas></div><small>POWER</small></div>
       <div class="fine" id="fine" title="Fine aim: drag up or down"></div>
       <button class="spin" id="spinBtn" aria-label="Cue ball spin" title="Spin"><canvas id="spinMini" width="96" height="96"></canvas></button>
@@ -2663,6 +2663,7 @@ function loop(t) {
     fxQ = [];
     if (!moving(G.balls) && G.ev) { acc = 0; G.phase = 'judging'; setTimeout(afterShot, 250 / FF()); }
   } else acc = 0;
+  kbStep(dt);
   if (VIEW.cueLock) cueLockStep(dt);
   if (VIEW.iso && VIEW.area && VIEW.area.base != null) {   // ease the camera toward where it's been turned
     const want = VIEW.area.base + (SV.yawOff || 0), dif = want - VIEW.yaw;
@@ -2800,6 +2801,8 @@ let rotT = null;
 function turnCam(d) { SV.yawOff = (SV.yawOff || 0) + d; }
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('#camRot [data-r]'); if (!b) return; e.preventDefault();
   const d = +b.dataset.r * 0.035, tick = () => { turnCam(d); rotT = setTimeout(tick, 16); }; tick(); });
+document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('#camRot [data-t]'); if (!b) return; e.preventDefault();
+  const d = +b.dataset.t * 0.02, tick = () => { SV.pitch = clamp(curPitch() + d, PITCH_MIN, Math.PI / 2); camera(); rotT = setTimeout(tick, 16); }; tick(); });
 // cue view: the camera drops down behind the cue ball and looks along the shot. C or 🎯 again goes back
 // Alt + C: lock the cue camera. It stays behind the cue ball looking along the aim as you turn it, holds still while the balls roll,
 // then lines up behind the cue ball again for the next shot. Alt + C (or C) again unlocks and goes back to your camera
@@ -2877,9 +2880,54 @@ document.addEventListener('keydown', e => {
   if (VIEW.iso && (e.key === 'v' || e.key === 'V')) { SV.pitch = clamp(curPitch() - 0.06, PITCH_MIN, Math.PI / 2); camera(); save(); }
   if (VIEW.iso && (e.key === 'q' || e.key === 'Q')) { turnCam(-0.08); save(); }
   if (VIEW.iso && (e.key === 'e' || e.key === 'E')) { turnCam(0.08); save(); }
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { AIM -= (e.shiftKey ? 1 : 0.1) * Math.PI / 180; e.preventDefault(); }
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { AIM += (e.shiftKey ? 1 : 0.1) * Math.PI / 180; e.preventDefault(); }
 });
+// ---------- keyboard play (laptops without a mouse) ----------
+// A / D aim · W / S power · Space shoots (or hold Space to charge, let go to shoot) · arrows move the 3D camera (Shift + arrows slides it)
+// I J K L move the cue ball with ball in hand · Shift makes everything slow and precise. Flat camera: arrows aim too.
+const KEYS = new Set(); let kbCharge = false;
+const kbOn = e => G && !$('game').hidden && !document.querySelector('.ov') && !(e.target && e.target.matches && e.target.matches('input,textarea,select'));
+const KB_CODES = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyI', 'KeyJ', 'KeyK', 'KeyL', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ShiftLeft', 'ShiftRight'];
+document.addEventListener('keydown', e => {
+  if (!kbOn(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (KB_CODES.includes(e.code)) { KEYS.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }
+  if (e.code === 'Space') {
+    e.preventDefault(); if (e.repeat) return;
+    if (G.phase !== 'aim' || curBot()) return;
+    if (POWER > 0.03) { const p = POWER; POWER = 0; pullShow = 0; drawPower(); shoot(p); }
+    else { kbCharge = true; POWER = 0; }
+  }
+}, true);
+document.addEventListener('keyup', e => {
+  KEYS.delete(e.code);
+  if (e.code === 'Space' && kbCharge) { kbCharge = false; e.preventDefault(); const p = POWER; POWER = 0; pullShow = 0; drawPower(); if (p > 0.03 && G && G.phase === 'aim' && !curBot()) shoot(p); }
+}, true);
+addEventListener('blur', () => { KEYS.clear(); if (kbCharge) { kbCharge = false; POWER = 0; pullShow = 0; drawPower(); } });
+function kbStep(dt) {
+  if (!G || $('game').hidden || document.querySelector('.ov')) { if (KEYS.size) KEYS.clear(); return; }
+  if (!KEYS.size && !kbCharge) return;
+  const h = c => KEYS.has(c) ? 1 : 0, slow = h('ShiftLeft') || h('ShiftRight');
+  if (G.phase === 'aim' && !curBot()) {
+    const da = h('KeyD') - h('KeyA') + (VIEW.iso ? 0 : h('ArrowRight') + h('ArrowDown') - h('ArrowLeft') - h('ArrowUp'));
+    if (da) { AIM += da * (slow ? 0.08 : 0.75) * dt; aimLock = true; }
+    const dp = h('KeyW') - h('KeyS');
+    if (dp || kbCharge) { POWER = clamp(POWER + (kbCharge ? 0.85 : dp * 0.8) * dt, 0, 1); pullShow = POWER; drawPower(); }
+    const mx = h('KeyL') - h('KeyJ'), my = h('KeyK') - h('KeyI');
+    if (G.ballInHand && (mx || my)) {   // slide the cue ball across the screen
+      const c = G.balls[0], [sx, sy] = T(c.x, c.y), sp = (slow ? 50 : 220) * dt, [tx, ty] = TI(sx + mx * sp, sy + my * sp), k = G.isBreak;
+      c.x = clamp(tx, R, k ? L / 4 : L - R); c.y = clamp(ty, R, W - R); c.dirty = true; G.badPlace = !canPlace(G.balls, c.x, c.y, k);
+    }
+  }
+  if (VIEW.iso) {   // camera: works any time, not just while aiming
+    const tx = h('ArrowRight') - h('ArrowLeft'), ty = h('ArrowUp') - h('ArrowDown');
+    if (slow && (tx || ty)) { const pn = VIEW.pan || { x: 0, y: 0 }; VIEW.pan = { x: pn.x - tx * 420 * dt, y: pn.y + ty * 420 * dt }; camera(); }
+    else {
+      if (tx) turnCam(tx * 1.7 * dt);
+      if (ty) { SV.pitch = clamp(curPitch() + ty * 0.9 * dt, PITCH_MIN, Math.PI / 2); camera(); }
+    }
+    if ((tx || ty) && !KEYS.has('_dirty')) KEYS.add('_dirty');
+  }
+}
+document.addEventListener('keyup', e => { if (e.code.startsWith('Arrow') && KEYS.has('_dirty') && ![...KEYS].some(k => k.startsWith('Arrow'))) { KEYS.delete('_dirty'); save(); } });
 // spin picker
 function drawSpinMini() {
   const c = $('spinMini'), x = c.getContext('2d'), r = c.width / 2;
@@ -3037,7 +3085,7 @@ function openPvpCue(i) {
 $('rulesBtn').onclick = () => {
   if (anyOv()) return;
   const ov = document.createElement('div'); ov.className = 'ov';
-  ov.innerHTML = `<div class="card"><h3>How to play</h3><ul class="rules"><li><b>Aim:</b> drag anywhere on the table to turn the cue around the cue ball (drag far from it for fine control), or tap a spot to aim straight at it. Fine-tune with the ridged wheel, the mouse wheel or the arrow keys.</li><li><b>Shot timer:</b> take too long and it's a foul (change or turn it off in Settings).</li><li><b>Shoot:</b> drag the cue in the <b>Power</b> bar down and let go.</li><li><b>Spin:</b> the white ball button. Top spin follows through, bottom spin pulls back, side spin changes how it comes off cushions.</li><li>After the break, the first ball you sink decides if you're <b>solids</b> (1–7) or <b>stripes</b> (9–15).</li><li>Sink one of yours and you go again. Clear your group, then sink the <b>8</b> to win.</li><li><b>Fouls</b> give the other player <b>ball in hand</b> (drag the cue ball anywhere): sinking the cue ball, hitting nothing, hitting the wrong ball first, or no ball touching a cushion after the hit.</li><li>On the 8 you have to <b>call your pocket</b>: tap the pocket first. The 8 in any other pocket loses.</li><li>Sink the 8 early, or scratch while sinking it, and you lose.</li><li><b>Tickets 🎟:</b> +15 for finishing a game, +2 for every ball you sink, +4 for 2+ balls in one shot, +10 for a win with no fouls, bonuses for beating bots, win streaks and your first win of the day. Spend them on cues and cue balls in Customize, and refund anything you bought for the full price.</li></ul><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Got it</button></div></div>`;
+  ov.innerHTML = `<div class="card"><h3>How to play</h3><ul class="rules"><li><b>Aim:</b> drag anywhere on the table to turn the cue around the cue ball (drag far from it for fine control), or tap a spot to aim straight at it. Fine-tune with the ridged wheel, the mouse wheel or the arrow keys.</li><li><b>Shot timer:</b> take too long and it's a foul (change or turn it off in Settings).</li><li><b>Shoot:</b> drag the cue in the <b>Power</b> bar down and let go.</li><li><b>Spin:</b> the white ball button. Top spin follows through, bottom spin pulls back, side spin changes how it comes off cushions.</li><li>After the break, the first ball you sink decides if you're <b>solids</b> (1–7) or <b>stripes</b> (9–15).</li><li>Sink one of yours and you go again. Clear your group, then sink the <b>8</b> to win.</li><li><b>Fouls</b> give the other player <b>ball in hand</b> (drag the cue ball anywhere): sinking the cue ball, hitting nothing, hitting the wrong ball first, or no ball touching a cushion after the hit.</li><li>On the 8 you have to <b>call your pocket</b>: tap the pocket first. The 8 in any other pocket loses.</li><li>Sink the 8 early, or scratch while sinking it, and you lose.</li><li><b>Keyboard ⌨:</b> A / D aim (Shift = slow) · W / S power · Space shoots (or hold Space to charge, let go to shoot) · I J K L move the cue ball with ball in hand · arrows turn and tilt the 3D camera, Shift + arrows slide it · + / − zoom · C cue view · F fast-forward · Esc menu.</li><li><b>Tickets 🎟:</b> +15 for finishing a game, +2 for every ball you sink, +4 for 2+ balls in one shot, +10 for a win with no fouls, bonuses for beating bots, win streaks and your first win of the day. Spend them on cues and cue balls in Customize, and refund anything you bought for the full price.</li></ul><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Got it</button></div></div>`;
   ov.onclick = e => { if (e.target === ov || e.target.closest('[data-a]')) ov.remove(); };
   document.body.append(ov);
 };
@@ -3049,7 +3097,7 @@ $('setBtn').onclick = () => {
     ov.innerHTML = `<div class="card"><h3>Settings</h3>
       <button class="rowbtn" data-a="cust" style="margin-top:12px">Customize table, balls, cue &amp; cloth<i>›</i></button>
       <div class="lbl">Shot timer</div><div class="seg">${[[0, 'Off'], [30, '30s'], [60, '60s']].map(([v, n]) => `<button data-tm="${v}" class="${SV.timer === v ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Flat</button><button data-cam="iso" class="${SV.view === 'iso' ? 'on' : ''}">3D</button></div>${SV.view === 'iso' ? '<p style="font-size:12.5px;margin:6px 0 0;text-align:left">Right-drag to spin and tilt · Shift + right-drag to move · Ctrl + scroll to zoom · C or 🎯 for cue view, Alt + C to lock it</p>' : ''}
+      <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Flat</button><button data-cam="iso" class="${SV.view === 'iso' ? 'on' : ''}">3D</button></div>${SV.view === 'iso' ? '<p style="font-size:12.5px;margin:6px 0 0;text-align:left">Right-drag to spin and tilt · Shift + right-drag to move · Ctrl + scroll to zoom · C or 🎯 for cue view, Alt + C to lock it · No mouse? Arrow keys move the camera, A/D aim, W/S power, Space shoots</p>' : ''}
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide !== 'off' ? 'on' : ''}">Short</button><button data-g="off" class="${SV.guide === 'off' ? 'on' : ''}">Off</button></div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
       <div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
