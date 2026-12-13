@@ -280,6 +280,10 @@ header .ib, header a { background: linear-gradient(180deg, #24548f, #153a6c); bo
 .cuerow b { font-size: 17px; }
 .rar { font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; border: 1.5px solid; border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
 .cuebtns { display: flex; gap: 6px; }
+.redeem { display: flex; gap: 6px; margin: 10px 0 0; }
+.redeem input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.25); color: inherit; text-transform: uppercase; letter-spacing: .06em; }
+.redeem input::placeholder { text-transform: none; letter-spacing: 0; }
+.redeem .btn { padding: 9px 16px; }
 .cuebtns .btn { padding: 9px 16px; }
 .btn.poor { filter: grayscale(.7); opacity: .6; }
 .need { display: block; color: var(--soft); font-size: 12px; margin-top: 6px; font-weight: 700; }
@@ -491,7 +495,35 @@ if (!TABLE_STYLES.some(t => t[0] === SV.style)) SV.style = 'pro'; // table look 
 if (!CUE_STYLES.some(t => t[0] === SV.cue)) SV.cue = 'classic';
 // cues are bought with arcade tickets and kept in the shared profile (so they follow you across devices)
 const AR = window.Arcade;
-const cueOwned = id => id === 'classic' || (AR && AR.profile().owned.includes('cue_' + id)) || (SV.cuesKept || []).includes(id);
+const cueOwned = id => id === 'classic' || (AR && AR.profile().owned.some(k => k === 'cue_' + id || k === 'gcue_' + id)) || (SV.cuesKept || []).includes(id) || (SV.giftCues || []).includes(id);
+// ---- redeem codes: each gives free cues, once per profile. Codes are stored only as hashes so they can't be read from the page.
+// gifted cues are kept as gcue_<id>, so they can't be refunded for tickets ----
+const CODES = {
+  '2feaa3006d6a55209219ee45': ['thornvine'],
+  'b78cdd26c66bdd12958be5ff': ['dragon'],
+  '02b146b0e9ecad8a7a428f67': ['phoenix'],
+  '479c14bb899d93369c1d9ae1': ['ghost'],
+  'c15059a770699e0018f306e2': ['@cross'],
+  'd12a0728763b363c6d1c4d81': ['@all'],
+};
+async function codeHash(code) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('pa8:' + code));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 24);
+}
+async function redeemCode(raw) {
+  const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!code) return { ok: false, msg: 'Type a code first' };
+  const h = await codeHash(code), r = CODES[h];
+  if (!r) return { ok: false, msg: "That code doesn't exist" };
+  const p = AR && AR.profile(), used = p ? p.owned.includes('code_' + h) : (SV.codesUsed || []).includes(h);
+  if (used) return { ok: false, msg: 'You already used that code' };
+  const ids = [...new Set(r.flatMap(x => x === '@all' ? CUE_SHOP.map(c => c[0]) : x === '@cross' ? CUE_SHOP.filter(c => CUE_DEFS[c[0]] && CUE_DEFS[c[0]].set === 'cross').map(c => c[0]) : [x]))].filter(id => id !== 'classic' && CUE_SHOP.some(c => c[0] === id));
+  const fresh = ids.filter(id => !cueOwned(id));
+  if (p) { p.owned.push('code_' + h, ...fresh.map(id => 'gcue_' + id)); AR.saveProfile(p); }
+  else { SV.codesUsed = [...(SV.codesUsed || []), h]; SV.giftCues = [...(SV.giftCues || []), ...fresh]; }
+  save();
+  return { ok: true, ids, fresh };
+}
 if (!SV.cuesKept) { SV.cuesKept = SV.cue && SV.cue !== 'classic' ? [SV.cue] : []; }   // whatever you'd already picked stays yours
 let TRY_CUE = null;
 if (!SV.cueSkin || !CB_SHOP.some(c => c[0] === SV.cueSkin)) SV.cueSkin = 'classic';
@@ -3353,12 +3385,21 @@ function openCustomize(tab) {
     }
     if (cur === 'cloth') grid = Object.entries(FELTS).map(([k, v]) => `<button class="opt2 cloth${SV.felt === k ? ' on' : ''}" data-k="felt" data-v="${k}"><i style="background:radial-gradient(circle at 40% 35%, ${v[0]}, ${v[2]})"></i><span>${k[0].toUpperCase() + k.slice(1)}</span></button>`).join('')
       + (TABLE_X[SV.style] ? `<p class="note2">The ${TABLE_STYLES.find(t => t[0] === SV.style)[1]} table has its own cloth, so this shows on the other tables.</p>` : '');
-    ov.innerHTML = `<div class="card cust"><h3>Customize <span class="tkt">🎟 ${tickets()}</span></h3><div class="seg ctabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="ogrid${cur === 'cloth' ? ' small' : ''}">${grid}</div><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
+    ov.innerHTML = `<div class="card cust"><h3>Customize <span class="tkt">🎟 ${tickets()}</span></h3><div class="seg ctabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="ogrid${cur === 'cloth' ? ' small' : ''}">${grid}</div><form class="redeem" data-redeem><input name="code" placeholder="🎁 Have a code?" maxlength="24" autocomplete="off" spellcheck="false"><button class="btn alt" type="submit">Redeem</button></form><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
   };
+  ov.addEventListener('submit', async e => {
+    if (!e.target.matches('[data-redeem]')) return; e.preventDefault();
+    const inp = e.target.querySelector('input'), r = await redeemCode(inp.value);
+    if (!r.ok) { toast(r.msg, 'bad'); inp.select(); return; }
+    const names = r.ids.map(id => CUE_SHOP.find(c => c[0] === id)[1]);
+    toast(r.fresh.length ? `🎁 Unlocked ${names.length > 3 ? names.length + ' cues' : names.join(', ')}!` : 'Code used: you already had those cues', 'good');
+    if (r.fresh.length) { sound('win'); SV.cue = r.fresh[0]; save(); }
+    cur = 'cue'; pick = r.fresh[0] || r.ids[0]; draw(); const g = ov.querySelector('.ogrid'); if (g) g.scrollTop = 0;
+  });
   ov.onclick = e => {
     const t = e.target.closest('button');
     if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); return; }
-    if (!t) return;
+    if (!t || t.type === 'submit') return;
     if (t.dataset.tab) { cur = t.dataset.tab; draw(); return; }
     if (t.dataset.pickb) { pickB = t.dataset.pickb; if (cbOwned(pickB)) { SV.cueSkin = pickB; save(); refreshCB(); } draw(); ov.querySelector('.ogrid').scrollTop = 0; return; }
     if (t.dataset.cb === 'refund') { if (!armed(t)) return; const it = CB_SHOP.find(c => c[0] === t.dataset.id); if (it && refundItem('cb_' + it[0], it[3])) { if (SV.cueSkin === it[0]) { SV.cueSkin = 'classic'; refreshCB(); } save(); toast(`Refunded ${it[1]}: +${it[3]} 🎟`, 'good'); } draw(); return; }
