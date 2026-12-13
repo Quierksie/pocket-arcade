@@ -3468,7 +3468,7 @@ function openCustomize(tab) {
   ov.onclick = e => {
     const t = e.target.closest('button');
     if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); if (G && G.mode === 'online' && !$('game').hidden) { onWrite({ ['look' + G.me]: myLook() }); if (G.turn !== G.me) showLook(G.players[G.turn].look); } return; }
-    if (!t || t.type === 'submit') return;
+    if (!t || t.closest('form')) return;
     if (t.dataset.tab) { cur = t.dataset.tab; draw(); return; }
     if (t.dataset.pickb) { pickB = t.dataset.pickb; if (cbOwned(pickB)) { SV.cueSkin = pickB; save(); refreshCB(); } draw(); ov.querySelector('.ogrid').scrollTop = 0; return; }
     if (t.dataset.cb === 'refund') { if (!armed(t)) return; const it = CB_SHOP.find(c => c[0] === t.dataset.id); if (it && refundItem('cb_' + it[0], it[3])) { if (SV.cueSkin === it[0]) { SV.cueSkin = 'classic'; refreshCB(); } save(); toast(`Refunded ${it[1]}: +${it[3]} 🎟`, 'good'); } draw(); return; }
@@ -3849,7 +3849,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 123;
+const BUILD = 124;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
