@@ -340,6 +340,12 @@ html.float .fmgrip i { font-style: normal; font-size: 15px; letter-spacing: 0; o
 kbd { display: inline-block; min-width: 1.5em; padding: 0 5px; border-radius: 5px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); border-bottom-width: 2px; font: 800 12px/1.5 system-ui, sans-serif; text-align: center; color: #fff; }
 .onl { display: grid; grid-template-columns: 1fr 104px; gap: 8px; }
 .onl .big { margin: 0; }
+.pals { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pals:empty { display: none; }
+.pals button { flex: 1 1 160px; font: 700 15px/1.2 system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); border-radius: 14px; padding: 11px 12px; cursor: pointer; text-align: left; }
+.pals button:hover { background: rgba(255,255,255,.17); }
+.pals button small { display: block; font-weight: 500; opacity: .65; font-size: 12px; margin-top: 2px; }
+.card.inv .sent { background: rgba(127,181,60,.18); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
 #onCode { text-align: center; font: 900 22px/1 system-ui, sans-serif; letter-spacing: .18em; border-radius: 16px; border: 2px dashed rgba(255,255,255,.3); background: rgba(0,0,0,.25); color: #fff; padding: 0 6px; min-width: 0; }
 #onCode:focus { outline: none; border-color: #ffd34d; border-style: solid; }
 .inv .qr { width: 210px; height: 210px; margin: 6px auto 2px; padding: 10px; border-radius: 16px; background: #fff; }
@@ -380,6 +386,7 @@ html.falt, html.falt * { cursor: move !important; }
       <div class="bots" id="bots"></div>
       <h2>Play online</h2>
       <div class="onl"><button class="big" id="onHost">🌐 Play a friend online</button><input id="onCode" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="Code" aria-label="Join with a 4-digit code"></div>
+      <div class="pals" id="onPals"></div>
       <h2>Play with a friend here</h2>
       <div class="pvp"><input id="p1" maxlength="14" placeholder="Player 1" aria-label="Player 1 name"><input id="p2" maxlength="14" placeholder="Player 2" aria-label="Player 2 name"></div>
       <div class="pvp" id="pvpCues"></div>
@@ -3129,7 +3136,7 @@ function showScreen(k) {
   document.body.classList.toggle('ingame', k === 'game');
   $('title').textContent = '8 Ball';
   $('back').textContent = k === 'game' ? '‹ Menu' : '‹ Arcade';
-  if (k === 'menu') { renderMenu(); document.querySelectorAll('.ov').forEach(o => o.remove()); if (TUT) tutEnd(); }
+  if (k === 'menu') { renderMenu(); renderPals(); document.querySelectorAll('.ov:not(.invpop)').forEach(o => o.remove()); if (TUT) tutEnd(); }
   if (FLOAT) floatScreen(k);
 }
 $('miniMenu').onclick = () => menuToggle();
@@ -3772,7 +3779,7 @@ function onCard(html, onclick) {
 }
 const onCardClose = () => { if (ON.card) { ON.card.remove(); ON.card = null; } };
 // ---- host: make a game, show the number, QR code and link, wait for the friend ----
-async function onHost() {
+async function onHost(to) {
   if (anyOv()) return;
   onCard('<h3>Online game</h3><p class="wait">Setting up<i>…</i></p>', (e, ov) => { if (e.target.closest('[data-o=cancel]')) { onCardClose(); onDetach(); } });
   try {
@@ -3789,7 +3796,9 @@ async function onHost() {
       });
     }
     if (!code) throw new Error('Could not get a game number. Try again.');
-    onInvite(code);
+    let sent = false;
+    if (to && to.uid) { try { await ON.db.collection('poolInv').doc(to.uid).set({ from: ON.uid, name: me.name, code, at: onTs() }); sent = true; } catch (e) { } }
+    onInvite(code, sent ? to : null);
     onListen(code);
   } catch (e) { onCard(`<h3>Online game</h3><p>${esc(onErr(e))}</p><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-o="cancel">OK</button></div>`, (e2) => { if (e2.target.closest('[data-o]')) onCardClose(); }); }
 }
@@ -3797,9 +3806,9 @@ async function onQr(text) {
   if (!window.qrcode) await loadJs('lib/qrcode.js');
   const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
 }
-async function onInvite(code) {
+async function onInvite(code, to) {
   const link = joinLink(code);
-  onCard(`<h3>Play a friend online</h3><p>Your friend scans this, opens the link, or types the number into 8 Ball.</p><div class="qr" id="onQrBox"></div><div class="code">${code}</div>
+  onCard(`<h3>${to ? 'Play ' + esc(to.name) + ' again' : 'Play a friend online'}</h3>${to ? `<p class="sent">📨 Invite sent. If ${esc(to.name)} has 8 Ball open, a pop-up asks them to join. If not, send them the link.</p>` : '<p>Your friend scans this, opens the link, or types the number into 8 Ball.</p>'}<div class="qr" id="onQrBox"></div><div class="code">${code}</div>
     <div class="btns"><button class="btn alt" data-o="copy">Copy link</button><button class="btn" data-o="share">Share…</button></div>
     <p class="wait">Waiting for your friend<i>…</i></p><div class="btns" style="grid-template-columns:1fr"><button class="btn alt" data-o="cancel">Cancel</button></div>`, async (e) => {
     const b = e.target.closest('[data-o]'); if (!b) return;
@@ -3840,6 +3849,7 @@ function onBuild(d) {
     players: [0, 1].map(i => { const p = d.p[i] || { name: 'Friend' }, o = { name: p.name, col: i ? '#5aa9e6' : '#e9b949', cue: p.cue || 'classic', group: st.gr[i] || null }; if (i !== me) o.bot = { id: 'remote', remote: true, name: p.name }; return o; }),
     balls: unpackBalls(st.balls).map(([n, x, y, on]) => { const b = newBall(n, x, y); b.on = !!on; return b; }) };
   AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = []; ON.tgt = null;
+  const ou = d.uids[1 - me]; if (ou) { SV.onPals = [{ uid: ou, name: (d.p[1 - me] || {}).name || 'Friend', at: Date.now() }, ...(SV.onPals || []).filter(q => q.uid !== ou)].slice(0, 6); save(); onInviteWatch(); }
   showScreen('game'); renderHud();
   requestAnimationFrame(() => { layout(); drawSpinMini(); if (st.over) gameOver(st.over.win, st.over.why); else startTurn(); });
   toast(`Online vs ${G.players[1 - me].name} · ${G.turn === me ? 'you break' : G.players[G.turn].name + ' breaks'}`, 'good');
@@ -3919,6 +3929,39 @@ function onTick(dt) {
 function onRematch() { const r = (ON.d && ON.d.rematch) || [false, false]; r[G.me] = true; onWrite({ rematch: r }); toast(`Asked ${G.players[1 - G.me].name} for a rematch…`, ''); }
 function onLeave(forfeit) { if (!G || G.mode !== 'online') return; const code = G.code; onWrite({ left: G.me, status: 'done' }); setTimeout(() => { if (!G || G.code !== code || $('game').hidden) onDetach(); }, 1500); }
 $('onHost').onclick = () => onHost();
+// ---- people you've played online: one tap invites them again (no new code or QR to pass around) ----
+function renderPals() {
+  const box = $('onPals'); if (!box) return;
+  const ps = (SV.onPals || []).slice(0, 3);
+  box.innerHTML = ps.map((q, i) => `<button data-pal="${i}">↻ Play ${esc(q.name)} again<small>Sends them an invite</small></button>`).join('');
+}
+$('onPals').onclick = e => { const b = e.target.closest('[data-pal]'); if (!b) return; const q = (SV.onPals || [])[+b.dataset.pal]; if (q) onHost(q); };
+// invites sent to me: a pop-up while 8 Ball is open
+function onInviteWatch() {
+  if (ON.invUnsub || !(SV.onPals || []).length) return;
+  ON.invUnsub = true;
+  onReady().then(() => {
+    const ref = ON.db.collection('poolInv').doc(ON.uid);
+    ON.invUnsub = ref.onSnapshot(sn => {
+      const d = sn.exists ? sn.data() : null; if (!d || !d.code) return;
+      const at = d.at && d.at.toMillis ? d.at.toMillis() : Date.now();
+      if (Date.now() - at > 15 * 60e3) { ref.delete().catch(() => { }); return; }   // old invite
+      if (G && G.mode === 'online' && G.code === d.code) return;
+      onInvitePop(d, ref);
+    }, () => { ON.invUnsub = null; });
+  }).catch(() => { ON.invUnsub = null; });
+}
+function onInvitePop(d, ref) {
+  document.querySelectorAll('.ov.invpop').forEach(o => o.remove());
+  const ov = document.createElement('div'); ov.className = 'ov invpop';
+  ov.innerHTML = `<div class="card"><h3>🎱 ${esc(d.name || 'A friend')} wants to play</h3><p>8 Ball online, game ${esc(d.code)}.</p><div class="btns"><button class="btn alt" data-i="no">Not now</button><button class="btn" data-i="yes">Join</button></div></div>`;
+  ov.onclick = e => {
+    const b = e.target.closest('[data-i]'); if (!b && e.target !== ov) return;
+    ov.remove(); ref.delete().catch(() => { });
+    if (b && b.dataset.i === 'yes') { document.querySelectorAll('.ov').forEach(o => o.remove()); if (G && G.mode !== 'online' && !G.over) G = null; onJoin(d.code); }
+  };
+  document.body.append(ov); sound('win');
+}
 $('onCode').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); e.target.value = v; if (v.length === 4) { e.target.blur(); e.target.value = ''; onJoin(v); } });
 // =====================================================================
 // FLOATING MODE + carrying a game between windows
@@ -4131,6 +4174,7 @@ drawIcon($('heroBall'), 8);
 document.fonts && document.fonts.ready.then(() => { drawIcon($('heroBall'), 8); renderMenu(); });
 renderMenu();
 if (FLOAT) floatInit();
+setTimeout(onInviteWatch, 800);
 if (!tryResume()) { showScreen('menu'); const jc = (location.search.match(/[?&]join=(\d{4})/) || [])[1]; if (jc) { try { history.replaceState(null, '', location.pathname + (FLOAT ? '?float=1' : '')); } catch (e) { } onJoin(jc); } else if (!SV.tutSeen) setTimeout(tutOffer, 400); }
 // re-measure whenever the table area changes size (window resize, HUD filling in, phone rotation)
 new ResizeObserver(() => { if (!$('game').hidden) { layout(); drawPower(); } }).observe($('stage'));
