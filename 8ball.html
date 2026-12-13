@@ -967,8 +967,9 @@ function layout() {
   if (VIEW.iso) {
     // angled camera: one fixed size that fits the table at every turn, so turning never zooms in and out
     const k = Math.sin(curPitch()), hz = Math.cos(curPitch()), xs = [-BORDER - pdh, L + BORDER + pdf], ys = [-BORDER - pdy, W + BORDER + pdy], Cx = (xs[0] + xs[1]) / 2, Cy = W / 2;
-    let bwM = 0, bhM = 0;
-    for (let i = 0; i < 48; i++) { const yw = i * Math.PI / 24, c = Math.cos(yw), sn = Math.sin(yw); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    // (on phones: sized for the starting angle so it fills the screen; turning it may run past the edges, pinch to zoom out)
+    let bwM = 0, bhM = 0; const fitPhone = TOUCH && !FLOAT, base0 = port ? Math.PI / 2 : ISO_YAW;
+    for (let i = 0; i < (fitPhone ? 1 : 48); i++) { const yw = fitPhone ? base0 : i * Math.PI / 24, c = Math.cos(yw), sn = Math.sin(yw); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (const X of xs) for (const Y of ys) { const px = c * (X - Cx) - sn * (Y - Cy), py = k * (sn * (X - Cx) + c * (Y - Cy)); x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
       bwM = Math.max(bwM, x1 - x0); bhM = Math.max(bhM, y1 - y0); }
     bhM += hz * (isoBelow() + ISO_RAILH + R * 2);
@@ -1015,7 +1016,8 @@ function layout() {
     place(sb, x + (col - 52) / 2, cT + 4);
     fn.hidden = fH < 44; place(fn, x + (col - 30) / 2, fTop, Math.min(fH, 240));
   }
-  const cr = $('camRot'); cr.hidden = !VIEW.iso; if (VIEW.iso) place(cr, left + 4, top + th - (mini ? 34 : 50));
+  const cr = $('camRot'); cr.hidden = !VIEW.iso;
+  if (VIEW.iso) { const below = OY + st.height - (top + th); if (!desk && !mini && below > 52) place(cr, left + (tw - (cr.offsetWidth || 230)) / 2, top + th + 6); else place(cr, left + 4, top + th - (mini ? 34 : 50)); }
   // zoom / fast-forward buttons: never on top of a pocket
   const zb = $('zoomBox'); if (!mini) zb.hidden = false;
   if (mini) place(zb, left + tw + gap + (col - 30) / 2, top + th - 100);
@@ -2780,7 +2782,38 @@ const stageXY = e => { const r = cv.getBoundingClientRect(); return [e.clientX -
 let aimLock = false; // set after using the fine-aim wheel or power bar, so the mouse doesn't undo it
 // on the table as you see it (zoomed, panned or turned), pockets and rails included
 const onTable = (sx, sy) => !!VIEW.area && inHull(tableHull(), sx, sy, 12);
+// ---------- touch: two fingers move the camera ----------
+// 3D: drag sideways or twist to spin the table, drag up/down to tilt it, pinch to zoom. Flat: drag to slide the view, pinch to zoom.
+// One finger still aims, as before
+const TP = new Map(); let gest = null;
+const gPts = () => [...TP.values()].slice(0, 2), gInfo = ([a, b]) => ({ cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1, an: Math.atan2(b.y - a.y, b.x - a.x) });
 cv.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch') return;
+  TP.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (TP.size >= 2) {
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (drag && drag.kind === 'aim') AIM = drag.a0;   // the first finger was aiming: undo that, it's a gesture
+    drag = null;
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+    gest = { ...gInfo(gPts()), z: SV.zoom || 1 };
+  }
+}, true);
+cv.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'touch' || !TP.has(e.pointerId)) return;
+  TP.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!gest || TP.size < 2) return;
+  e.stopImmediatePropagation();
+  const g = gInfo(gPts()), dx = g.cx - gest.cx, dy = g.cy - gest.cy, tw = angDiff(g.an, gest.an);
+  SV.zoom = clamp((SV.zoom || 1) * g.d / gest.d, VIEW.iso ? 0.5 : 1, 4);
+  if (VIEW.iso) { turnCam(dx * 0.009 - tw); SV.pitch = clamp(curPitch() + dy * 0.007, PITCH_MIN, Math.PI / 2); }
+  else { const pn = VIEW.pan || { x: 0, y: 0 }; VIEW.pan = { x: pn.x + dx, y: pn.y + dy }; }
+  camera(); tableCanvas = null;
+  Object.assign(gest, g);
+}, true);
+const gEnd = e => { if (e.pointerType !== 'touch') return; TP.delete(e.pointerId); if (gest) { e.stopImmediatePropagation(); if (TP.size < 2) { gest = null; drag = null; save(); } } };
+cv.addEventListener('pointerup', gEnd, true); cv.addEventListener('pointercancel', gEnd, true);
+cv.addEventListener('pointerdown', e => {
+  if (gest) return;
   // Ctrl + drag spins and tilts the 3D camera (a trackpad-friendly right-drag); Ctrl + Shift + drag (or Ctrl + drag on the flat camera) slides the view
   if (e.ctrlKey && VIEW.iso && !e.shiftKey) { const [sx, sy] = stageXY(e); drag = { kind: 'rot', id: e.pointerId, sx, sy }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } cv.style.cursor = 'grabbing'; return; }
   if (e.ctrlKey) { const [sx, sy] = stageXY(e); drag = { kind: 'pan', id: e.pointerId, sx, sy, p0: { ...(VIEW.pan || { x: 0, y: 0 }) } }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } cv.style.cursor = 'grabbing'; return; }
@@ -3559,8 +3592,8 @@ const TOUCH = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: 
 const TUT_STEPS = [
   { t: 'Aim', h: 'Drag on the table to turn your cue.<br>Keyboard: <kbd>A</kbd> / <kbd>D</kbd> (hold <kbd>Shift</kbd> for tiny turns).', th: 'Drag your finger on the table to turn the cue.', done: s => Math.abs(angDiff(AIM, s.a0)) > 0.3 },
   { t: 'Shoot', h: 'Pull the power bar down and let go. Further = harder.<br>Keyboard: <kbd>W</kbd> / <kbd>S</kbd> sets the power, <kbd>Space</kbd> shoots. Or hold <kbd>Space</kbd> and let go.', th: 'Pull the power bar down and let go. Further = harder.', done: s => s.shots > 0 },
-  { t: 'Move round the table', iso: 1, h: 'Right-drag (or <kbd>Ctrl</kbd> + drag) to spin and tilt the table.<br>Keyboard: the arrow keys. <kbd>Shift</kbd> + arrows slides the view.', th: 'Use the ⟲ ⟳ buttons to spin the table and ▲ ▼ to tilt it.', done: s => Math.abs((SV.yawOff || 0) - s.y0) + Math.abs(curPitch() - s.p0) > 0.5 },
-  { t: 'Zoom', h: '<kbd>Ctrl</kbd> + scroll, pinch on a trackpad, or the − / + buttons.<br>Keyboard: <kbd>+</kbd> / <kbd>−</kbd>.', th: 'Tap the − and + buttons to zoom out and in.', done: s => (SV.zoom || 1) !== s.z0 },
+  { t: 'Move round the table', iso: 1, h: 'Right-drag (or <kbd>Ctrl</kbd> + drag) to spin and tilt the table.<br>Keyboard: the arrow keys. <kbd>Shift</kbd> + arrows slides the view.', th: 'Drag two fingers sideways (or twist them) to spin the table, up and down to tilt it. The ⟲ ⟳ ▲ ▼ buttons work too.', done: s => Math.abs((SV.yawOff || 0) - s.y0) + Math.abs(curPitch() - s.p0) > 0.5 },
+  { t: 'Zoom', h: '<kbd>Ctrl</kbd> + scroll, pinch on a trackpad, or the − / + buttons.<br>Keyboard: <kbd>+</kbd> / <kbd>−</kbd>.', th: 'Pinch with two fingers to zoom, or tap − and +.', done: s => (SV.zoom || 1) !== s.z0 },
   { t: 'Cue view', iso: 1, h: 'Press <kbd>C</kbd> (or 🎯) to look right down your shot. Press it again to come back.<br><kbd>Alt</kbd> + <kbd>C</kbd> locks the camera behind the cue.', th: 'Tap 🎯 to look right down your shot. Tap it again to come back.', done: s => !!VIEW.cueOn },
   { t: 'Spin', h: 'Tap the little ball in the corner to hit the cue ball high (it follows through), low (it comes back) or on the side.', th: 'Tap the little ball by SPIN to hit the cue ball high (it follows through), low (it comes back) or on the side.', done: s => s.spinOpened || SPIN.x || SPIN.y },
   { t: 'Ball in hand', h: 'After a foul you can put the cue ball anywhere.<br>Drag it, or move it with <kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd>.', th: 'After a foul you can put the cue ball anywhere: drag it with your finger.', setup: () => { G.ballInHand = true; renderHud(); }, done: s => Math.hypot(G.balls[0].x - s.c0[0], G.balls[0].y - s.c0[1]) > 0.08 },
