@@ -310,6 +310,16 @@ html.float .fmgrip i { font-style: normal; font-size: 15px; letter-spacing: 0; o
 .pcb { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 7px 8px; border-radius: 14px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.1); font-weight: 800; font-size: 12.5px; color: var(--soft); margin-top: -2px; }
 .pcb img { width: 100%; height: 26px; object-fit: cover; object-position: left center; border-radius: 6px; }
 .pcb:hover { border-color: rgba(255,255,255,.3); }
+#tutCard { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30; width: min(460px, 94vw); padding: 12px 14px 12px; border-radius: 16px; background: rgba(16,30,58,.97); border: 1px solid #3d6ab0; box-shadow: 0 14px 34px rgba(0,0,0,.5); color: #eaf2ff; font-size: 14px; line-height: 1.45; }
+#tutCard .tn { font-size: 11px; font-weight: 900; letter-spacing: .12em; color: #8fb5ec; }
+#tutCard h4 { margin: 2px 0 4px; font-size: 18px; }
+#tutCard .tb { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
+#tutCard .tb button { padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,.1); font-weight: 800; font-size: 13px; }
+#tutCard .bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); margin-top: 8px; overflow: hidden; }
+#tutCard .bar i { display: block; height: 100%; background: #ffd34d; transition: width .3s; }
+#tutCard.ok { border-color: #49d17d; }
+#tutCard.ok h4::after { content: '  ✓'; color: #49d17d; }
+kbd { display: inline-block; min-width: 1.5em; padding: 0 5px; border-radius: 5px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); border-bottom-width: 2px; font: 800 12px/1.5 system-ui, sans-serif; text-align: center; color: #fff; }
 .foff { display: none !important; }
 #fbar { position: fixed; z-index: 40; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(20,15,12,.92); border: 1px solid #5a4636; box-shadow: 0 8px 22px rgba(0,0,0,.45); font-size: 13px; font-weight: 800; color: #f3e6cf; }
 #fbar button { padding: 6px 9px; border-radius: 10px; background: rgba(255,255,255,.06); white-space: nowrap; }
@@ -345,6 +355,7 @@ html.falt, html.falt * { cursor: move !important; }
       <div class="pvp" id="pvpCues"></div>
       <button class="big" id="pvpGo">Play on this device</button>
       <button class="rowbtn" id="custBtn">Customize table, balls &amp; cue<i>›</i></button>
+      <button class="rowbtn" id="tutBtn">🎓 Tutorial: learn the controls<i>›</i></button>
       <button class="rowbtn" id="rulesBtn">How to play<i>›</i></button>
       <div class="rec" id="recLine"></div>
     </div>
@@ -2534,6 +2545,7 @@ function shoot(power) {
   setTimeout(() => { strikeAnim = null; strike(G.balls, ang, sp, SPIN); G.shots++; }, 90);
 }
 function afterShot() {
+  if (G.mode === 'tut') return tutAfterShot();
   const ev = G.ev, me = G.players[G.turn], oi = 1 - G.turn, opp = G.players[oi];
   const j = judge(G, G.before, ev);
   if (!me.bot) {   // ticket stats for the end-of-game card
@@ -2635,7 +2647,7 @@ function runBot() {
 
 // ---- shot timer: a ring round the shooter's avatar; run out and it's a foul ----
 function tickTimer() {
-  if (!G || !SV.timer || G.over || G.phase !== 'aim' || curBot()) return;
+  if (!G || !SV.timer || G.over || G.phase !== 'aim' || curBot() || G.mode === 'tut') return;
   const now = performance.now();
   if (document.querySelector('.ov')) { G.clock = now - G.clockUsed; return; }   // paused while a menu is open
   G.clockUsed = now - G.clock;
@@ -2664,6 +2676,7 @@ function loop(t) {
     if (!moving(G.balls) && G.ev) { acc = 0; G.phase = 'judging'; setTimeout(afterShot, 250 / FF()); }
   } else acc = 0;
   kbStep(dt);
+  if (TUT) tutTick();
   if (VIEW.cueLock) cueLockStep(dt);
   if (VIEW.iso && VIEW.area && VIEW.area.base != null) {   // ease the camera toward where it's been turned
     const want = VIEW.area.base + (SV.yawOff || 0), dif = want - VIEW.yaw;
@@ -2941,6 +2954,7 @@ function drawSpinMini() {
   x.fillStyle = '#d4262e'; x.beginPath(); x.arc(r + SPIN.x * r * 0.7, r - SPIN.y * r * 0.7, r * 0.17, 0, 7); x.fill();
 }
 $('spinBtn').onclick = () => {
+  if (TUT) TUT.s.spinOpened = true;
   if (!G || G.phase !== 'aim' || curBot() || anyOv()) return;
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="card"><h3>Spin</h3><p>Tap where the cue hits the cue ball.<br>Top = follow through · bottom = screw back · sides = english off the cushions.</p><div class="spinpick"><canvas width="400" height="400"></canvas></div><div class="btns"><button class="btn alt" data-a="reset">Center</button><button class="btn" data-a="ok">Done</button></div></div>`;
@@ -2996,7 +3010,7 @@ function showScreen(k) {
   document.body.classList.toggle('ingame', k === 'game');
   $('title').textContent = '8 Ball';
   $('back').textContent = k === 'game' ? '‹ Menu' : '‹ Arcade';
-  if (k === 'menu') { renderMenu(); document.querySelectorAll('.ov').forEach(o => o.remove()); }
+  if (k === 'menu') { renderMenu(); document.querySelectorAll('.ov').forEach(o => o.remove()); if (TUT) tutEnd(); }
   if (FLOAT) floatScreen(k);
 }
 $('miniMenu').onclick = () => menuToggle();
@@ -3477,6 +3491,87 @@ function g3Render() {
   G3.rk = rk;
   G3.r.render(G3.scene, cam);
 }
+
+// =====================================================================
+// TUTORIAL: a practice table and one step at a time. Each step shows the mouse way and the keyboard way,
+// and moves on by itself once you've done it
+// =====================================================================
+let TUT = null;
+const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const TUT_STEPS = [
+  { t: 'Aim', h: 'Drag on the table to turn your cue.<br>Keyboard: <kbd>A</kbd> / <kbd>D</kbd> (hold <kbd>Shift</kbd> for tiny turns).', done: s => Math.abs(angDiff(AIM, s.a0)) > 0.3 },
+  { t: 'Shoot', h: 'Pull the power bar down and let go. Further = harder.<br>Keyboard: <kbd>W</kbd> / <kbd>S</kbd> sets the power, <kbd>Space</kbd> shoots. Or hold <kbd>Space</kbd> and let go.', done: s => s.shots > 0 },
+  { t: 'Move round the table', iso: 1, h: 'Right-drag (or <kbd>Ctrl</kbd> + drag) to spin and tilt the table.<br>Keyboard: the arrow keys. <kbd>Shift</kbd> + arrows slides the view.', done: s => Math.abs((SV.yawOff || 0) - s.y0) + Math.abs(curPitch() - s.p0) > 0.5 },
+  { t: 'Zoom', h: '<kbd>Ctrl</kbd> + scroll, pinch on a trackpad, or the − / + buttons.<br>Keyboard: <kbd>+</kbd> / <kbd>−</kbd>.', done: s => (SV.zoom || 1) !== s.z0 },
+  { t: 'Cue view', iso: 1, h: 'Press <kbd>C</kbd> (or 🎯) to look right down your shot. Press it again to come back.<br><kbd>Alt</kbd> + <kbd>C</kbd> locks the camera behind the cue.', done: s => !!VIEW.cueOn },
+  { t: 'Spin', h: 'Tap the little ball in the corner to hit the cue ball high (it follows through), low (it comes back) or on the side.', done: s => s.spinOpened || SPIN.x || SPIN.y },
+  { t: 'Ball in hand', h: 'After a foul you can put the cue ball anywhere.<br>Drag it, or move it with <kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd>.', setup: () => { G.ballInHand = true; renderHud(); }, done: s => Math.hypot(G.balls[0].x - s.c0[0], G.balls[0].y - s.c0[1]) > 0.08 },
+  { t: 'Sink a ball', h: 'Put it all together and sink any ball to finish. Tip: <kbd>F</kbd> fast-forwards rolling balls, <kbd>Esc</kbd> opens the menu.', done: s => s.pots > 0 },
+];
+function tutOffer() {
+  if (anyOv() || !$('game').hidden) return;
+  SV.tutSeen = true; save();
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="card"><h3>New to 8 Ball? 🎱</h3><p>Take the 1-minute tutorial: a practice table that shows you how to aim, shoot and move the camera, with the mouse or just the keyboard.</p><div class="btns"><button class="btn alt" data-t="no">No thanks</button><button class="btn" data-t="go">Start tutorial</button></div></div>`;
+  ov.onclick = e => { const b = e.target.closest('[data-t]'); if (!b && e.target !== ov) return; ov.remove(); if (b && b.dataset.t === 'go') startTutorial(); };
+  document.body.append(ov);
+}
+function startTutorial() {
+  document.querySelectorAll('.ov').forEach(o => o.remove());
+  newGame([{ name: 'You', col: '#e9b949', cue: TRY_CUE || SV.cue }, { name: 'You', col: '#e9b949', cue: TRY_CUE || SV.cue }], 0, 'tut');
+  tutRack();
+  G.isBreak = false; G.ballInHand = false; startTurn();
+  TUT = { i: -1, s: null, okT: 0 };
+  let card = $('tutCard'); if (!card) { card = document.createElement('div'); card.id = 'tutCard'; document.body.append(card); }
+  card.onclick = e => { const b = e.target.closest('[data-tu]'); if (!b) return; if (b.dataset.tu === 'skip') tutNext(); else if (b.dataset.tu === 'end') { tutEnd(); showScreen('menu'); } else if (b.dataset.tu === 'bot') { tutEnd(); document.querySelector('[data-b=chalky]').click(); } else if (b.dataset.tu === 'menu') { tutEnd(); showScreen('menu'); } };
+  tutNext();
+}
+// a few easy balls near the pockets
+function tutRack() {
+  const spots = { 1: [L - 0.32, 0.22], 9: [L / 2 + 0.06, 0.16], 3: [L - 0.4, W - 0.3], 12: [0.5, W - 0.2] };
+  for (const b of G.balls) { if (b.n === 0) { b.on = true; b.x = HEAD.x; b.y = HEAD.y; } else if (spots[b.n]) { b.on = true; [b.x, b.y] = spots[b.n]; } else b.on = false; b.vx = b.vy = 0; b.dirty = true; }
+}
+function tutNext() {
+  if (!TUT) return;
+  TUT.i++; TUT.okT = 0;
+  while (TUT.i < TUT_STEPS.length && TUT_STEPS[TUT.i].iso && !VIEW.iso) TUT.i++;   // camera steps need the 3D camera
+  if (TUT.i >= TUT_STEPS.length) return tutFinish();
+  const st = TUT_STEPS[TUT.i], c = G.balls[0];
+  TUT.s = { a0: AIM, y0: SV.yawOff || 0, p0: curPitch(), z0: SV.zoom || 1, shots: 0, pots: 0, c0: [c.x, c.y], spinOpened: false };
+  if (st.setup) st.setup();
+  tutDraw();
+}
+function tutDraw() {
+  const st = TUT_STEPS[TUT.i], card = $('tutCard'); if (!card) return;
+  card.className = TUT.okT ? 'ok' : '';
+  card.innerHTML = `<div class="tn">TUTORIAL · STEP ${TUT.i + 1} OF ${TUT_STEPS.length}</div><h4>${st.t}</h4><div>${st.h}</div>
+    <div class="bar"><i style="width:${Math.round(TUT.i / TUT_STEPS.length * 100)}%"></i></div>
+    <div class="tb"><button data-tu="end">End tutorial</button><button data-tu="skip">Skip step ›</button></div>`;
+}
+function tutTick() {
+  if (!TUT || TUT.i < 0 || TUT.i >= TUT_STEPS.length || !G || G.mode !== 'tut') return;
+  if (TUT.okT) { if (performance.now() - TUT.okT > 900) tutNext(); return; }
+  if (TUT_STEPS[TUT.i].done(TUT.s)) { TUT.okT = performance.now(); tutDraw(); sound('pot'); }
+}
+function tutAfterShot() {
+  const ev = G.ev, potted = ev.potted.filter(n => n);
+  if (TUT && TUT.s) { TUT.s.shots++; TUT.s.pots += potted.length; }
+  if (potted.length) toast(potted.length > 1 ? `${potted.length} balls in! 🎉` : 'In! 🎉', 'good');
+  if (!G.balls[0].on) toast('Scratch: the cue ball went in. It comes back on the table.', '');
+  if (!G.balls.some(b => b.n && b.on)) tutRack();
+  G.turn = 0; G.ballInHand = false; G.isBreak = false; G.phase = 'aim';
+  renderHud(); startTurn();
+}
+function tutFinish() {
+  const card = $('tutCard'); if (!card) return;
+  const first = !SV.tutDone; if (first) { SV.tutDone = true; save(); if (AR) AR.addTickets(25); }
+  card.className = 'ok';
+  card.innerHTML = `<div class="tn">TUTORIAL · DONE</div><h4>You're ready! 🎉</h4><div>${first ? 'Here are <b>+25 🎟 tickets</b> for finishing. ' : ''}Play a bot, or go back to the menu to play a friend.</div>
+    <div class="bar"><i style="width:100%"></i></div><div class="tb"><button data-tu="menu">Menu</button><button data-tu="bot" style="background:#ffd34d;color:#2a1a00">Play a bot ›</button></div>`;
+  TUT.i = TUT_STEPS.length;
+}
+function tutEnd() { TUT = null; const c = $('tutCard'); if (c) c.remove(); }
+$('tutBtn').onclick = () => startTutorial();
 // =====================================================================
 // FLOATING MODE + carrying a game between windows
 // =====================================================================
@@ -3686,7 +3781,7 @@ drawIcon($('heroBall'), 8);
 document.fonts && document.fonts.ready.then(() => { drawIcon($('heroBall'), 8); renderMenu(); });
 renderMenu();
 if (FLOAT) floatInit();
-if (!tryResume()) showScreen('menu');
+if (!tryResume()) { showScreen('menu'); if (!SV.tutSeen && !/[?&]join=/.test(location.search)) setTimeout(tutOffer, 400); }
 // re-measure whenever the table area changes size (window resize, HUD filling in, phone rotation)
 new ResizeObserver(() => { if (!$('game').hidden) { layout(); drawPower(); } }).observe($('stage'));
 requestAnimationFrame(loop);
