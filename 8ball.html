@@ -3223,6 +3223,7 @@ function openPause() {
     <button class="rowbtn" data-p="cust">Customize<i>›</i></button>
     <button class="rowbtn" data-p="rules">How to play<i>›</i></button>
     ${!FLOAT && window.pocketDesktop && pocketDesktop.openFloat ? `<button class="rowbtn" data-p="float">🪟 Float on your desktop<i>›</i></button>` : ''}
+    ${FLOAT && FS.off.bar ? `<button class="rowbtn" data-p="fbar">Show toolbar (T)<i>›</i></button>` : ''}
     ${window.pocketDesktop && pocketDesktop.hideKeyGet ? `<button class="rowbtn" data-p="hidekey" title="Hides Arcade instantly, even while another game has focus. Click to pick a different key.">🙈 Hide key: <b class="hkl">…</b><i>›</i></button>` : ''}
     <div class="pgrid" style="grid-template-columns:1fr 1fr"><button class="btn alt" data-p="menu">8 Ball menu</button><a class="btn alt" href="./" style="text-align:center;text-decoration:none">Arcade</a></div></div>`;
   const close = () => { ov.remove(); PAUSED = false; };
@@ -3242,6 +3243,7 @@ function openPause() {
     else if (k === 'rules') { close(); $('rulesBtn').click(); }
     else if (k === 'float') { close(); pocketDesktop.openFloat(); }
     else if (k === 'hidekey') hideKeyNext(a);
+    else if (k === 'fbar') { close(); fbarToggle(true); }
   };
   document.body.append(ov);
   const hk = ov.querySelector('[data-p=hidekey]'); if (hk) pocketDesktop.hideKeyGet().then(r => hideKeyShow(hk, r)).catch(() => hk.remove());
@@ -3847,7 +3849,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 122;
+const BUILD = 123;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -4128,6 +4130,13 @@ function floatApply() {
   placeBar();
   for (const [k, p] of Object.entries(FS.pos)) { const el = fel(k); if (el && k !== 'bar' && k !== 'menu') place(el, clamp(p.x, 40 - el.offsetWidth, vw - 40), clamp(p.y, 0, vh - 30)); }
   for (const [k] of FPIECES) { const el = fel(k); if (el) el.classList.toggle('foff', !!FS.off[k]); }
+  fbarShow();
+}
+// the toolbar (☰ · 👁 Pieces · 📌 On top · ✕) can be hidden on its own; T (or ☰ / Esc → Show toolbar) brings it back
+function fbarShow() { const bar = $('fbar'); if (!bar) return; bar.classList.toggle('foff', !!FS.off.bar); if (FS.off.bar) $('fpanel').hidden = true; }
+function fbarToggle(on) {
+  if (on == null) on = !!FS.off.bar; if (on) delete FS.off.bar; else FS.off.bar = 1; fsave(); fbarShow(); if (on) placeBar();
+  toast(on ? 'Toolbar back' : 'Toolbar hidden · press T (or Esc → Show toolbar) to bring it back', '');
 }
 function placeBar() {
   const bar = $('fbar'), vw = innerWidth, vh = innerHeight, p = FS.pos.bar;
@@ -4200,6 +4209,7 @@ function startMove(k, e, resize) {
 }
 function renderFPanel() {
   $('fpanel').innerHTML = `<b>SHOW</b>${FPIECES.map(([k, n]) => `<label><input type="checkbox" data-p="${k}" ${FS.off[k] ? '' : 'checked'}> ${n}</label>`).join('')}
+    <label><input type="checkbox" data-bar checked> This toolbar <i style="opacity:.6;font-style:normal">(T brings it back)</i></label>
     <hr><label><input type="checkbox" data-v ${SV.view === 'iso' ? 'checked' : ''}> 3D table</label>
     ${SV.view === 'iso' ? '<small style="margin-top:2px">Right-drag or Ctrl + drag to spin and tilt it, Ctrl + Shift + drag (or Shift + arrows) to slide the view, Ctrl + scroll to zoom. Alt + drag moves the table or a control on your screen. C or 🎯 looks along your shot, Alt + C locks it there.</small>' : ''}
     <button data-r>Reset positions</button>
@@ -4219,7 +4229,9 @@ function floatInit() {
   bar.innerHTML = '<i class="fgrip" title="Drag to move the toolbar">⠿</i><button data-f="menu" title="Menu (Esc)">☰</button><button data-f="pieces" title="Show or hide pieces">👁 Pieces</button><button data-f="layer"></button><button data-f="exit" title="Back to the Arcade window">✕</button>';
   const pn = document.createElement('div'); pn.id = 'fpanel'; pn.hidden = true;
   document.body.append(bar, pn);
+  fbarShow();
   floatLayerBtn();
+  addEventListener('keydown', e => { if ((e.key === 't' || e.key === 'T') && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); fbarToggle(); } });
   if (window.pocketDesktop && pocketDesktop.floatLayer) pocketDesktop.floatLayer(FS.layer);
   bar.querySelector('.fgrip').addEventListener('pointerdown', e => startMove('bar', e));
   const mg = document.createElement('div'); mg.className = 'fmgrip'; mg.title = 'Drag to move'; mg.innerHTML = '<i>⠿</i>8 BALL<i>⠿</i>';
@@ -4251,6 +4263,7 @@ function floatInit() {
   pn.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset.p) { if (t.checked) delete FS.off[t.dataset.p]; else FS.off[t.dataset.p] = 1; fsave(); if (G && !$('game').hidden) layout(); renderFPanel(); }
+    else if (t.hasAttribute('data-bar')) { if (!t.checked) fbarToggle(false); }
     else if (t.hasAttribute('data-v')) { SV.view = t.checked ? 'iso' : 'top'; save(); VIEW.yaw = null; if (G && !$('game').hidden) layout(); renderFPanel(); }
   });
   pn.addEventListener('click', e => { if (e.target.closest('[data-r]')) { FS.pos = {}; delete FS.tbl; delete FS.card; fsave(); if (G && !$('game').hidden) layout(); else { placeMenu(); placeBar(); } } });
