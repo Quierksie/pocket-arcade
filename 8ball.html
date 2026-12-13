@@ -376,6 +376,11 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 5px; border-radius: 5p
 .inv .wait i { display: inline-block; animation: blink 1.2s infinite; font-style: normal; }
 @keyframes blink { 50% { opacity: .2; } }
 .foff { display: none !important; }
+body.ingame.hide-top header, body.hide-hud #game .hud, body.hide-power #power, body.hide-spin #spinBtn, body.hide-fine #fine, body.hide-zoom #zoomBox, body.hide-cam #camRot, body.hide-msg #toast { display: none !important; }
+.hidegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.hidegrid button { font: 700 13px/1.2 system-ui, sans-serif; padding: 9px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.12); color: #fff; cursor: pointer; text-align: left; }
+.hidegrid button.off { background: rgba(0,0,0,.25); color: rgba(255,255,255,.45); text-decoration: line-through; }
+.hidegrid button::before { content: '✓ '; } .hidegrid button.off::before { content: '✕ '; }
 #fbar { position: fixed; z-index: 40; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(20,15,12,.92); border: 1px solid #5a4636; box-shadow: 0 8px 22px rgba(0,0,0,.45); font-size: 13px; font-weight: 800; color: #f3e6cf; }
 #fbar button { padding: 6px 9px; border-radius: 10px; background: rgba(255,255,255,.06); white-space: nowrap; }
 #fbar button:hover { background: rgba(255,255,255,.15); }
@@ -1014,7 +1019,7 @@ function layout() {
   if (cv.width !== cw || cv.height !== chh) { cv.width = cw; cv.height = chh; }
   const [pdh, pdf, pdy] = tpad(), TL = L + 2 * BORDER + pdh + pdf, TW = W + 2 * BORDER + 2 * pdy;
   // upright or sideways: whichever makes the table bigger (small windows usually want upright)
-  const mini = document.body.classList.contains('mini'), col = mini ? 40 : 60, gap = mini ? 4 : 10;
+  const colsOff = ['power', 'spin', 'fine', 'zoom'].every(pieceOff), mini = document.body.classList.contains('mini'), col = colsOff ? 0 : mini ? 40 : 60, gap = mini ? 4 : 10;
   const fitP = Math.min((st.width - col - gap * 2) / TW, (st.height - 12) / TL), fitL = Math.min((st.width - col * 2 - gap * 4) / TL, (st.height - 12) / TW);
   const port = fitP > fitL * 1.02;
   VIEW.port = port;
@@ -2875,7 +2880,7 @@ cv.addEventListener('pointerdown', e => {
     if (drag && drag.kind === 'aim') AIM = drag.a0;   // the first finger was aiming: undo that, it's a gesture
     drag = null;
     try { cv.setPointerCapture(e.pointerId); } catch (err) { }
-    gest = { ...gInfo(gPts()), z: SV.zoom || 1 };
+    gest = { ...gInfo(gPts()), z: SV.zoom || 1, t0: performance.now(), mv: 0 };
   }
 }, true);
 cv.addEventListener('pointermove', e => {
@@ -2888,9 +2893,9 @@ cv.addEventListener('pointermove', e => {
   if (VIEW.iso) { turnCam(dx * 0.009 - tw); SV.pitch = clamp(curPitch() + dy * 0.007, PITCH_MIN, Math.PI / 2); }
   else { const pn = VIEW.pan || { x: 0, y: 0 }; VIEW.pan = { x: pn.x + dx, y: pn.y + dy }; }
   camera(); tableCanvas = null;
-  Object.assign(gest, g);
+  gest.mv += Math.hypot(dx, dy) + Math.abs(g.d - gest.d); Object.assign(gest, g);
 }, true);
-const gEnd = e => { if (e.pointerType !== 'touch') return; TP.delete(e.pointerId); if (gest) { e.stopImmediatePropagation(); if (TP.size < 2) { gest = null; drag = null; save(); } } };
+const gEnd = e => { if (e.pointerType !== 'touch') return; TP.delete(e.pointerId); if (gest) { e.stopImmediatePropagation(); if (TP.size < 2) { const tap = performance.now() - gest.t0 < 300 && gest.mv < 14; gest = null; drag = null; save(); if (tap) menuToggle(); } } };
 cv.addEventListener('pointerup', gEnd, true); cv.addEventListener('pointercancel', gEnd, true);
 cv.addEventListener('pointerdown', e => {
   if (gest) return;
@@ -2906,6 +2911,7 @@ cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch (err) { }
   if (needCall(G)) { let bp = -1, bd = 0.11 * K; POCKETS.forEach((P, p) => { const dd = Math.hypot(tx - P.x, ty - P.y); if (dd < bd) { bd = dd; bp = p; } }); if (bp >= 0) { G.call8 = bp; sound('ball', 0.6); return; } }
   if (G.ballInHand && Math.hypot(tx - c.x, ty - c.y) < R * 2.6) { drag = { kind: 'place', id: e.pointerId }; return; }
+  if (pieceOff('power') && Math.hypot(tx - c.x, ty - c.y) < R * 2.6) { drag = { kind: 'pull', id: e.pointerId, sx, sy, moved: false }; return; }
   // click or drag on the table: the cue points where you press (mouse and touch work the same)
   // drag rotates the cue around the cue ball (farther out = finer), a tap aims straight at the spot
   drag = { kind: 'aim', id: e.pointerId, sx, sy, moved: false, a0: AIM, f0: Math.atan2(ty - c.y, tx - c.x), tx, ty, touch: e.pointerType !== 'mouse', lx: sx, ly: sy };
@@ -3229,6 +3235,17 @@ function closeTopOv() {
   if (top.classList.contains('pmenu')) { top.remove(); PAUSED = false; } else if (!G || !G.over) top.remove();
   return true;
 }
+// ---- everything that isn't the table can be hidden (Settings → On screen); Esc or a two-finger tap still opens the menu ----
+const PIECES = [['top', 'Top bar'], ['hud', 'Player cards'], ['power', 'Power bar'], ['spin', 'Spin'], ['fine', 'Fine aim wheel'], ['zoom', 'Zoom & ⏩'], ['cam', 'Camera buttons'], ['msg', 'Messages']];
+const pieceOff = k => FLOAT ? !!(FS.off || {})[k] : !!(SV.hide || {})[k];
+function applyHide() { if (FLOAT) return; for (const [k] of PIECES) document.body.classList.toggle('hide-' + k, !!(SV.hide || {})[k]); }
+function setPiece(k, off) {
+  if (FLOAT) { if (off) FS.off[k] = 1; else delete FS.off[k]; fsave(); if (G && !$('game').hidden) layout(); floatApply(); return; }
+  SV.hide = SV.hide || {}; if (off) SV.hide[k] = 1; else delete SV.hide[k]; save(); applyHide(); if (G && !$('game').hidden) layout();
+}
+const anyHidden = () => PIECES.some(([k]) => pieceOff(k)) || (FLOAT && FS.off.bar);
+function hideGrid() { return `<div class="hidegrid">${PIECES.filter(([k]) => !FLOAT || k !== 'top').map(([k, n]) => `<button data-hide="${k}" class="${pieceOff(k) ? 'off' : ''}">${n}</button>`).join('')}</div>
+  <p style="font-size:12.5px;opacity:.7;margin:6px 0 0">Tap to hide or show. ${TOUCH ? 'Tap the table with two fingers' : 'Press Esc'} to open the menu any time.${pieceOff('power') ? (TOUCH ? ' Power bar hidden: press on the cue ball, pull back and let go to shoot.' : ' Power bar hidden: press on the cue ball and pull back to shoot, or use W/S and Space.') : ''}</p>`; }
 function menuToggle() { if (closeTopOv()) return; if (G && !$('game').hidden) openPause(); else $('setBtn').click(); }
 function openPause() {
   if (!G || anyOv()) return;
@@ -3244,6 +3261,7 @@ function openPause() {
     <button class="rowbtn" data-p="rules">How to play<i>›</i></button>
     ${!FLOAT && window.pocketDesktop && pocketDesktop.openFloat ? `<button class="rowbtn" data-p="float">🪟 Float on your desktop<i>›</i></button>` : ''}
     ${FLOAT && FS.off.bar ? `<button class="rowbtn" data-p="fbar">Show toolbar (T)<i>›</i></button>` : ''}
+    ${anyHidden() ? `<button class="rowbtn" data-p="showall">Show everything again<i>›</i></button>` : ''}
     ${window.pocketDesktop && pocketDesktop.hideKeyGet ? `<button class="rowbtn" data-p="hidekey" title="Hides Arcade instantly, even while another game has focus. Click to pick a different key.">🙈 Hide key: <b class="hkl">…</b><i>›</i></button>` : ''}
     <div class="pgrid" style="grid-template-columns:1fr 1fr"><button class="btn alt" data-p="menu">8 Ball menu</button><a class="btn alt" href="./" style="text-align:center;text-decoration:none">Arcade</a></div></div>`;
   const close = () => { ov.remove(); PAUSED = false; };
@@ -3264,6 +3282,7 @@ function openPause() {
     else if (k === 'float') { close(); pocketDesktop.openFloat(); }
     else if (k === 'hidekey') hideKeyNext(a);
     else if (k === 'fbar') { close(); fbarToggle(true); }
+    else if (k === 'showall') { close(); for (const [pk] of PIECES) if (pieceOff(pk)) setPiece(pk, false); if (FLOAT && FS.off.bar) fbarToggle(true); }
   };
   document.body.append(ov);
   const hk = ov.querySelector('[data-p=hidekey]'); if (hk) pocketDesktop.hideKeyGet().then(r => hideKeyShow(hk, r)).catch(() => hk.remove());
@@ -3340,6 +3359,7 @@ $('setBtn').onclick = () => {
       <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Flat</button><button data-cam="iso" class="${SV.view === 'iso' ? 'on' : ''}">3D</button></div>${SV.view === 'iso' ? '<p style="font-size:12.5px;margin:6px 0 0;text-align:left">Right-drag or Ctrl + drag to spin and tilt · Ctrl + Shift + drag to slide the view · Ctrl + scroll to zoom · C or 🎯 for cue view, Alt + C to lock it · No mouse? Arrow keys move the camera, A/D aim, W/S power, Space shoots</p>' : ''}
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide !== 'off' ? 'on' : ''}">Short</button><button data-g="off" class="${SV.guide === 'off' ? 'on' : ''}">Off</button></div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
+      <div class="lbl">On screen</div>${hideGrid()}
       <div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="ok">Done</button></div></div>`;
   };
   ov.onclick = e => {
@@ -3347,6 +3367,7 @@ $('setBtn').onclick = () => {
     if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); return; }
     if (!t) return;
     if (t.dataset.a === 'cust') { ov.remove(); openCustomize(); return; }
+    if (t.dataset.hide) { setPiece(t.dataset.hide, !pieceOff(t.dataset.hide)); draw(); return; }
     if (t.dataset.g) SV.guide = t.dataset.g;
     if (t.dataset.cam) { SV.view = t.dataset.cam === 'iso' ? 'iso' : 'top'; VIEW.yaw = null; if (G) layout(); }
     if (t.dataset.tm != null) { SV.timer = +t.dataset.tm; if (G) { G.clock = performance.now(); G.clockUsed = 0; renderHud(); } }
@@ -3908,7 +3929,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 127;
+const BUILD = 128;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -4360,8 +4381,8 @@ function tryResume() {
   showScreen('game'); renderHud(); requestAnimationFrame(() => { layout(); drawSpinMini(); startTurn(); });
   return true;
 }
-const FPIECES = [['hud', 'Player cards'], ['power', 'Power / strike'], ['spin', 'Spin'], ['fine', 'Fine aim wheel'], ['zoom', 'Zoom & fast-forward'], ['cam', 'Turn camera (3D)']];
-const fel = k => ({ menu: $('menu'), hud: $('game').querySelector('.hud'), power: $('power'), spin: $('spinBtn'), fine: $('fine'), zoom: $('zoomBox'), cam: $('camRot'), bar: $('fbar') })[k];
+const FPIECES = [['hud', 'Player cards'], ['power', 'Power / strike'], ['spin', 'Spin'], ['fine', 'Fine aim wheel'], ['zoom', 'Zoom & fast-forward'], ['cam', 'Turn camera (3D)'], ['msg', 'Messages']];
+const fel = k => ({ msg: $('toast'), menu: $('menu'), hud: $('game').querySelector('.hud'), power: $('power'), spin: $('spinBtn'), fine: $('fine'), zoom: $('zoomBox'), cam: $('camRot'), bar: $('fbar') })[k];
 let fHit = null, fDown = 0;
 // where the table goes (its box also holds the controls that haven't been moved on their own)
 function floatBox() {
@@ -4552,6 +4573,7 @@ drawIcon($('heroBall'), 8);
 document.fonts && document.fonts.ready.then(() => { drawIcon($('heroBall'), 8); renderMenu(); });
 renderMenu();
 if (FLOAT) floatInit();
+applyHide();
 setTimeout(() => { onInviteWatch(); if (SV.fr8) fr8Boot().catch(() => { }); }, 800);
 if (!tryResume()) {
   showScreen('menu');
