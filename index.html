@@ -1937,7 +1937,7 @@ async function initAccounts() {
     firebase.initializeApp(FB_CONFIG);
     fbAuth = firebase.auth(); fbDb = firebase.firestore();
     renderAcct(); updateBackupBanner();
-    fbAuth.onAuthStateChanged(onAuth);
+    fbAuth.onAuthStateChanged(u => onAuth(u && u.isAnonymous ? null : u));   // a guest sign-in (8 Ball online) isn't an account
   } catch (e) { fbAuth = null; renderAcct(); }
 }
 function onAuth(user) {

@@ -348,6 +348,24 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 5px; border-radius: 5p
 .pals button { flex: 1 1 160px; font: 700 15px/1.2 system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); border-radius: 14px; padding: 11px 12px; cursor: pointer; text-align: left; }
 .pals button:hover { background: rgba(255,255,255,.17); }
 .pals button small { display: block; font-weight: 500; opacity: .65; font-size: 12px; margin-top: 2px; }
+#fr8Btn small { font-weight: 600; opacity: .7; margin-left: 6px; }
+#fr8Btn.hasnew small { color: #ffd34d; opacity: 1; }
+.card.fr8 { max-width: 440px; }
+.fr8 .frcode { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,.22); border-radius: 12px; padding: 8px 10px; margin: 4px 0 8px; font-size: 14px; }
+.fr8 .frcode b { font: 900 18px/1 system-ui, sans-serif; letter-spacing: .14em; flex: 1; }
+.fr8 .frcode button, .fr8 .frow button { font: 700 13px/1 system-ui, sans-serif; padding: 8px 11px; border-radius: 10px; border: 0; cursor: pointer; background: rgba(255,255,255,.14); color: #fff; }
+.fr8 .frow button.go { background: #ffd34d; color: #1d1404; }
+.fr8 form { display: flex; gap: 6px; margin-bottom: 10px; }
+.fr8 form input { flex: 1; min-width: 0; font: 800 15px/1 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.25); color: inherit; }
+.fr8 form input::placeholder { letter-spacing: 0; text-transform: none; font-weight: 500; }
+.fr8 h4 { margin: 10px 0 4px; font-size: 12px; letter-spacing: .1em; opacity: .7; }
+.fr8 .frlist { max-height: 46vh; overflow: auto; }
+.fr8 .frow { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.fr8 .frow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.fr8 .frow .nm small { display: block; font-weight: 500; opacity: .6; font-size: 12px; }
+.fr8 .dot { width: 9px; height: 9px; border-radius: 50%; background: #5d6470; flex: none; }
+.fr8 .dot.on { background: #5fd35f; box-shadow: 0 0 6px #5fd35f; }
+.fr8 .empty { opacity: .65; font-size: 14px; padding: 6px 2px; }
 .card.inv .sent { background: rgba(127,181,60,.18); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
 #onCode { text-align: center; font: 900 22px/1 system-ui, sans-serif; letter-spacing: .18em; border-radius: 16px; border: 2px dashed rgba(255,255,255,.3); background: rgba(0,0,0,.25); color: #fff; padding: 0 6px; min-width: 0; }
 #onCode:focus { outline: none; border-color: #ffd34d; border-style: solid; }
@@ -390,6 +408,7 @@ html.falt, html.falt * { cursor: move !important; }
       <h2>Play online</h2>
       <div class="onl"><button class="big" id="onHost">🌐 Play a friend online</button><input id="onCode" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="Code" aria-label="Join with a 4-digit code"></div>
       <div class="pals" id="onPals"></div>
+      <button class="rowbtn" id="fr8Btn">👥 Friends <small id="fr8Sub"></small><i>›</i></button>
       <h2>Play with a friend here</h2>
       <div class="pvp"><input id="p1" maxlength="14" placeholder="Player 1" aria-label="Player 1 name"><input id="p2" maxlength="14" placeholder="Player 2" aria-label="Player 2 name"></div>
       <div class="pvp" id="pvpCues"></div>
@@ -3849,7 +3868,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 124;
+const BUILD = 125;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -3896,7 +3915,7 @@ async function onHost(to) {
   onCard('<h3>Online game</h3><p class="wait">Setting up<i>…</i></p>', (e, ov) => { if (e.target.closest('[data-o=cancel]')) { onCardClose(); onDetach(); } });
   try {
     await onReady();
-    const me = { uid: ON.uid, name: myOnlineName(), look: myLook(), cue: TRY_CUE || SV.cue }, breaker = Math.random() < .5 ? 0 : 1;
+    const me = { uid: ON.uid, name: myOnlineName(), look: myLook(), acct: !!acct8(), cue: TRY_CUE || SV.cue }, breaker = Math.random() < .5 ? 0 : 1;
     let code = null;
     for (let t = 0; t < 12 && !code; t++) {
       const c = String(1000 + Math.floor(Math.random() * 9000)), ref = onRef(c);
@@ -3920,7 +3939,7 @@ async function onQr(text) {
 }
 async function onInvite(code, to) {
   const link = joinLink(code);
-  onCard(`<h3>${to ? 'Play ' + esc(to.name) + ' again' : 'Play a friend online'}</h3>${to ? `<p class="sent">📨 Invite sent. If ${esc(to.name)} has 8 Ball open, a pop-up asks them to join. If not, send them the link.</p>` : '<p>Your friend scans this, opens the link, or types the number into 8 Ball.</p>'}<div class="qr" id="onQrBox"></div><div class="code">${code}</div>
+  onCard(`<h3>${to ? 'Play ' + esc(to.name) : 'Play a friend online'}</h3>${to ? `<p class="sent">📨 Invite sent. If ${esc(to.name)} has 8 Ball open, a pop-up asks them to join. If not, send them the link.</p>` : '<p>Your friend scans this, opens the link, or types the number into 8 Ball.</p>'}<div class="qr" id="onQrBox"></div><div class="code">${code}</div>
     <div class="btns"><button class="btn alt" data-o="copy">Copy link</button><button class="btn" data-o="share">Share…</button></div>
     <p class="wait">Waiting for your friend<i>…</i></p><div class="btns" style="grid-template-columns:1fr"><button class="btn alt" data-o="cancel">Cancel</button></div>`, async (e) => {
     const b = e.target.closest('[data-o]'); if (!b) return;
@@ -3936,7 +3955,7 @@ async function onJoin(code) {
   onCard(`<h3>Joining game ${esc(code)}</h3><p class="wait">Connecting<i>…</i></p><div class="btns" style="grid-template-columns:1fr"><button class="btn alt" data-o="cancel">Cancel</button></div>`, e => { if (e.target.closest('[data-o=cancel]')) { onCardClose(); onDetach(); } });
   try {
     await onReady();
-    const ref = onRef(code), me = { uid: ON.uid, name: myOnlineName(), look: myLook(), cue: TRY_CUE || SV.cue };
+    const ref = onRef(code), me = { uid: ON.uid, name: myOnlineName(), look: myLook(), acct: !!acct8(), cue: TRY_CUE || SV.cue };
     await ON.db.runTransaction(async tx => {
       const sn = await tx.get(ref); if (!sn.exists) throw { code: 'nogame' };
       const d = sn.data();
@@ -3964,7 +3983,7 @@ function onBuild(d) {
   AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = []; ON.tgt = null;
   try { sessionStorage.setItem('pool.online', d.code); } catch (e) { }
   if (JSON.stringify(d['look' + me] || null) !== JSON.stringify(myLook())) setTimeout(() => onWrite({ ['look' + me]: myLook() }), 0);
-  const ou = d.uids[1 - me]; if (ou) { SV.onPals = [{ uid: ou, name: (d.p[1 - me] || {}).name || 'Friend', at: Date.now() }, ...(SV.onPals || []).filter(q => q.uid !== ou)].slice(0, 6); save(); onInviteWatch(); }
+  const ou = d.uids[1 - me]; if (ou) { SV.onPals = [{ uid: ou, name: (d.p[1 - me] || {}).name || 'Friend', acct: !!(d.p[1 - me] || {}).acct, at: Date.now() }, ...(SV.onPals || []).filter(q => q.uid !== ou)].slice(0, 6); save(); onInviteWatch(); }
   showScreen('game'); renderHud();
   requestAnimationFrame(() => { layout(); drawSpinMini(); if (st.over) gameOver(st.over.win, st.over.why); else startTurn(); });
   toast(`Online vs ${G.players[1 - me].name} · ${G.turn === me ? 'you break' : G.players[G.turn].name + ' breaks'}`, 'good');
@@ -4053,8 +4072,8 @@ function renderPals() {
 }
 $('onPals').onclick = e => { const b = e.target.closest('[data-pal]'); if (!b) return; const q = (SV.onPals || [])[+b.dataset.pal]; if (q) onHost(q); };
 // invites sent to me: a pop-up while 8 Ball is open
-function onInviteWatch() {
-  if (ON.invUnsub || !(SV.onPals || []).length) return;
+function onInviteWatch(force) {
+  if (ON.invUnsub || (!force && !(SV.onPals || []).length)) return;
   ON.invUnsub = true;
   onReady().then(() => {
     const ref = ON.db.collection('poolInv').doc(ON.uid);
@@ -4067,6 +4086,104 @@ function onInviteWatch() {
     }, () => { ON.invUnsub = null; });
   }).catch(() => { ON.invUnsub = null; });
 }
+// ---- Friends: the same list as Chess (it needs an Arcade account). Invite any friend to 8 Ball with one tap. ----
+const FR8 = { list: [], cards: {}, unsub: null, booted: false, code: '', name: '', open: null };
+const acct8 = () => { try { const u = window.firebase && firebase.apps.length && firebase.auth().currentUser; return u && !u.isAnonymous ? u : null; } catch (e) { return null; } };
+const pair8 = (a, b) => [a, b].sort().join('_');
+const seen8 = c => c && Date.now() - (c.seenMs || 0) < 150000;
+const ago8 = ms => { const x = Math.round((Date.now() - ms) / 1000); return x < 60 ? 'just now' : x < 3600 ? Math.floor(x / 60) + 'm ago' : x < 86400 ? Math.floor(x / 3600) + 'h ago' : Math.floor(x / 86400) + 'd ago'; };
+async function fr8Boot() {
+  if (FR8.booted) return true;
+  await onReady(); const u = acct8(); if (!u) return false;
+  FR8.booted = true; SV.fr8 = 1; save();
+  const ref = ON.db.collection('players').doc(u.uid);
+  let card = null; try { const sn = await ref.get(); card = sn.exists ? sn.data() : null; } catch (e) { }
+  let code = card && card.code, cs = null;
+  try { cs = JSON.parse(localStorage.getItem('pocketArcade.chess.v1') || 'null'); } catch (e) { }
+  if (!code) code = (cs && cs.fcode) || Array.from({ length: 7 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join('');
+  if (cs && cs.fcode !== code) { cs.fcode = code; try { localStorage.setItem('pocketArcade.chess.v1', JSON.stringify(cs)); } catch (e) { } }   // keep Chess on the same code
+  FR8.code = code; FR8.name = (card && card.name) || myOnlineName();
+  const beat = () => { if (!document.hidden) ref.set({ name: FR8.name, code, seenMs: Date.now(), seen: onTs(), in: '8ball' }, { merge: true }).catch(() => { }); };
+  beat(); setInterval(beat, 60000); document.addEventListener('visibilitychange', beat);
+  FR8.unsub = ON.db.collection('friends').where('users', 'array-contains', u.uid).onSnapshot(qs => {
+    FR8.list = qs.docs.map(dd => Object.assign({ id: dd.id }, dd.data())); fr8Cards();
+  }, () => { });
+  onInviteWatch(true);
+  return true;
+}
+async function fr8Cards() {
+  const me = ON.uid;
+  await Promise.all(FR8.list.map(async f => { const o = f.users.find(x => x !== me); try { const sn = await ON.db.collection('players').doc(o).get(); if (sn.exists) FR8.cards[o] = sn.data(); } catch (e) { } }));
+  fr8Badge(); if (FR8.open) FR8.open();
+}
+function fr8Badge() {
+  const me = ON.uid, fr = FR8.list.filter(f => f.status === 'friends'), inc = FR8.list.filter(f => f.status === 'pending' && f.by !== me);
+  const on = fr.filter(f => seen8(FR8.cards[f.users.find(x => x !== me)])).length;
+  $('fr8Sub').textContent = inc.length ? `${inc.length} request${inc.length > 1 ? 's' : ''}` : fr.length ? `${fr.length} · ${on} online` : '';
+  $('fr8Btn').classList.toggle('hasnew', !!inc.length);
+}
+async function openFriends8() {
+  if (anyOv()) return;
+  const ov = document.createElement('div'); ov.className = 'ov'; document.body.append(ov);
+  let note = '', armed = null;
+  const close = () => { FR8.open = null; ov.remove(); };
+  const draw = () => {
+    if (!ov.isConnected) return;
+    const me = ON.uid, nm = (f, o) => (FR8.cards[o] && FR8.cards[o].name) || (f.names && f.names[o]) || 'Player';
+    const rows = { fr: [], inc: [], out: [] };
+    for (const f of FR8.list) { const o = f.users.find(x => x !== me); (f.status === 'friends' ? rows.fr : f.by === me ? rows.out : rows.inc).push([f, o]); }
+    rows.fr.sort((a, b) => (seen8(FR8.cards[b[1]]) - seen8(FR8.cards[a[1]])) || nm(...a).localeCompare(nm(...b)));
+    const known = new Set(FR8.list.flatMap(f => f.users)), recent = (SV.onPals || []).filter(q => q.acct && !known.has(q.uid) && q.uid !== me).slice(0, 4);
+    const st = c => !c ? '' : seen8(c) ? (c.in === '8ball' ? 'online · in 8 Ball' : 'online') : c.seenMs ? 'seen ' + ago8(c.seenMs) : '';
+    ov.innerHTML = `<div class="card fr8"><h3>Friends</h3>
+      <div class="frcode">Your friend code <b>${esc(FR8.code)}</b><button data-fr="copy">Copy</button></div>
+      <form data-fradd><input maxlength="7" placeholder="Add a friend: their code" autocomplete="off" spellcheck="false"><button class="btn alt" type="submit">Add</button></form>
+      ${note ? `<p class="sent">${esc(note)}</p>` : ''}
+      <div class="frlist">
+      ${rows.inc.length ? '<h4>WANTS TO BE FRIENDS</h4>' + rows.inc.map(([f, o]) => `<div class="frow"><span class="nm">${esc(nm(f, o))}</span><button data-no="${f.id}">No</button><button class="go" data-yes="${f.id}">Accept</button></div>`).join('') : ''}
+      <h4>FRIENDS</h4>${rows.fr.length ? rows.fr.map(([f, o]) => `<div class="frow"><i class="dot${seen8(FR8.cards[o]) ? ' on' : ''}"></i><span class="nm">${esc(nm(f, o))}<small>${st(FR8.cards[o])}</small></span><button data-rm="${f.id}">${armed === f.id ? 'Remove?' : '✕'}</button><button class="go" data-inv="${o}" data-nm="${esc(nm(f, o))}">🎱 Invite</button></div>`).join('') : '<div class="empty">No friends yet. Send them your code, or add theirs above. Friends from Chess show up here too.</div>'}
+      ${rows.out.length ? '<h4>REQUEST SENT</h4>' + rows.out.map(([f, o]) => `<div class="frow"><span class="nm">${esc(nm(f, o))}<small>waiting for them to accept</small></span><button data-no="${f.id}">Cancel</button></div>`).join('') : ''}
+      ${recent.length ? '<h4>PLAYED RECENTLY</h4>' + recent.map(q => `<div class="frow"><span class="nm">${esc(q.name)}</span><button class="go" data-addu="${q.uid}" data-nm="${esc(q.name)}">+ Add friend</button></div>`).join('') : ''}
+      </div><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-fr="done">Done</button></div></div>`;
+  };
+  ov.innerHTML = '<div class="card fr8"><h3>Friends</h3><p class="wait">Loading<i>…</i></p></div>';
+  ov.onclick = async e => {
+    if (e.target === ov) return close();
+    const b = e.target.closest('button'); if (!b || b.closest('form')) return;
+    const fr = id => ON.db.collection('friends').doc(id), me = ON.uid;
+    try {
+      if (b.dataset.fr === 'done') return close();
+      if (b.dataset.fr === 'copy') { try { await navigator.clipboard.writeText(FR8.code); toast('Friend code copied', 'good'); } catch (er) { prompt('Your friend code:', FR8.code); } return; }
+      if (b.dataset.inv) { close(); onHost({ uid: b.dataset.inv, name: b.dataset.nm }); return; }
+      if (b.dataset.yes) { await fr(b.dataset.yes).update({ status: 'friends', since: Date.now() }); sound('win'); return; }
+      if (b.dataset.no) { await fr(b.dataset.no).delete(); return; }
+      if (b.dataset.rm) { if (armed !== b.dataset.rm) { armed = b.dataset.rm; draw(); return; } armed = null; await fr(b.dataset.rm).delete(); return; }
+      if (b.dataset.addu) { const o = b.dataset.addu; await fr(pair8(me, o)).set({ users: [me, o].sort(), by: me, status: 'pending', names: { [me]: FR8.name, [o]: b.dataset.nm }, at: onTs() }); note = `Friend request sent to ${b.dataset.nm}.`; draw(); return; }
+    } catch (er) { toast(onErr(er), 'bad'); }
+  };
+  ov.addEventListener('submit', async e => {
+    e.preventDefault(); const inp = e.target.querySelector('input'), code = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7), me = ON.uid;
+    if (code.length < 7) { toast('Friend codes are 7 letters and numbers', 'bad'); return; }
+    try {
+      const qs = await ON.db.collection('players').where('code', '==', code).limit(1).get();
+      if (qs.empty) { note = 'No player with that code. Check it and try again.'; draw(); return; }
+      const o = qs.docs[0].id, card = qs.docs[0].data(); FR8.cards[o] = card;
+      if (o === me) { note = "That's your own code."; draw(); return; }
+      const id = pair8(me, o), ex = FR8.list.find(f => f.id === id);
+      if (ex && ex.status === 'friends') note = `You're already friends with ${card.name}.`;
+      else if (ex && ex.by !== me) { await ON.db.collection('friends').doc(id).update({ status: 'friends', since: Date.now() }); note = `You and ${card.name} are now friends!`; }
+      else if (ex) note = `Request already sent to ${card.name}.`;
+      else { await ON.db.collection('friends').doc(id).set({ users: [me, o].sort(), by: me, status: 'pending', names: { [me]: FR8.name, [o]: card.name }, at: onTs() }); note = `Friend request sent to ${card.name}. They'll see it in 8 Ball or Chess.`; }
+      inp.value = ''; draw();
+    } catch (er) { toast(onErr(er), 'bad'); }
+  });
+  try {
+    const ok = await fr8Boot();
+    if (!ok) { ov.innerHTML = `<div class="card fr8"><h3>Friends</h3><p>Friends are shared with Chess, so they need an Arcade account. Sign in on the Arcade page (it takes a minute), then come back here.</p><div class="btns"><button class="btn alt" data-fr="done">Not now</button><a class="btn" href="./" style="text-align:center;text-decoration:none">Sign in</a></div></div>`; return; }
+    FR8.open = draw; draw();
+  } catch (er) { ov.innerHTML = `<div class="card fr8"><h3>Friends</h3><p>${esc(onErr(er))}</p><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-fr="done">OK</button></div></div>`; }
+}
+$('fr8Btn').onclick = () => openFriends8();
 function onInvitePop(d, ref) {
   document.querySelectorAll('.ov.invpop').forEach(o => o.remove());
   const ov = document.createElement('div'); ov.className = 'ov invpop';
@@ -4301,7 +4418,7 @@ drawIcon($('heroBall'), 8);
 document.fonts && document.fonts.ready.then(() => { drawIcon($('heroBall'), 8); renderMenu(); });
 renderMenu();
 if (FLOAT) floatInit();
-setTimeout(onInviteWatch, 800);
+setTimeout(() => { onInviteWatch(); if (SV.fr8) fr8Boot().catch(() => { }); }, 800);
 if (!tryResume()) {
   showScreen('menu');
   const jc = (location.search.match(/[?&]join=(\d{4})/) || [])[1], hq = (location.search.match(/[?&]host=(\w+)/) || [])[1];

@@ -4017,7 +4017,7 @@ async function initFB() {
     await Promise.all([loadScript(base + 'firebase-auth-compat.js'), loadScript(base + 'firebase-firestore-compat.js')]);
     if (!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
     fb.db = firebase.firestore();
-    firebase.auth().onAuthStateChanged(u => { fb.user = u; fb.state = 'ready'; pushBoard(); loadBoards(); friendsBoot(); });
+    firebase.auth().onAuthStateChanged(u => { fb.user = u && !u.isAnonymous ? u : null; fb.state = 'ready'; pushBoard(); loadBoards(); friendsBoot(); });
   } catch (e) { fb.state = 'offline'; renderBoards(); }
 }
 async function loadBoards() {
