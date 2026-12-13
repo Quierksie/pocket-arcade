@@ -3465,7 +3465,7 @@ function openCustomize(tab) {
   });
   ov.onclick = e => {
     const t = e.target.closest('button');
-    if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); return; }
+    if (e.target === ov || (t && t.dataset.a === 'ok')) { ov.remove(); if (G && G.mode === 'online' && !$('game').hidden) { onWrite({ ['look' + G.me]: myLook() }); if (G.turn !== G.me) showLook(G.players[G.turn].look); } return; }
     if (!t || t.type === 'submit') return;
     if (t.dataset.tab) { cur = t.dataset.tab; draw(); return; }
     if (t.dataset.pickb) { pickB = t.dataset.pickb; if (cbOwned(pickB)) { SV.cueSkin = pickB; save(); refreshCB(); } draw(); ov.querySelector('.ogrid').scrollTop = 0; return; }
@@ -3637,35 +3637,80 @@ function g3Ball(b) {
   }
   return o;
 }
-// the cue in 3D: its usual picture (any skin, shapes and all) on a strip that lies along the cue and turns to face you,
-// tilted up at the butt like a real stroke, so rails and balls hide it properly when the table is turned
 const CUE_LEN = cs => CUE_DEFS[cs] && CUE_DEFS[cs].draw && CUE_DEFS[cs].set ? 0.72 : CUE_DEFS[cs] && CUE_DEFS[cs].deco ? 0.95 : 1.2;
-function g3CueTex(cs) {
-  G3.cueTex = G3.cueTex || {};
-  if (G3.cueTex[cs]) return G3.cueTex[cs];
-  const T3 = THREE, LP = 1400, H = 300, pad = 16, c = document.createElement('canvas'); c.width = LP + pad * 2; c.height = H;
-  const x = c.getContext('2d'), w0 = 0.008 / 1.2 * LP, w1 = 0.018 / 1.2 * LP;
-  paintCue(x, pad, H / 2, -1, 0, LP, w0, w1, cs, 1);
-  const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; t.anisotropy = 8;
-  return (G3.cueTex[cs] = { t, w: c.width, h: H, pad, LP });
+// Real 3D cues, built from each cue's own artwork so every skin works:
+// - the shaft is turned like a real cue (round, tapered, rounded tip), coloured from the middle of the artwork
+// - everything that sticks out (cross bars, wings, thorns, crowns...) is cut out of the artwork and given real thickness
+// - cues whose artwork has no plain shaft (the crosses: a square wooden beam) are made solid all the way through
+function g3CueModel(cs) {
+  G3.cueModels = G3.cueModels || {};
+  if (G3.cueModels[cs]) return G3.cueModels[cs];
+  const T3 = THREE, def = CUE_DEFS[cs] || CUE_DEFS.classic, len = CUE_LEN(cs);
+  const LP = 1400, H = 300, pad = 16, CW = LP + pad * 2, MID = H / 2, m = len / LP;
+  const cvs = document.createElement('canvas'); cvs.width = CW; cvs.height = H;
+  const x = cvs.getContext('2d', { willReadFrequently: true }), w0 = 0.008 / 1.2 * LP, w1 = 0.018 / 1.2 * LP;
+  paintCue(x, pad, MID, -1, 0, LP, w0, w1, cs, 1);
+  const img = x.getImageData(0, 0, CW, H).data, A = (X, Y) => img[(Y * CW + X) * 4 + 3];
+  // how thick the shaft is along its length (a running median ignores bars and spikes that stick out)
+  const raw = new Float32Array(CW);
+  for (let X = 0; X < CW; X++) { if (A(X, MID) < 60) continue; let u = 0, d = 0; while (MID - u - 1 >= 0 && A(X, MID - u - 1) >= 60) u++; while (MID + d + 1 < H && A(X, MID + d + 1) >= 60) d++; raw[X] = Math.max(u, d) + 0.5; }
+  const hw = new Float32Array(CW), WIN = 34;
+  for (let X = 0; X < CW; X++) { const a = []; for (let k = Math.max(0, X - WIN); k <= Math.min(CW - 1, X + WIN); k++) a.push(raw[k]); a.sort((p, q) => p - q); hw[X] = a[a.length >> 1]; }
+  let Xs = -1, Xe = -1, cover = 0; for (let X = 0; X < CW; X++) if (hw[X] > 0.5) { if (Xs < 0) Xs = X; Xe = X; }
+  for (let X = Xs; X <= Xe; X++) if (raw[X] > 0.5) cover++;
+  const solid = def.set === 'cross' || Xs < 0 || cover < (Xe - Xs) * 0.85;   // no plain round shaft in this artwork
+  const grp = new T3.Group(); grp.matrixAutoUpdate = false;
+  const shine = def.shine != null ? def.shine : 0.3, chrome = /chrome/.test(JSON.stringify(def.deco || '')) || (def.grad && def.grad.some(g => g[1] === '#9aa3ad'));
+  const matOpts = { roughness: clamp(0.62 - shine * 0.6, 0.18, 0.7), metalness: chrome ? 0.45 : 0.05 };
+  const glow = def.glow || (cs === 'crossglow' || cs === 'icrossglow' ? '#ffffff' : null);
+  if (!solid) {
+    // the turned shaft
+    const prof = [], cols = [], N = 120, r0 = Math.max(hw[Xs + 6], 2) * m, tip0 = (Xs - pad) * m;
+    const colAt = X => { let r = 0, g = 0, b = 0, n = 0; for (let dy = -2; dy <= 2; dy++) { const i = ((MID + dy) * CW + X) * 4; if (img[i + 3] > 60) { r += img[i]; g += img[i + 1]; b += img[i + 2]; n++; } } return n ? [r / n, g / n, b / n] : [40, 40, 40]; };
+    for (let i = 0; i <= 4; i++) { const a = i / 4 * Math.PI / 2; prof.push([Math.max(1e-5, r0 * Math.sin(a)), tip0 + r0 * (1 - Math.cos(a))]); cols.push(colAt(Xs + 2)); }
+    for (let i = 1; i <= N; i++) { const X = Math.round(Xs + r0 / m + (Xe - Xs - r0 / m) * i / N); prof.push([Math.max(hw[X], 1) * m, (X - pad) * m]); cols.push(colAt(X)); }
+    const re = Math.max(hw[Xe], 1) * m, ye = (Xe - pad) * m; prof.push([re * 0.8, ye + re * 0.12], [1e-5, ye + re * 0.2]); cols.push(colAt(Xe - 2), colAt(Xe - 2));
+    const tc = document.createElement('canvas'); tc.width = 2; tc.height = cols.length; const tx2 = tc.getContext('2d');
+    cols.forEach((c3, i) => { tx2.fillStyle = `rgb(${c3[0] | 0},${c3[1] | 0},${c3[2] | 0})`; tx2.fillRect(0, i, 2, 1); });
+    const st = new T3.CanvasTexture(tc); st.colorSpace = T3.SRGBColorSpace; st.flipY = false; st.magFilter = T3.LinearFilter;
+    const lg = new T3.LatheGeometry(prof.map(([r, y]) => new T3.Vector2(r, y)), 28); lg.rotateZ(-Math.PI / 2);   // lathe axis (y) -> along the cue (x)
+    const sm = new T3.MeshStandardMaterial({ map: st, ...matOpts }); if (glow) { sm.emissive = new T3.Color(glow); sm.emissiveIntensity = 0.25; }
+    grp.add(new T3.Mesh(lg, sm));
+    // cut the shaft out of the artwork: what's left is everything sticking out of it
+    for (let X = 0; X < CW; X++) if (hw[X] > 0.5) { const h = hw[X] * 1.08 + 1.5; x.clearRect(X, MID - h, 1, h * 2); }
+  }
+  // the rest of the artwork, given real thickness (a stack of cut-outs, so it's solid from any angle)
+  const left = x.getImageData(0, 0, CW, H).data; let opaque = 0; for (let i = 3; i < left.length; i += 4 * 7) if (left[i] > 128) opaque++;
+  if (opaque > 20) {
+    const ot = new T3.CanvasTexture(cvs); ot.colorSpace = T3.SRGBColorSpace; ot.anisotropy = 8;
+    let beam = 0; if (solid) { const a = []; for (let X = Xs; X <= Xe; X++) if (raw[X] > 0.5) a.push(hw[X]); a.sort((p, q) => p - q); beam = a.length ? a[a.length >> 1] : w1; }
+    const th = solid ? beam * 2 * m : w1 * 2 * m * 0.62, K = solid ? 22 : 12;
+    // the inside layers are one solid colour (the artwork's main colour, a touch darker), so the sides look like solid material
+    let sr = 0, sg = 0, sb = 0, sn = 0; for (let i = 0; i < left.length; i += 4 * 5) if (left[i + 3] > 200) { sr += left[i]; sg += left[i + 1]; sb += left[i + 2]; sn++; }
+    const sil = document.createElement('canvas'); sil.width = CW; sil.height = H; const sx = sil.getContext('2d');
+    sx.drawImage(cvs, 0, 0); sx.globalCompositeOperation = 'source-in'; sx.fillStyle = sn ? `rgb(${sr / sn * 0.82 | 0},${sg / sn * 0.82 | 0},${sb / sn * 0.82 | 0})` : '#333'; sx.fillRect(0, 0, CW, H);
+    const it = new T3.CanvasTexture(sil); it.colorSpace = T3.SRGBColorSpace; it.anisotropy = 8;
+    const outer = new T3.MeshStandardMaterial({ map: ot, alphaTest: 0.5, side: T3.DoubleSide, ...matOpts }), inner = new T3.MeshStandardMaterial({ map: it, alphaTest: 0.5, side: T3.DoubleSide, ...matOpts });
+    if (glow) { outer.emissive = new T3.Color(glow); outer.emissiveMap = ot; outer.emissiveIntensity = 0.35; }
+    const pg = new T3.PlaneGeometry(CW * m, H * m); pg.rotateX(-Math.PI / 2); pg.translate((CW / 2 - pad) * m, 0, 0);
+    for (let i = 0; i < K; i++) { const me = new T3.Mesh(pg, i === 0 || i === K - 1 ? outer : inner); me.position.y = -th / 2 + th * i / (K - 1); grp.add(me); }
+  }
+  grp.traverse(o => { o.frustumCulled = false; });
+  return (G3.cueModels[cs] = grp);
 }
 function g3Cue(show) {
-  const T3 = THREE;
-  if (!G3.cue) { G3.cue = new T3.Mesh(new T3.PlaneGeometry(1, 1), new T3.MeshBasicMaterial({ transparent: true, alphaTest: 0.35, side: T3.DoubleSide })); G3.cue.matrixAutoUpdate = false; G3.cue.frustumCulled = false; G3.cue.renderOrder = 3; }
-  if (G3.cue.parent !== G3.scene) G3.scene.add(G3.cue);
-  G3.cue.visible = !!show; if (!show) return 'nocue';
-  const cs = curCue(), tx = G3.cueTex && G3.cueTex[cs] || g3CueTex(cs), len = CUE_LEN(cs), m = len / tx.LP;
-  if (G3.cue.material.map !== tx.t) { G3.cue.material.map = tx.t; G3.cue.material.needsUpdate = true; }
+  const T3 = THREE, cs = show ? curCue() : null;
+  if (G3.cue && G3.cue.parent) G3.cue.parent.remove(G3.cue);   // the old flat strip, if an earlier version made one
+  const models = G3.cueModels || {};
+  for (const k in models) if (k !== cs && models[k].parent) models[k].parent.remove(models[k]);
+  if (!show) return 'nocue';
+  const mdl = g3CueModel(cs); if (mdl.parent !== G3.scene) G3.scene.add(mdl);
   let pull = pullShow; if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
   const c = G.balls[0], E = 0.1, gap = R * 1.25 + pull * 0.28;
-  const ux = -Math.cos(AIM) * Math.cos(E), uy = Math.sin(E), uz = -Math.sin(AIM) * Math.cos(E);   // tip -> butt
-  const tip = new T3.Vector3(c.x - Math.cos(AIM) * gap, R + gap * Math.sin(E), c.y - Math.sin(AIM) * gap), u = new T3.Vector3(ux, uy, uz);
-  // face the camera: the strip's flat side points back along the view, square to the cue
-  const f = new T3.Vector3(0, 0, -1).transformDirection(G3.cam.matrixWorld).negate(), n = f.clone().addScaledVector(u, -f.dot(u));
-  if (n.lengthSq() < 1e-6) n.set(0, 1, 0); n.normalize(); const v = new T3.Vector3().crossVectors(n, u).normalize();
-  const W = tx.w * m, Hh = tx.h * m, mid = tip.clone().addScaledVector(u, W / 2 - tx.pad * m);
-  G3.cue.matrix.makeBasis(u.clone().multiplyScalar(W), v.clone().multiplyScalar(Hh), n).setPosition(mid);
-  G3.cue.matrixWorldNeedsUpdate = true;
+  const u = new T3.Vector3(-Math.cos(AIM) * Math.cos(E), Math.sin(E), -Math.sin(AIM) * Math.cos(E));   // tip -> butt, tilted up at the butt
+  const tip = new T3.Vector3(c.x - Math.cos(AIM) * gap, R + gap * Math.sin(E), c.y - Math.sin(AIM) * gap);
+  const n = new T3.Vector3(0, 1, 0).addScaledVector(u, -u.y).normalize(), z = new T3.Vector3().crossVectors(u, n);
+  mdl.matrix.makeBasis(u, n, z).setPosition(tip); mdl.matrixWorldNeedsUpdate = true;
   return cs + AIM.toFixed(5) + pull.toFixed(4);
 }
 function g3Render() {
@@ -3801,6 +3846,10 @@ Object.assign(ON, { ready: null, db: null, uid: null, unsub: null, d: null, q: P
 const loadJs = src => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => no({ code: 'unavailable' }); document.head.append(sc); });
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
+// online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
+const BUILD = 122;
+async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
+function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
 const myOnlineName = () => (SV.names[0] || (AR && AR.profile().name) || 'Player').slice(0, 14);
 function onErr(e) {
@@ -3841,6 +3890,7 @@ const onCardClose = () => { if (ON.card) { ON.card.remove(); ON.card = null; } }
 // ---- host: make a game, show the number, QR code and link, wait for the friend ----
 async function onHost(to) {
   if (anyOv()) return;
+  if (await newerOut()) { const i = to ? (SV.onPals || []).findIndex(q => q.uid === to.uid) : -1; reloadFor('host=' + (i >= 0 ? i : 'new')); return; }
   onCard('<h3>Online game</h3><p class="wait">Setting up<i>…</i></p>', (e, ov) => { if (e.target.closest('[data-o=cancel]')) { onCardClose(); onDetach(); } });
   try {
     await onReady();
@@ -3880,6 +3930,7 @@ async function onInvite(code, to) {
 }
 // ---- friend: join with the number (or the link, which comes here too) ----
 async function onJoin(code) {
+  if (await newerOut()) { reloadFor('join=' + code); return; }
   onCard(`<h3>Joining game ${esc(code)}</h3><p class="wait">Connecting<i>…</i></p><div class="btns" style="grid-template-columns:1fr"><button class="btn alt" data-o="cancel">Cancel</button></div>`, e => { if (e.target.closest('[data-o=cancel]')) { onCardClose(); onDetach(); } });
   try {
     await onReady();
@@ -3906,9 +3957,11 @@ function onBuild(d) {
   const me = d.uids.indexOf(ON.uid), st = d.st;
   onCardClose(); document.querySelectorAll('.ov').forEach(o => o.remove());
   G = { mode: 'online', code: d.code, me, g: d.g, n: st.n, breaker: d.breaker, shots: 0, over: null, phase: 'aim', turn: st.turn, isBreak: !!st.brk, ballInHand: !!st.bih,
-    players: [0, 1].map(i => { const p = d.p[i] || { name: 'Friend' }, o = { name: p.name, col: i ? '#5aa9e6' : '#e9b949', cue: p.cue || 'classic', look: i === me ? null : (p.look || null), group: st.gr[i] || null }; if (i !== me) o.bot = { id: 'remote', remote: true, name: p.name }; return o; }),
+    players: [0, 1].map(i => { const p = d.p[i] || { name: 'Friend' }, o = { name: p.name, col: i ? '#5aa9e6' : '#e9b949', cue: p.cue || 'classic', look: i === me ? null : (d['look' + i] || p.look || null), group: st.gr[i] || null }; if (i !== me) o.bot = { id: 'remote', remote: true, name: p.name }; return o; }),
     balls: unpackBalls(st.balls).map(([n, x, y, on]) => { const b = newBall(n, x, y); b.on = !!on; return b; }) };
   AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = []; ON.tgt = null;
+  try { sessionStorage.setItem('pool.online', d.code); } catch (e) { }
+  if (JSON.stringify(d['look' + me] || null) !== JSON.stringify(myLook())) setTimeout(() => onWrite({ ['look' + me]: myLook() }), 0);
   const ou = d.uids[1 - me]; if (ou) { SV.onPals = [{ uid: ou, name: (d.p[1 - me] || {}).name || 'Friend', at: Date.now() }, ...(SV.onPals || []).filter(q => q.uid !== ou)].slice(0, 6); save(); onInviteWatch(); }
   showScreen('game'); renderHud();
   requestAnimationFrame(() => { layout(); drawSpinMini(); if (st.over) gameOver(st.over.win, st.over.why); else startTurn(); });
@@ -3920,13 +3973,14 @@ function onSnap(sn, code) {
   if (d.status === 'waiting') return;   // still waiting for the friend (the invite card is up)
   if (!d.uids.includes(ON.uid)) return;
   // a new game (first start, a rematch, or coming back to it)
-  if (!G || G.mode !== 'online' || G.code !== code || G.g !== d.g || $('game').hidden) { if (d.status === 'playing') onBuild(d); else if (d.st.over) { onCardClose(); toast('That game is already over', ''); onDetach(); } return; }
+  if (!G || G.mode !== 'online' || G.code !== code || G.g !== d.g || $('game').hidden) { if (d.status === 'playing') onBuild(d); else if (d.st.over) { onCardClose(); toast('That game is already over', ''); onDetach(); try { sessionStorage.removeItem('pool.online'); } catch (e) { } } return; }
   onProcess();
 }
 // act on the latest server copy: their shot, their result, their aim, a rematch
 function onProcess() {
   const d = ON.d; if (!d || !G || G.mode !== 'online' || G.g !== d.g) return;
   const other = 1 - G.me;
+  const ol = d['look' + other]; if (ol && JSON.stringify(ol) !== JSON.stringify(G.players[other].look)) { G.players[other].look = ol; if (G.turn === other) showLook(ol); }
   if (d.left != null && d.left !== G.me && !G.over) { G.forfeit = true; gameOver(G.me, `${G.players[other].name} left the game`); return; }
   // their shot: play it here the same way
   const sh = d.shot;
@@ -3987,7 +4041,7 @@ function onTick(dt) {
   }
 }
 function onRematch() { const r = (ON.d && ON.d.rematch) || [false, false]; r[G.me] = true; onWrite({ rematch: r }); toast(`Asked ${G.players[1 - G.me].name} for a rematch…`, ''); }
-function onLeave(forfeit) { if (!G || G.mode !== 'online') return; const code = G.code; onWrite({ left: G.me, status: 'done' }); setTimeout(() => { if (!G || G.code !== code || $('game').hidden) onDetach(); }, 1500); }
+function onLeave(forfeit) { if (!G || G.mode !== 'online') return; const code = G.code; try { sessionStorage.removeItem('pool.online'); } catch (e) { } onWrite({ left: G.me, status: 'done' }); setTimeout(() => { if (!G || G.code !== code || $('game').hidden) onDetach(); }, 1500); }
 $('onHost').onclick = () => onHost();
 // ---- people you've played online: one tap invites them again (no new code or QR to pass around) ----
 function renderPals() {
@@ -4235,7 +4289,16 @@ document.fonts && document.fonts.ready.then(() => { drawIcon($('heroBall'), 8); 
 renderMenu();
 if (FLOAT) floatInit();
 setTimeout(onInviteWatch, 800);
-if (!tryResume()) { showScreen('menu'); const jc = (location.search.match(/[?&]join=(\d{4})/) || [])[1]; if (jc) { try { history.replaceState(null, '', location.pathname + (FLOAT ? '?float=1' : '')); } catch (e) { } onJoin(jc); } else if (!SV.tutSeen) setTimeout(tutOffer, 400); }
+if (!tryResume()) {
+  showScreen('menu');
+  const jc = (location.search.match(/[?&]join=(\d{4})/) || [])[1], hq = (location.search.match(/[?&]host=(\w+)/) || [])[1];
+  let back = null; try { back = sessionStorage.getItem('pool.online'); } catch (e) { }
+  if (jc || hq) try { history.replaceState(null, '', location.pathname + (FLOAT ? '?float=1' : '')); } catch (e) { }
+  if (jc) onJoin(jc);
+  else if (hq) onHost(hq === 'new' ? null : (SV.onPals || [])[+hq] || null);
+  else if (back && /^\d{4}$/.test(back)) onJoin(back);   // reloaded in the middle of an online game: straight back in
+  else if (!SV.tutSeen) setTimeout(tutOffer, 400);
+}
 // re-measure whenever the table area changes size (window resize, HUD filling in, phone rotation)
 new ResizeObserver(() => { if (!$('game').hidden) { layout(); drawPower(); } }).observe($('stage'));
 requestAnimationFrame(loop);
