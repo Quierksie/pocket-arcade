@@ -2373,7 +2373,14 @@ const CUE_DEFS = {
     quad(0.2, 0.245, w1 * 0.45, w1 * 0.75, '#e8eef2', 'rgba(90,100,110,.6)');                          // hub
     quad(0.245, 0.27, w1 * 0.5, B, 'rgba(215,235,250,.55)', 'rgba(255,255,255,.85)');               // nose
     { const [l1, k1] = at(0.27), lg = c.createLinearGradient(l1 + px * B, k1 + py * B, l1 - px * B, k1 - py * B); lg.addColorStop(0, '#d01a2a'); lg.addColorStop(0.45, '#8a0612'); lg.addColorStop(1, '#4a0208');
-      quad(0.27, 0.55, B * 0.86, B * 0.86, lg, null); quad(0.535, 0.55, B * 0.86, B * 0.86, 'rgba(255,90,100,.35)', null); }                       // blood
+      // blood that sloshes (LIQ: see liquidStep): it fills the barrel from the nose to a surface that surges, tips and ripples, with an air gap behind it
+      const [e1, f1] = at(1), Lp = Math.hypot(e1 - l1, f1 - k1) / 0.73 || 1, bw = B * 0.86, tw = Math.tan(LIQ.phi) * bw / Lp, sC = liqSurface(), N = 14;
+      c.beginPath(); { const [a1, b1] = at(0.27); c.moveTo(a1 + px * bw, b1 + py * bw); c.lineTo(a1 - px * bw, b1 - py * bw); }
+      for (let i = N; i >= 0; i--) { const q = -1 + 2 * i / N, rip = LIQ.rip * Math.sin(q * 3.2 + LIQ.t * 11) * 0.01, t = clamp(sC - q * tw + rip, 0.285, 0.548), [x, y] = at(t); c.lineTo(x - px * bw * q, y - py * bw * q); }
+      c.closePath(); c.fillStyle = lg; c.fill();
+      c.strokeStyle = 'rgba(255,140,150,.55)'; c.lineWidth = Math.max(0.8, B * 0.12); c.beginPath();   // the bright edge of the surface
+      for (let i = 0; i <= N; i++) { const q = -1 + 2 * i / N, rip = LIQ.rip * Math.sin(q * 3.2 + LIQ.t * 11) * 0.01, t = clamp(sC - q * tw + rip, 0.285, 0.548), [x, y] = at(t); i ? c.lineTo(x - px * bw * q, y - py * bw * q) : c.moveTo(x - px * bw * q, y - py * bw * q); } c.stroke();
+      c.fillStyle = 'rgba(255,225,228,.8)'; for (const bb of LIQ.bub) { const [x, y] = at(bb.t); c.beginPath(); c.arc(x + px * bw * bb.s, y + py * bw * bb.s, Math.max(0.7, bw * bb.r), 0, 7); c.fill(); } }   // bubbles
     quad(0.55, 0.585, B * 0.9, B * 0.9, '#2e3238', null);                                          // rubber stopper
     for (const t of [0.56, 0.575]) quad(t, t + 0.004, B * 0.92, B * 0.92, '#14161a', null);
     quad(0.585, 0.75, B * 0.4, B * 0.4, 'rgba(255,255,255,.85)', null);                             // rod inside the barrel
@@ -2583,6 +2590,28 @@ function paintCue(c, tipX, tipY, dx, dy, len, w0, w1, style, ds) {
   c.beginPath(); c.moveTo(s1 + px * w0 * 0.35, s2 + py * w0 * 0.35); c.lineTo(e1 + px * w1 * 0.35, e2 + py * w1 * 0.35); c.stroke();
   if (def.deco) paintDeco(c, def, at, wd, dx, dy, false, ds);
   c.restore();
+}
+// ---- syringe liquid: a sloshing surface driven by how the cue moves (pull back, strike, swinging the aim) ----
+// u: how far the surface has surged along the barrel (+ toward the plunger), phi: how far it tips across, plus ripples and bubbles
+const LIQ = { u: 0, uv: 0, phi: 0, pv: 0, rip: 0, t: 0, bub: [], aim: null, om: 0, x: 0, xv: 0 };
+const liqSurface = () => clamp(0.49 + LIQ.u * 0.28, 0.33, 0.545);
+function liquidStep(dt) {
+  if (!G || dt <= 0 || curCue() !== 'syringe') { LIQ.aim = null; return; }
+  dt = Math.min(dt, 0.04); LIQ.t += dt;
+  let pull = pullShow; if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
+  const x = pull * 0.28;   // how far back the cue is (m)
+  if (LIQ.aim == null) { LIQ.aim = AIM; LIQ.x = x; LIQ.xv = 0; LIQ.om = 0; }
+  const om = clamp(angDiff(AIM, LIQ.aim) / dt, -40, 40), al = clamp((om - LIQ.om) / dt, -900, 900), xv = (x - LIQ.x) / dt, xa = clamp((xv - LIQ.xv) / dt, -400, 400);
+  LIQ.aim = AIM; LIQ.om = om; LIQ.x = x; LIQ.xv = xv;
+  const d = 0.44, ax = xa - om * om * d, alat = al * d;   // the barrel's acceleration: along the cue (+ toward the butt) and across it
+  const K = 190, C = 3.2;
+  LIQ.uv += (-K * LIQ.u - C * LIQ.uv - ax * 2.3) * dt; LIQ.u = clamp(LIQ.u + LIQ.uv * dt, -0.55, 0.2);
+  LIQ.pv += (-K * LIQ.phi - C * LIQ.pv - alat * 4.3) * dt; LIQ.phi = clamp(LIQ.phi + LIQ.pv * dt, -1.1, 1.1);
+  LIQ.rip = clamp(LIQ.rip * Math.exp(-dt * 2.2) + (Math.abs(ax) * 0.004 + Math.abs(alat) * 0.002) * dt * 20, 0, 1.2);
+  // hard jolts shake bubbles loose; they drift back up to the air gap
+  if ((Math.abs(ax) > 25 || Math.abs(alat) > 30) && LIQ.bub.length < 9 && Math.random() < 0.5) LIQ.bub.push({ t: 0.3 + Math.random() * (liqSurface() - 0.33), s: (Math.random() * 2 - 1) * 0.7, r: 0.08 + Math.random() * 0.1, v: 0 });
+  const sC = liqSurface();
+  LIQ.bub = LIQ.bub.filter(bb => { bb.v += (0.35 - ax * 0.004) * dt; bb.t += bb.v * dt * 0.6; bb.s = clamp(bb.s + LIQ.pv * dt * 0.05, -0.8, 0.8); return bb.t < sC - 0.004 && bb.t > 0.28; });
 }
 function drawCue() {
   const c = G.balls[0], [cx, cy] = TB2(c.x, c.y), [rx, ry] = TD(Math.cos(AIM), Math.sin(AIM)), fq = Math.hypot(rx, ry), dx = rx / fq, dy = ry / fq, S = VIEW.S;
@@ -2821,7 +2850,7 @@ function loop(t) {
     fxQ = [];
     if (!moving(G.balls) && G.ev) { acc = 0; G.phase = 'judging'; setTimeout(afterShot, 250 / FF()); }
   } else acc = 0;
-  kbStep(dt);
+  kbStep(dt); liquidStep(dt);
   if (G && G.mode === 'online') onTick(dt);
   if (TUT) tutTick();
   if (VIEW.cueLock) cueLockStep(dt);
@@ -3379,6 +3408,7 @@ $('setBtn').onclick = () => {
       <button class="rowbtn" data-a="cust" style="margin-top:12px">Customize table, balls, cue &amp; cloth<i>›</i></button>
       <div class="lbl">Shot timer</div><div class="seg">${[[0, 'Off'], [30, '30s'], [60, '60s']].map(([v, n]) => `<button data-tm="${v}" class="${SV.timer === v ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Flat</button><button data-cam="iso" class="${SV.view === 'iso' ? 'on' : ''}">3D</button></div>${SV.view === 'iso' ? '<p style="font-size:12.5px;margin:6px 0 0;text-align:left">Right-drag or Ctrl + drag to spin and tilt · Ctrl + Shift + drag to slide the view · Ctrl + scroll to zoom · C or 🎯 for cue view, Alt + C to lock it · No mouse? Arrow keys move the camera, A/D aim, W/S power, Space shoots</p>' : ''}
+      ${SV.view === 'iso' ? `<div class="lbl">Ball return window</div><div class="seg">${[['near', 'Front'], ['far', 'Back'], ['head', 'Left end'], ['foot', 'Right end'], ['off', 'Off']].map(([v, n]) => `<button data-ret="${v}" class="${(SV.ret || 'near') === v ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide !== 'off' ? 'on' : ''}">Short</button><button data-g="off" class="${SV.guide === 'off' ? 'on' : ''}">Off</button></div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
       <div class="lbl">On screen</div>${hideGrid()}
@@ -3391,6 +3421,7 @@ $('setBtn').onclick = () => {
     if (t.dataset.a === 'cust') { ov.remove(); openCustomize(); return; }
     if (t.dataset.hide) { setPiece(t.dataset.hide, !pieceOff(t.dataset.hide)); draw(); return; }
     if (t.dataset.sz) { setSize(t.dataset.sz, pieceScale(t.dataset.sz) + 0.1 * +t.dataset.d); draw(); return; }
+    if (t.dataset.ret) { SV.ret = t.dataset.ret; G3.rk = ''; }
     if (t.dataset.g) SV.guide = t.dataset.g;
     if (t.dataset.cam) { SV.view = t.dataset.cam === 'iso' ? 'iso' : 'top'; VIEW.yaw = null; if (G) layout(); }
     if (t.dataset.tm != null) { SV.timer = +t.dataset.tm; if (G) { G.clock = performance.now(); G.clockUsed = 0; renderHud(); } }
@@ -3629,17 +3660,29 @@ function g3Build() {
   const bedShape = rr(new T3.Shape(), 0.1);
   for (const P of POCKETS) { const h = new T3.Path(); h.absarc(P.x, P.y, P.r, 0, Math.PI * 2, true); bedShape.holes.push(h); }
   // the body is three layers so the ball-return slot can be cut into the long side, below the pocket wells
-  const SLOT = { a: L / 2 - 0.58, b: L / 2 + 0.58, d: 0.094, top: -0.096, bot: -0.178 };
+  const side = ['near', 'far', 'head', 'foot', 'off'].includes(SV.ret) ? SV.ret : 'near', alongX = side === 'near' || side === 'far', half = alongX ? 0.58 : Math.min(0.58, (y1 - y0) / 2 - 0.12);
+  const mid = alongX ? L / 2 : W / 2, SLOT = { side, a: mid - half, b: mid + half, d: 0.094, top: -0.096, bot: -0.178 };
+  const inSlot = (x, z) => side === 'off' ? false : side === 'near' ? z < y1 - 0.0005 && z > y1 - SLOT.d - 0.002 && x > SLOT.a - 0.002 && x < SLOT.b + 0.002
+    : side === 'far' ? z > y0 + 0.0005 && z < y0 + SLOT.d + 0.002 && x > SLOT.a - 0.002 && x < SLOT.b + 0.002
+    : side === 'foot' ? x < x1 - 0.0005 && x > x1 - SLOT.d - 0.002 && z > SLOT.a - 0.002 && z < SLOT.b + 0.002
+    : x > x0 + 0.0005 && x < x0 + SLOT.d + 0.002 && z > SLOT.a - 0.002 && z < SLOT.b + 0.002;
   const bedG = flat(new T3.ExtrudeGeometry(bedShape, { depth: -SLOT.top, bevelEnabled: false, curveSegments: 28 }), 0); paintWalls(bedG, 'bed');
   const bed = new T3.Mesh(bedG, [capMat, sideMat]); bed.castShadow = true; sc.add(bed);
   const slotShape = new T3.Shape(), r0 = 0.1;
-  slotShape.moveTo(x0 + r0, y0); slotShape.lineTo(x1 - r0, y0); slotShape.quadraticCurveTo(x1, y0, x1, y0 + r0); slotShape.lineTo(x1, y1 - r0); slotShape.quadraticCurveTo(x1, y1, x1 - r0, y1);
-  slotShape.lineTo(SLOT.b, y1); slotShape.lineTo(SLOT.b, y1 - SLOT.d); slotShape.lineTo(SLOT.a, y1 - SLOT.d); slotShape.lineTo(SLOT.a, y1);
-  slotShape.lineTo(x0 + r0, y1); slotShape.quadraticCurveTo(x0, y1, x0, y1 - r0); slotShape.lineTo(x0, y0 + r0); slotShape.quadraticCurveTo(x0, y0, x0 + r0, y0);
+  const sS = slotShape, A_ = SLOT.a, B_ = SLOT.b, D_ = SLOT.d;
+  sS.moveTo(x0 + r0, y0);
+  if (side === 'far') { sS.lineTo(A_, y0); sS.lineTo(A_, y0 + D_); sS.lineTo(B_, y0 + D_); sS.lineTo(B_, y0); }
+  sS.lineTo(x1 - r0, y0); sS.quadraticCurveTo(x1, y0, x1, y0 + r0);
+  if (side === 'foot') { sS.lineTo(x1, A_); sS.lineTo(x1 - D_, A_); sS.lineTo(x1 - D_, B_); sS.lineTo(x1, B_); }
+  sS.lineTo(x1, y1 - r0); sS.quadraticCurveTo(x1, y1, x1 - r0, y1);
+  if (side === 'near') { sS.lineTo(B_, y1); sS.lineTo(B_, y1 - D_); sS.lineTo(A_, y1 - D_); sS.lineTo(A_, y1); }
+  sS.lineTo(x0 + r0, y1); sS.quadraticCurveTo(x0, y1, x0, y1 - r0);
+  if (side === 'head') { sS.lineTo(x0, B_); sS.lineTo(x0 + D_, B_); sS.lineTo(x0 + D_, A_); sS.lineTo(x0, A_); }
+  sS.lineTo(x0, y0 + r0); sS.quadraticCurveTo(x0, y0, x0 + r0, y0);
   const woodCap = new T3.MeshLambertMaterial({ color: woodSide.clone().multiplyScalar(0.8) });
   const midG = flat(new T3.ExtrudeGeometry(slotShape, { depth: SLOT.top - SLOT.bot, bevelEnabled: false, curveSegments: 28 }), SLOT.top);
   { const p = midG.attributes.position, col = new Float32Array(p.count * 3), cut = woodSide.clone().multiplyScalar(0.55);   // the cut wood inside the slot is darker
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), c = z < y1 - 0.0005 && z > y1 - SLOT.d - 0.002 && x > SLOT.a - 0.002 && x < SLOT.b + 0.002 ? cut : woodSide; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), c = inSlot(x, z) ? cut : woodSide; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     midG.setAttribute('color', new T3.BufferAttribute(col, 3)); }
   sc.add(new T3.Mesh(midG, [woodCap, sideMat]));
   const lowG = flat(new T3.ExtrudeGeometry(rr(new T3.Shape(), 0.1), { depth: BED + SLOT.bot, bevelEnabled: false, curveSegments: 28 }), SLOT.bot); paintWalls(lowG, 'bed');
@@ -3698,14 +3741,16 @@ function g3Build() {
   // a skirt under the rails so the legs meet a frame, not the bed edge
   const skirtG = new T3.BoxGeometry(x1 - x0 - 0.12, 0.06, y1 - y0 - 0.12); const skirt = new T3.Mesh(skirtG, legMat); skirt.position.set((x0 + x1) / 2, -BED - 0.03, (y0 + y1) / 2); skirt.castShadow = true; sc.add(skirt);
   // the ball return, like a bar table: potted balls roll into the slot and line up behind glass set just inside it
-  {
-    const cl = SLOT.b - SLOT.a, hh = SLOT.top - SLOT.bot, my = (SLOT.top + SLOT.bot) / 2, gz = y1 - 0.011;
-    const back = new T3.Mesh(new T3.PlaneGeometry(cl, hh), new T3.MeshLambertMaterial({ color: '#121215' })); back.position.set(L / 2, my, y1 - SLOT.d + 0.001); sc.add(back);
-    const gl = new T3.Mesh(new T3.PlaneGeometry(cl, hh), new T3.MeshStandardMaterial({ color: '#d6ecff', transparent: true, opacity: 0.13, roughness: 0.04, metalness: 0.1, depthWrite: false }));
-    gl.position.set(L / 2, my, gz); gl.renderOrder = 4; sc.add(gl);
-    const glint = new T3.Mesh(new T3.PlaneGeometry(cl * 0.94, hh * 0.1), new T3.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, depthWrite: false }));
-    glint.position.set(L / 2, SLOT.top - hh * 0.2, gz + 0.0006); glint.renderOrder = 4; sc.add(glint);
-    G3.CH = { x0: SLOT.a, x1: SLOT.b, y: SLOT.bot + R + 0.001, z: gz - R - 0.004, r: R };
+  G3.CH = null;
+  if (side !== 'off') {
+    const cl = SLOT.b - SLOT.a, hh = SLOT.top - SLOT.bot, my = (SLOT.top + SLOT.bot) / 2;
+    // per side: the outer face, which way it faces, and where the slot's length runs
+    const face = { near: [y1, 1, 0], far: [y0, -1, Math.PI], foot: [x1, 1, Math.PI / 2], head: [x0, -1, -Math.PI / 2] }[side], [F, sg, rot] = face;
+    const put = (m, inset) => { m.rotation.y = rot; const o = F - sg * inset; if (alongX) m.position.set((SLOT.a + SLOT.b) / 2, m.position.y, o); else m.position.set(o, m.position.y, (SLOT.a + SLOT.b) / 2); sc.add(m); };
+    const back = new T3.Mesh(new T3.PlaneGeometry(cl, hh), new T3.MeshLambertMaterial({ color: '#121215' })); back.position.y = my; put(back, SLOT.d - 0.001);
+    const gl = new T3.Mesh(new T3.PlaneGeometry(cl, hh), new T3.MeshStandardMaterial({ color: '#d6ecff', transparent: true, opacity: 0.13, roughness: 0.04, metalness: 0.1, depthWrite: false })); gl.position.y = my; gl.renderOrder = 4; put(gl, 0.011);
+    const glint = new T3.Mesh(new T3.PlaneGeometry(cl * 0.94, hh * 0.1), new T3.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, depthWrite: false })); glint.position.y = SLOT.top - hh * 0.2; glint.renderOrder = 4; put(glint, 0.0104);
+    G3.CH = { alongX, x0: SLOT.a, x1: SLOT.b, y: SLOT.bot + R + 0.001, fixed: F - sg * (0.011 + R + 0.004), r: R, sp: Math.min(R * 2.04, (cl - R * 2.2) / 14) };
   }
   // light from above like a lamp over the table
   sc.add(new T3.HemisphereLight(0xffffff, 0x3a3a44, 1.5));
@@ -3760,12 +3805,13 @@ function g3CueModel(cs) {
     for (let i = 0; i <= 4; i++) { const a = i / 4 * Math.PI / 2; prof.push([Math.max(1e-5, r0 * Math.sin(a)), tip0 + r0 * (1 - Math.cos(a))]); cols.push(colAt(Xs + 2)); }
     for (let i = 1; i <= N; i++) { const X = Math.round(Xs + r0 / m + (Xe - Xs - r0 / m) * i / N); prof.push([Math.max(hw[X], 1) * m, (X - pad) * m]); cols.push(colAt(X)); }
     const re = Math.max(hw[Xe], 1) * m, ye = (Xe - pad) * m; prof.push([re * 0.8, ye + re * 0.12], [1e-5, ye + re * 0.2]); cols.push(colAt(Xe - 2), colAt(Xe - 2));
-    const tc = document.createElement('canvas'); tc.width = 2; tc.height = cols.length; const tx2 = tc.getContext('2d');
-    cols.forEach((c3, i) => { tx2.fillStyle = `rgb(${c3[0] | 0},${c3[1] | 0},${c3[2] | 0})`; tx2.fillRect(0, i, 2, 1); });
+    const TW2 = cs === 'syringe' ? 32 : 2, tc = document.createElement('canvas'); tc.width = TW2; tc.height = cols.length; const tx2 = tc.getContext('2d');
+    cols.forEach((c3, i) => { tx2.fillStyle = `rgb(${c3[0] | 0},${c3[1] | 0},${c3[2] | 0})`; tx2.fillRect(0, i, TW2, 1); });
     const st = new T3.CanvasTexture(tc); st.colorSpace = T3.SRGBColorSpace; st.flipY = false; st.magFilter = T3.LinearFilter;
     const lg = new T3.LatheGeometry(prof.map(([r, y]) => new T3.Vector2(r, y)), 28); lg.rotateZ(-Math.PI / 2);   // lathe axis (y) -> along the cue (x)
     const sm = new T3.MeshStandardMaterial({ map: st, ...matOpts }); if (glow) { sm.emissive = new T3.Color(glow); sm.emissiveIntensity = 0.25; }
     grp.add(new T3.Mesh(lg, sm));
+    if (cs === 'syringe') grp.userData.liq = { tc, tx2, st, cols, ts: prof.map(([r, y]) => y / len), hw: Math.max(hw[Math.round(pad + 0.4 * LP)], 1) * m, key: '' };   // the barrel is repainted live (sloshing blood)
     // cut the shaft out of the artwork: what's left is everything sticking out of it
     for (let X = 0; X < CW; X++) if (hw[X] > 0.5) { const h = hw[X] * 1.08 + 1.5; x.clearRect(X, MID - h, 1, h * 2); }
   }
@@ -3801,11 +3847,31 @@ function g3Cue(show) {
   const tip = new T3.Vector3(c.x - Math.cos(AIM) * gap, R + gap * Math.sin(E), c.y - Math.sin(AIM) * gap);
   const n = new T3.Vector3(0, 1, 0).addScaledVector(u, -u.y).normalize(), z = new T3.Vector3().crossVectors(u, n);
   mdl.matrix.makeBasis(u, n, z).setPosition(tip); mdl.matrixWorldNeedsUpdate = true;
-  return cs + AIM.toFixed(5) + pull.toFixed(4);
+  let lk = '';
+  const lq = mdl.userData.liq;
+  if (lq) {   // syringe: blood up to the sloshing surface, air after it; the surface tips across the barrel (around its sides) and ripples
+    const sC = liqSurface(), tw = Math.tan(LIQ.phi) * lq.hw / CUE_LEN(cs), W2 = lq.tc.width;
+    lk = sC.toFixed(4) + LIQ.phi.toFixed(3) + LIQ.rip.toFixed(2) + LIQ.bub.length;
+    if (lk !== lq.key) {
+      lq.key = lk; const x2 = lq.tx2;
+      lq.ts.forEach((t, i) => {
+        if (t < 0.275 || t > 0.55) return;
+        const c3 = lq.cols[i];
+        for (let j = 0; j < W2; j++) {
+          const a = (j + 0.5) / W2 * Math.PI * 2, rip = LIQ.rip * Math.sin(Math.cos(a) * 3.2 + LIQ.t * 11) * 0.01, surf = sC + Math.cos(a) * tw + rip;
+          const air = t > surf, bub = !air && LIQ.bub.some(bb => Math.abs(bb.t - t) < 0.006 && Math.abs(Math.cos(a) - bb.s) < 0.25);
+          x2.fillStyle = air ? '#d4e6f2' : bub ? '#ffd8dc' : Math.abs(t - surf) < 0.006 ? '#ff6f7c' : `rgb(${c3[0] | 0},${c3[1] | 0},${c3[2] | 0})`;
+          x2.fillRect(j, i, 1, 1);
+        }
+      });
+      lq.st.needsUpdate = true;
+    }
+  }
+  return cs + AIM.toFixed(5) + pull.toFixed(4) + lk;
 }
 function g3Render() {
   if (!G3.on || !G3.r) return;
-  const T3 = THREE, key = SV.style + SV.felt + (TPAD[SV.style] || '');
+  const T3 = THREE, key = SV.style + SV.felt + (TPAD[SV.style] || '') + (SV.ret || 'near');
   if (!G3.scene || G3.key !== key) { g3Build(); G3.key = key; G3.rk = ''; }
   const M = VIEW.M, S = VIEW.S, k = VIEW.k || 1, hz = VIEW.hz || 0, d = VIEW.dpr, rpx = R * S, now = performance.now();
   // camera: the game's own table -> screen mapping, made 3D (up goes up the screen by hz, depth toward you)
@@ -3830,11 +3896,11 @@ function g3Render() {
     for (let i = ret.length - 1; i >= 0; i--) if (ret[i].b.on) ret.splice(i, 1);
     ret.forEach((q, i) => {
       if (at.has(q.b)) return;   // still dropping into its pocket
-      const slot = CH.x0 + CH.r * 1.1 + i * CH.r * 2.04, ent = CH.x1 - CH.r * 1.1;
+      const slot = CH.x0 + CH.r * 1.1 + i * CH.sp, ent = CH.x1 - CH.r * 1.1;
       const dur = Math.max(0.2, (ent - slot) / 1.05) * 1000, u = q.t ? (now - (q.t + 900)) / dur : 1;
       if (u < 0) return;         // rolling through the table, out of sight
       const e = 1 - Math.pow(1 - Math.min(1, u), 2.2);
-      at.set(q.b, [ent + (slot - ent) * e, CH.y, CH.z, 1]);
+      const along = ent + (slot - ent) * e; at.set(q.b, CH.alongX ? [along, CH.y, CH.fixed, 1] : [CH.fixed, CH.y, along, 1]);
     });
   }
   let rk = M.map(v => v.toFixed(2)).join() + k.toFixed(4) + VIEW.w + VIEW.h;
@@ -3952,7 +4018,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 129;
+const BUILD = 130;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
