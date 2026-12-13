@@ -561,7 +561,8 @@ const cbOwned = id => { const it = CB_SHOP.find(c => c[0] === id); return !!it &
 if (!SV.ballsV) { SV.ballsV = 1; SV.balls = 'match'; }   // one time: balls now follow the table theme (still changeable)
 if (SV.balls !== 'match' && !(SV.balls.startsWith('t:') && TB[SV.balls.slice(2)]) && !BALL_STYLES.some(t => t[0] === SV.balls)) SV.balls = BALL_STYLES.some(t => t[0] === SV.style) ? SV.style : 'pro'; // ball look, picked separately
 const STY = () => SV.style;
-const save = () => { if (FLOAT) { FS.view = SV.view; fsave(); } try { const o = MY_LOOK ? { ...SV, ...MY_LOOK } : SV; localStorage.setItem(KEY, JSON.stringify(FLOAT ? { ...o, view: FLOAT.realView } : o)); } catch (e) { } };
+var SYNC8 = null;   // account sync of 8 Ball progress (set up in the ACCOUNT SYNC section)
+const save = () => { if (FLOAT) { FS.view = SV.view; fsave(); } try { const o = MY_LOOK ? { ...SV, ...MY_LOOK } : SV; localStorage.setItem(KEY, JSON.stringify(FLOAT ? { ...o, view: FLOAT.realView } : o)); } catch (e) { } if (SYNC8) SYNC8.changed(); };
 let MY_LOOK = null;   // online: my own table/cloth/balls/cue ball, kept here while the other player's are showing
 
 // =====================================================================
@@ -3868,7 +3869,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 125;
+const BUILD = 126;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -3883,16 +3884,22 @@ function onErr(e) {
   if (c === 'own') return "That's your own game: send the number to your friend.";
   return (e && e.message) || 'Something went wrong.';
 }
-async function onReady() {
-  if (ON.ready) return ON.ready;
-  return (ON.ready = (async () => {
+// load Firebase and find out who's signed in (no guest sign-in here)
+async function fbInit() {
+  if (ON.fbp) return ON.fbp;
+  return (ON.fbp = (async () => {
     const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
     if (!window.firebase) await loadJs(base + 'firebase-app-compat.js');
     await Promise.all([firebase.auth ? 0 : loadJs(base + 'firebase-auth-compat.js'), firebase.firestore ? 0 : loadJs(base + 'firebase-firestore-compat.js')]);
     if (!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
     ON.db = firebase.firestore();
-    const auth = firebase.auth();
-    let u = await new Promise(r => { const un = auth.onAuthStateChanged(x => { un(); r(x); }); });
+    return await new Promise(r => { const un = firebase.auth().onAuthStateChanged(x => { un(); r(x); }); });
+  })().catch(e => { ON.fbp = null; throw e; }));
+}
+async function onReady() {
+  if (ON.ready) return ON.ready;
+  return (ON.ready = (async () => {
+    let u = await fbInit(); const auth = firebase.auth(); u = auth.currentUser || u;
     if (!u) u = (await auth.signInAnonymously()).user;
     ON.uid = u.uid;
   })().catch(e => { ON.ready = null; throw e; }));
@@ -4184,6 +4191,94 @@ async function openFriends8() {
   } catch (er) { ov.innerHTML = `<div class="card fr8"><h3>Friends</h3><p>${esc(onErr(er))}</p><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-fr="done">OK</button></div></div>`; }
 }
 $('fr8Btn').onclick = () => openFriends8();
+// =====================================================================
+// ACCOUNT SYNC: signed in on the Arcade, your 8 Ball progress, tickets and cues follow you between devices
+// - 8 Ball progress: poolSave/{uid}. Records, games and unlocks are combined; picks (table, cue, names...) go with the newest
+// - tickets and cues: the Arcade save (saves/{uid} state.profile), the same one the Arcade home page syncs
+// =====================================================================
+const SYNC_KEYS = ['rec', 'games', 'streak', 'dailyWin', 'tutDone', 'names', 'pvpCues', 'giftCues', 'cuesKept', 'codesUsed', 'onPals', 'style', 'felt', 'balls', 'cueSkin', 'cue', 'timer'];
+const NEWEST = ['streak', 'names', 'pvpCues', 'style', 'felt', 'balls', 'cueSkin', 'cue', 'timer'];
+const mine8 = () => { const o = MY_LOOK ? { ...SV, ...MY_LOOK } : SV, r = {}; for (const k of SYNC_KEYS) if (o[k] !== undefined) r[k] = o[k]; return JSON.parse(JSON.stringify(r)); };
+function merge8(a, b, bNewer) {   // a = this device, b = the account
+  const m = {};
+  for (const k of SYNC_KEYS) {
+    const x = a[k], y = b[k];
+    if (y === undefined || y === null) { if (x !== undefined) m[k] = x; continue; }
+    if (x === undefined || x === null) { m[k] = y; continue; }
+    if (NEWEST.includes(k)) m[k] = bNewer ? y : x;
+    else if (k === 'rec') { m[k] = {}; for (const id of new Set([...Object.keys(x), ...Object.keys(y)])) { const p = x[id] || {}, q = y[id] || {}; m[k][id] = { w: Math.max(p.w || 0, q.w || 0), l: Math.max(p.l || 0, q.l || 0) }; } }
+    else if (k === 'games') m[k] = Math.max(+x || 0, +y || 0);
+    else if (k === 'tutDone') m[k] = x || y;
+    else if (k === 'dailyWin') m[k] = (Date.parse(x) || 0) >= (Date.parse(y) || 0) ? x : y;
+    else if (k === 'onPals') { const by = new Map(); for (const q of [...y, ...x]) { const o = by.get(q.uid); if (!o || (q.at || 0) > (o.at || 0)) by.set(q.uid, q); } m[k] = [...by.values()].sort((p, q) => (q.at || 0) - (p.at || 0)).slice(0, 6); }
+    else if (Array.isArray(x) && Array.isArray(y)) m[k] = [...new Set([...x, ...y])];
+    else m[k] = bNewer ? y : x;
+  }
+  return m;
+}
+SYNC8 = {
+  uid: null, t: null, pt: null, busy: false, last: '',
+  // something changed here: remember when, and send it in a moment
+  changed() {
+    if (!this.uid || this.applying) return;
+    const j = JSON.stringify(mine8()); if (j === this.last) return;
+    SV.s8At = Date.now(); try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); o.s8At = SV.s8At; localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { }
+    clearTimeout(this.t); this.t = setTimeout(() => this.push(), 2500);
+  },
+  async push() {
+    if (!this.uid) return; clearTimeout(this.t);
+    const m = mine8(), j = JSON.stringify(m); if (j === this.last) return;
+    try { await ON.db.collection('poolSave').doc(this.uid).set({ sv: m, at: SV.s8At || Date.now() }, { merge: true }); this.last = j; } catch (e) { }
+  },
+  apply(m) {
+    this.applying = true;
+    for (const k of SYNC_KEYS) if (m[k] !== undefined) { if (MY_LOOK && k in MY_LOOK) MY_LOOK[k] = m[k]; else SV[k] = m[k]; }
+    save(); this.applying = false;
+    tableCanvas = null; if (G) G.balls.forEach(b => b.dirty = true);
+    if (!$('menu').hidden && !anyOv()) renderMenu(), renderPals();
+  },
+  // pull the account copy, combine it with this device's, and send back the result
+  async sync() {
+    if (!this.uid || this.busy) return; this.busy = true;
+    try {
+      const ref = ON.db.collection('poolSave').doc(this.uid), sn = await ref.get({ source: 'server' }), c = sn.exists ? sn.data() : null;
+      const here = mine8(), m = c && c.sv ? merge8(here, c.sv, (c.at || 0) > (SV.s8At || 0)) : here, jm = JSON.stringify(m);
+      if (c && c.at > (SV.s8At || 0)) SV.s8At = c.at;
+      if (jm !== JSON.stringify(here)) { this.last = jm; this.apply(m); if (c && !SV.s8Told) { SV.s8Told = 1; save(); toast('8 Ball progress synced with your Arcade account', 'good'); } }
+      if (!c || jm !== JSON.stringify(c.sv)) { await ref.set({ sv: m, at: Math.max(SV.s8At || 0, Date.now()) }, { merge: true }); }
+      this.last = jm;
+      await this.syncProfile();
+    } catch (e) { } finally { this.busy = false; }
+  },
+  // tickets and cues: newest copy wins; the very first time on a device, both are combined
+  async syncProfile() {
+    if (!AR) return;
+    const sref = ON.db.collection('saves').doc(this.uid), ss = await sref.get({ source: 'server' }), d = ss.exists ? ss.data() : null;
+    let cp = d && d.state && d.state.profile;
+    if (!d) { const ps = await ON.db.collection('poolSave').doc(this.uid).get(); cp = ps.exists ? ps.data().profile : null; }   // no Arcade save yet: keep it with 8 Ball's
+    const lp = AR.profile(), put = async p => { if (d) await sref.update({ 'state.profile': p, updatedAt: Math.max(Date.now(), (d.updatedAt || 0) + 1) }); else await ON.db.collection('poolSave').doc(this.uid).set({ profile: p }, { merge: true }); };
+    const setLocal = p => { try { localStorage.setItem('pocketArcade.profile', JSON.stringify(p)); } catch (e) { } if (!$('menu').hidden && !anyOv()) renderMenu(); };
+    if (cp && !SV.p8Merged) {
+      const m = Object.assign({}, (cp.at || 0) > (lp.at || 0) ? cp : lp);
+      m.owned = [...new Set([...(cp.owned || []), ...(lp.owned || [])])]; m.tickets = Math.max(cp.tickets || 0, lp.tickets || 0); m.earned = Math.max(cp.earned || 0, lp.earned || 0); m.at = Date.now();
+      setLocal(m); await put(m); SV.p8Merged = 1; save(); return;
+    }
+    SV.p8Merged = 1;
+    if (cp && (cp.at || 0) > (lp.at || 0)) setLocal(cp);
+    else if (!cp || (lp.at || 0) > (cp.at || 0)) await put(lp);
+  },
+  profileChanged() { if (!this.uid) return; clearTimeout(this.pt); this.pt = setTimeout(() => this.syncProfile().catch(() => { }), 2500); },
+  async start() {
+    let u = null; try { u = await fbInit(); u = firebase.auth().currentUser || u; } catch (e) { return; }
+    if (!u || u.isAnonymous) return;
+    this.uid = u.uid;
+    if (AR) { const prev = AR.onProfile; AR.onProfile = p => { if (prev) try { prev(p); } catch (e) { } this.profileChanged(); }; }
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.push(); } else this.sync(); });
+    addEventListener('pagehide', () => this.push());
+    await this.sync();
+  }
+};
+setTimeout(() => SYNC8.start(), 1200);
 function onInvitePop(d, ref) {
   document.querySelectorAll('.ov.invpop').forEach(o => o.remove());
   const ov = document.createElement('div'); ov.className = 'ov invpop';
