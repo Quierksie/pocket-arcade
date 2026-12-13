@@ -320,6 +320,16 @@ html.float .fmgrip i { font-style: normal; font-size: 15px; letter-spacing: 0; o
 #tutCard.ok { border-color: #49d17d; }
 #tutCard.ok h4::after { content: '  ✓'; color: #49d17d; }
 kbd { display: inline-block; min-width: 1.5em; padding: 0 5px; border-radius: 5px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); border-bottom-width: 2px; font: 800 12px/1.5 system-ui, sans-serif; text-align: center; color: #fff; }
+.onl { display: grid; grid-template-columns: 1fr 104px; gap: 8px; }
+.onl .big { margin: 0; }
+#onCode { text-align: center; font: 900 22px/1 system-ui, sans-serif; letter-spacing: .18em; border-radius: 16px; border: 2px dashed rgba(255,255,255,.3); background: rgba(0,0,0,.25); color: #fff; padding: 0 6px; min-width: 0; }
+#onCode:focus { outline: none; border-color: #ffd34d; border-style: solid; }
+.inv .qr { width: 210px; height: 210px; margin: 6px auto 2px; padding: 10px; border-radius: 16px; background: #fff; }
+.inv .qr svg { width: 100%; height: 100%; display: block; }
+.inv .code { font: 900 46px/1 system-ui, sans-serif; letter-spacing: .14em; text-align: center; margin: 8px 0 2px; color: #ffd34d; }
+.inv .wait { text-align: center; color: var(--soft); font-weight: 800; margin: 8px 0 4px; }
+.inv .wait i { display: inline-block; animation: blink 1.2s infinite; font-style: normal; }
+@keyframes blink { 50% { opacity: .2; } }
 .foff { display: none !important; }
 #fbar { position: fixed; z-index: 40; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(20,15,12,.92); border: 1px solid #5a4636; box-shadow: 0 8px 22px rgba(0,0,0,.45); font-size: 13px; font-weight: 800; color: #f3e6cf; }
 #fbar button { padding: 6px 9px; border-radius: 10px; background: rgba(255,255,255,.06); white-space: nowrap; }
@@ -350,7 +360,9 @@ html.falt, html.falt * { cursor: move !important; }
       <div class="hero"><canvas id="heroBall" width="184" height="184"></canvas><div><b>8 Ball</b><small>Sink your group, then the 8. Play a bot or a friend on this device.</small></div></div>
       <h2>Play a bot</h2>
       <div class="bots" id="bots"></div>
-      <h2>Play with a friend</h2>
+      <h2>Play online</h2>
+      <div class="onl"><button class="big" id="onHost">🌐 Play a friend online</button><input id="onCode" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="Code" aria-label="Join with a 4-digit code"></div>
+      <h2>Play with a friend here</h2>
       <div class="pvp"><input id="p1" maxlength="14" placeholder="Player 1" aria-label="Player 1 name"><input id="p2" maxlength="14" placeholder="Player 2" aria-label="Player 2 name"></div>
       <div class="pvp" id="pvpCues"></div>
       <button class="big" id="pvpGo">Play on this device</button>
@@ -523,7 +535,11 @@ const colOf = n => COLORS[n === 8 ? 8 : n > 8 ? n - 8 : n];
 const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 const groupOf = n => n === 8 ? 'eight' : n < 8 ? 'solid' : 'stripe';
 const ident = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
-const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.5; // ~normal, sd ~1
+// shots use a seeded random generator, so a shot replays exactly the same on another screen
+let RNG = Math.random;
+const ON = { msgs: null };   // online state (filled in by the ONLINE section)
+const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const gauss = () => (RNG() + RNG() + RNG() - 1.5) / 0.5; // ~normal, sd ~1
 
 function newBall(n, x, y) { return { n, x, y, vx: 0, vy: 0, on: true, m: randRot(), dirty: true, f: 0, side: 0, roll: 0, rc: 0 }; }
 function randRot() { // random orientation so numbers don't all face up
@@ -2504,6 +2520,7 @@ function newGame(players, breaker, mode) {
   showScreen('game'); renderHud(); requestAnimationFrame(() => { layout(); drawSpinMini(); startTurn(); });
 }
 function startTurn() {
+  if (G.mode === 'online' && G.shotMine) onPushState(null);
   if (G.over) return;
   const pl = G.players[G.turn];
   G.phase = 'aim'; G.botAim = false; G.call8 = null;
@@ -2541,11 +2558,15 @@ function shoot(power) {
   strikeAnim = { t: performance.now(), pull: clamp(power, 0, 1) };
   setControls();
   sound('cue', speed / VMAX);
-  const p = clamp(power, 0, 1), ang = AIM + gauss() * (0.0007 + 0.0032 * p * p), sp = speed * (1 + gauss() * 0.012);
-  setTimeout(() => { strikeAnim = null; strike(G.balls, ang, sp, SPIN); G.shots++; }, 90);
+  const p = clamp(power, 0, 1), ang = AIM + gauss() * (0.0007 + 0.0032 * p * p), sp = speed * (1 + gauss() * 0.012), seed = (Math.random() * 2 ** 31) | 0, spin = { ...SPIN };
+  if (G.mode === 'online') onShotOut({ ang, sp, spin, seed, pull: p });
+  setTimeout(() => { strikeAnim = null; RNG = mulberry(seed); strike(G.balls, ang, sp, spin); G.shots++; }, 90);
 }
 function afterShot() {
+  RNG = Math.random;
   if (G.mode === 'tut') return tutAfterShot();
+  if (G.mode === 'online' && G.remoteShot) return onRemoteShotDone();
+  if (G.mode === 'online') ON.msgs = [];
   const ev = G.ev, me = G.players[G.turn], oi = 1 - G.turn, opp = G.players[oi];
   const j = judge(G, G.before, ev);
   if (!me.bot) {   // ticket stats for the end-of-game card
@@ -2573,8 +2594,9 @@ function afterShot() {
   startTurn();
 }
 function gameOver(win, why) {
+  if (G.mode === 'online' && G.shotMine) onPushState({ win, why });
   G.over = { win, why }; G.phase = 'over'; setControls(); renderHud();
-  const w = G.players[win], youWin = G.mode === 'bot' ? !w.bot : null;
+  const w = G.players[win], youWin = G.mode === 'bot' || G.mode === 'online' ? !w.bot : null;
   SV.games++;
   if (G.mode === 'bot') { const bot = G.players.find(p => p.bot).bot, r = SV.rec[bot.id] || (SV.rec[bot.id] = { w: 0, l: 0 }); youWin ? r.w++ : r.l++; }
   save(); renderMenu();
@@ -2586,6 +2608,7 @@ function gameOver(win, why) {
     if (tk.pots) lines.push([`${tk.pots} ball${tk.pots > 1 ? 's' : ''} sunk`, tk.pots * 2]);
     if (tk.multi) lines.push([`${tk.multi > 1 ? tk.multi + '× ' : ''}2+ balls in one shot`, tk.multi * 4]);
     if (youWin && !tk.fouls) lines.push(['Won without a foul', 10]);
+    if (youWin && G.mode === 'online') lines.push(['Beat a friend online', 25]);
   }
   if (G.mode === 'bot') {
     if (youWin) {
@@ -2598,20 +2621,30 @@ function gameOver(win, why) {
   sound(youWin === false ? 'lose' : 'win');
   setTimeout(() => {
     const ov = document.createElement('div'); ov.className = 'ov';
-    const title = G.mode === 'bot' ? (youWin ? 'You win!' : `${esc(w.name)} wins`) : `${esc(w.name)} wins!`;
-    ov.innerHTML = `<div class="card"><div class="winball"><canvas width="140" height="140"></canvas></div><h3>${title}</h3><p>${esc(why)}</p><p class="earn">+${earned} 🎟 tickets</p>${lines.length ? `<div class="tkl">${lines.map(([t, v]) => `<span>${esc(t)}<b>+${v}</b></span>`).join('')}</div>` : ''}<p class="earn" style="margin-top:0">${TRY_CUE && !cueOwned(TRY_CUE) ? ` · liked the ${CUE_SHOP.find(c => c[0] === TRY_CUE)[1]} cue? Buy it in Customize` : ''}</p>${G.mode === 'bot' ? `<p>Vs ${esc(G.players.find(p => p.bot).name)}: ${SV.rec[G.players.find(p => p.bot).bot.id].w}W ${SV.rec[G.players.find(p => p.bot).bot.id].l}L</p>` : ''}<div class="btns"><button class="btn alt" data-a="menu">Menu</button><button class="btn" data-a="again">Rematch</button></div></div>`;
+    const title = G.mode === 'bot' || G.mode === 'online' ? (youWin ? 'You win!' : `${esc(w.name)} wins`) : `${esc(w.name)} wins!`;
+    ov.innerHTML = `<div class="card"><div class="winball"><canvas width="140" height="140"></canvas></div><h3>${title}</h3><p>${esc(why)}</p><p class="earn">+${earned} 🎟 tickets</p>${lines.length ? `<div class="tkl">${lines.map(([t, v]) => `<span>${esc(t)}<b>+${v}</b></span>`).join('')}</div>` : ''}<p class="earn" style="margin-top:0">${TRY_CUE && !cueOwned(TRY_CUE) ? ` · liked the ${CUE_SHOP.find(c => c[0] === TRY_CUE)[1]} cue? Buy it in Customize` : ''}</p>${G.mode === 'bot' ? `<p>Vs ${esc(G.players.find(p => p.bot).name)}: ${SV.rec[G.players.find(p => p.bot).bot.id].w}W ${SV.rec[G.players.find(p => p.bot).bot.id].l}L</p>` : ''}<div class="btns"><button class="btn alt" data-a="menu">Menu <kbd>M</kbd></button><button class="btn" data-a="again">Rematch <kbd>R</kbd></button></div></div>`;
     drawIcon(ov.querySelector('canvas'), 8);
     ov.onclick = e => {
       const a = e.target.closest('[data-a]'); if (!a) return; ov.remove();
-      if (a.dataset.a === 'again') newGame(G.players.map(p => ({ name: p.name, bot: p.bot, col: p.col, cue: p.cue })), 1 - G.breaker, G.mode);
-      else showScreen('menu');
+      if (a.dataset.a === 'again' && G.mode === 'online') onRematch();
+      else if (a.dataset.a === 'again') newGame(G.players.map(p => ({ name: p.name, bot: p.bot, col: p.col, cue: p.cue })), 1 - G.breaker, G.mode);
+      else { if (G.mode === 'online') onLeave(); showScreen('menu'); }
     };
     document.body.append(ov);
+    // keyboard: M for the menu, R for a rematch
+    const key = e => {
+      if (!ov.isConnected) return document.removeEventListener('keydown', key, true);
+      const k = (e.key || '').toLowerCase(); if ((k !== 'm' && k !== 'r') || e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault(); e.stopImmediatePropagation(); document.removeEventListener('keydown', key, true);
+      const b = ov.querySelector(`[data-a=${k === 'm' ? 'menu' : 'again'}]`); if (b) b.click();
+    };
+    document.addEventListener('keydown', key, true);
   }, 700);
 }
 
 // ---- bot turn ----
 function runBot() {
+  if (curBot() && curBot().remote) return;
   const bot = curBot(); G.phase = 'aim'; setControls();
   $('hudMid').textContent = 'thinking…';
   botPlan(G, bot, function go(plan) {
@@ -2647,7 +2680,7 @@ function runBot() {
 
 // ---- shot timer: a ring round the shooter's avatar; run out and it's a foul ----
 function tickTimer() {
-  if (!G || !SV.timer || G.over || G.phase !== 'aim' || curBot() || G.mode === 'tut') return;
+  if (!G || !SV.timer || G.over || G.phase !== 'aim' || curBot() || G.mode === 'tut' || G.mode === 'online') return;
   const now = performance.now();
   if (document.querySelector('.ov')) { G.clock = now - G.clockUsed; return; }   // paused while a menu is open
   G.clockUsed = now - G.clock;
@@ -2676,6 +2709,7 @@ function loop(t) {
     if (!moving(G.balls) && G.ev) { acc = 0; G.phase = 'judging'; setTimeout(afterShot, 250 / FF()); }
   } else acc = 0;
   kbStep(dt);
+  if (G && G.mode === 'online') onTick(dt);
   if (TUT) tutTick();
   if (VIEW.cueLock) cueLockStep(dt);
   if (VIEW.iso && VIEW.area && VIEW.area.base != null) {   // ease the camera toward where it's been turned
@@ -2714,6 +2748,7 @@ function renderHud() {
 }
 let toastT = 0;
 function toast(msg, kind) {
+  if (ON.msgs) ON.msgs.push([msg, kind || '']);
   const t = $('toast'); t.innerHTML = `<i>${kind === 'bad' ? '!' : kind === 'good' ? '★' : '●'}</i><span>${esc(msg)}</span>`; t.className = 'toast on ' + (kind || '');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
 }
@@ -3031,7 +3066,7 @@ function openPause() {
   const canForfeit = !G.over && (G.mode === 'pvp' || !curBot() || true);
   ov.innerHTML = `<div class="card"><h3>Paused</h3>
     <div class="pgrid"><button class="btn" data-p="resume">Resume</button>
-    <button class="btn alt" data-p="restart">Restart</button>
+    ${G.mode === 'online' ? `<button class="btn alt" data-p="invite">Game ${esc(G.code)}</button>` : `<button class="btn alt" data-p="restart">Restart</button>`}
     ${canForfeit ? `<button class="btn danger" data-p="forfeit">${G.mode === 'bot' ? 'Forfeit' : `Forfeit (${esc(G.players[G.turn].name)})`}</button>` : ''}</div>
     <div class="pgrid" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px"><button class="btn alt" data-p="zout">Zoom −</button><button class="btn alt" data-p="zin">Zoom +</button><button class="btn alt" data-p="ff">⏩ ${FF()}×</button></div>
     <button class="rowbtn" data-p="settings" style="margin-top:12px">Settings<i>›</i></button>
@@ -3047,6 +3082,8 @@ function openPause() {
     else if (k === 'zin' || k === 'zout') setZoom((SV.zoom || 1) + (k === 'zin' ? 0.25 : -0.25));
     else if (k === 'ff') { $('ffBtn').click(); a.textContent = `⏩ ${FF()}×`; }
     else if (k === 'restart') { close(); newGame(G.players.map(p => ({ name: p.name, bot: p.bot, col: p.col, cue: p.cue })), G.breaker, G.mode); }
+    else if (k === 'invite') { close(); toast(`Online game ${G.code} · ${joinLink(G.code)}`, ''); }
+    else if (k === 'forfeit' && G.mode === 'online') { if (!confirm('Forfeit this game?')) return; close(); G.forfeit = true; onLeave(true); gameOver(1 - G.me, 'You forfeited'); }
     else if (k === 'forfeit') { if (!confirm('Forfeit this game?')) return; close(); const loser = G.mode === 'bot' ? G.players.findIndex(p => !p.bot) : G.turn; G.forfeit = true; gameOver(1 - loser, `${G.players[loser].name} forfeited`); }
     else if (k === 'menu') { close(); G = null; showScreen('menu'); }
     else if (k === 'settings') { close(); $('setBtn').click(); }
@@ -3572,6 +3609,201 @@ function tutFinish() {
 }
 function tutEnd() { TUT = null; const c = $('tutCard'); if (c) c.remove(); }
 $('tutBtn').onclick = () => startTutorial();
+
+// =====================================================================
+// ONLINE 1v1. One step to join: a link, a QR code or a 4-digit number. No account needed (guests sign in
+// anonymously). Firestore pool/{code}: p (the two players), st (the table after shot n), shot (the latest shot:
+// angle, speed, spin and the seed of its randomness, so both screens play it the same), aim (live aiming)
+// =====================================================================
+const FB_CONFIG = { apiKey: 'AIzaSyDKdZ2RGPp45SrXGtpse9-kBpcJOQ9gVoQ', authDomain: 'pocket-arcade-9bcbf.firebaseapp.com', projectId: 'pocket-arcade-9bcbf', storageBucket: 'pocket-arcade-9bcbf.firebasestorage.app', messagingSenderId: '187036226775', appId: '1:187036226775:web:6628259ce35cfabd668c92' };
+Object.assign(ON, { ready: null, db: null, uid: null, unsub: null, d: null, q: Promise.resolve(), msgs: null, aimT: 0, aimK: '', tgt: null, card: null });
+const loadJs = src => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => no({ code: 'unavailable' }); document.head.append(sc); });
+const joinLink = code => location.origin + location.pathname + '?join=' + code;
+const onRef = code => ON.db.collection('pool').doc(code);
+const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
+const myOnlineName = () => (SV.names[0] || (AR && AR.profile().name) || 'Player').slice(0, 14);
+function onErr(e) {
+  const c = e && e.code;
+  if (c === 'auth/operation-not-allowed' || c === 'auth/admin-restricted-operation') return "Online play isn't switched on yet (guest sign-in is off in the arcade's Firebase).";
+  if (c === 'permission-denied') return "Online play isn't switched on yet (the arcade's database rules need the 8 Ball part).";
+  if (c === 'unavailable' || c === 'auth/network-request-failed') return 'No internet connection right now.';
+  if (c === 'nogame') return 'No game with that number. Check it and try again.';
+  if (c === 'full') return 'That game already has two players.';
+  if (c === 'own') return "That's your own game: send the number to your friend.";
+  return (e && e.message) || 'Something went wrong.';
+}
+async function onReady() {
+  if (ON.ready) return ON.ready;
+  return (ON.ready = (async () => {
+    const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    if (!window.firebase) await loadJs(base + 'firebase-app-compat.js');
+    await Promise.all([firebase.auth ? 0 : loadJs(base + 'firebase-auth-compat.js'), firebase.firestore ? 0 : loadJs(base + 'firebase-firestore-compat.js')]);
+    if (!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
+    ON.db = firebase.firestore();
+    const auth = firebase.auth();
+    let u = await new Promise(r => { const un = auth.onAuthStateChanged(x => { un(); r(x); }); });
+    if (!u) u = (await auth.signInAnonymously()).user;
+    ON.uid = u.uid;
+  })().catch(e => { ON.ready = null; throw e; }));
+}
+const onWrite = data => (ON.q = ON.q.then(() => onRef(G.code).update(Object.assign(data, { updated: onTs() }))).catch(e => toast(onErr(e), 'bad')));
+// positions go out rounded, and the sender keeps the rounded numbers too, so both screens start every shot from exactly the same table
+const packBalls = bs => bs.map(b => { b.x = +b.x.toFixed(5); b.y = +b.y.toFixed(5); return [b.n, b.x, b.y, b.on ? 1 : 0]; });
+function onCard(html, onclick) {
+  if (ON.card) ON.card.remove();
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="card inv">${html}</div>`; ov.onclick = e => onclick && onclick(e, ov);
+  document.body.append(ov); ON.card = ov; return ov;
+}
+const onCardClose = () => { if (ON.card) { ON.card.remove(); ON.card = null; } };
+// ---- host: make a game, show the number, QR code and link, wait for the friend ----
+async function onHost() {
+  if (anyOv()) return;
+  onCard('<h3>Online game</h3><p class="wait">Setting up<i>…</i></p>', (e, ov) => { if (e.target.closest('[data-o=cancel]')) { onCardClose(); onDetach(); } });
+  try {
+    await onReady();
+    const me = { uid: ON.uid, name: myOnlineName(), cue: TRY_CUE || SV.cue }, breaker = Math.random() < .5 ? 0 : 1;
+    let code = null;
+    for (let t = 0; t < 12 && !code; t++) {
+      const c = String(1000 + Math.floor(Math.random() * 9000)), ref = onRef(c);
+      await ON.db.runTransaction(async tx => {
+        const sn = await tx.get(ref), d = sn.exists ? sn.data() : null, stale = d && (d.status === 'done' || !d.updated || Date.now() - d.updated.toMillis() > 6 * 3600e3);
+        if (d && !stale) return;
+        tx.set(ref, { v: 1, code: c, status: 'waiting', uids: [ON.uid], p: [me, null], g: 1, breaker, st: { n: 0, g: 1, balls: packBalls(rack()), turn: breaker, gr: [null, null], bih: 1, brk: 1, over: null, msgs: [] }, shot: null, aim: null, rematch: [false, false], left: null, created: onTs(), updated: onTs() });
+        code = c;
+      });
+    }
+    if (!code) throw new Error('Could not get a game number. Try again.');
+    onInvite(code);
+    onListen(code);
+  } catch (e) { onCard(`<h3>Online game</h3><p>${esc(onErr(e))}</p><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-o="cancel">OK</button></div>`, (e2) => { if (e2.target.closest('[data-o]')) onCardClose(); }); }
+}
+async function onQr(text) {
+  if (!window.qrcode) await loadJs('lib/qrcode.js');
+  const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+}
+async function onInvite(code) {
+  const link = joinLink(code);
+  onCard(`<h3>Play a friend online</h3><p>Your friend scans this, opens the link, or types the number into 8 Ball.</p><div class="qr" id="onQrBox"></div><div class="code">${code}</div>
+    <div class="btns"><button class="btn alt" data-o="copy">Copy link</button><button class="btn" data-o="share">Share…</button></div>
+    <p class="wait">Waiting for your friend<i>…</i></p><div class="btns" style="grid-template-columns:1fr"><button class="btn alt" data-o="cancel">Cancel</button></div>`, async (e) => {
+    const b = e.target.closest('[data-o]'); if (!b) return;
+    if (b.dataset.o === 'copy') { try { await navigator.clipboard.writeText(link); toast('Link copied: send it to your friend', 'good'); } catch (er) { prompt('Copy this link:', link); } }
+    if (b.dataset.o === 'share') { if (navigator.share) navigator.share({ title: '8 Ball', text: `Play 8 Ball with me! Game ${code}`, url: link }).catch(() => { }); else { try { await navigator.clipboard.writeText(link); toast('Link copied: send it to your friend', 'good'); } catch (er) { prompt('Copy this link:', link); } } }
+    if (b.dataset.o === 'cancel') { onCardClose(); onDetach(); try { await onRef(code).update({ status: 'done', updated: onTs() }); } catch (er) { } }
+  });
+  try { const box = $('onQrBox'); if (box) box.innerHTML = await onQr(link); } catch (e) { const box = $('onQrBox'); if (box) box.remove(); }
+}
+// ---- friend: join with the number (or the link, which comes here too) ----
+async function onJoin(code) {
+  onCard(`<h3>Joining game ${esc(code)}</h3><p class="wait">Connecting<i>…</i></p><div class="btns" style="grid-template-columns:1fr"><button class="btn alt" data-o="cancel">Cancel</button></div>`, e => { if (e.target.closest('[data-o=cancel]')) { onCardClose(); onDetach(); } });
+  try {
+    await onReady();
+    const ref = onRef(code), me = { uid: ON.uid, name: myOnlineName(), cue: TRY_CUE || SV.cue };
+    await ON.db.runTransaction(async tx => {
+      const sn = await tx.get(ref); if (!sn.exists) throw { code: 'nogame' };
+      const d = sn.data();
+      if (d.uids.includes(ON.uid)) { if (d.status === 'waiting') throw { code: 'own' }; return; }   // already in it: rejoin
+      if (d.status !== 'waiting') throw { code: d.status === 'done' ? 'nogame' : 'full' };
+      if (me.name === d.p[0].name) me.name = me.name === 'Player' ? 'Guest' : me.name + ' 2';
+      tx.update(ref, { uids: [d.uids[0], ON.uid], p: [d.p[0], me], status: 'playing', updated: onTs() });
+    });
+    onListen(code);
+  } catch (e) { onCard(`<h3>Game ${esc(code)}</h3><p>${esc(onErr(e))}</p><div class="btns" style="grid-template-columns:1fr"><button class="btn" data-o="ok">OK</button></div>`, e2 => { if (e2.target.closest('[data-o]')) onCardClose(); }); }
+}
+function onListen(code) {
+  onDetach();
+  ON.code = code;
+  ON.unsub = onRef(code).onSnapshot(sn => onSnap(sn, code), e => toast(onErr(e), 'bad'));
+}
+function onDetach() { if (ON.unsub) { ON.unsub(); ON.unsub = null; } }
+// build the table from the server's state
+function onBuild(d) {
+  const me = d.uids.indexOf(ON.uid), st = d.st;
+  onCardClose(); document.querySelectorAll('.ov').forEach(o => o.remove());
+  G = { mode: 'online', code: d.code, me, g: d.g, n: st.n, breaker: d.breaker, shots: 0, over: null, phase: 'aim', turn: st.turn, isBreak: !!st.brk, ballInHand: !!st.bih,
+    players: [0, 1].map(i => { const p = d.p[i] || { name: 'Friend' }, o = { name: p.name, col: i ? '#5aa9e6' : '#e9b949', cue: p.cue || 'classic', group: st.gr[i] || null }; if (i !== me) o.bot = { id: 'remote', remote: true, name: p.name }; return o; }),
+    balls: st.balls.map(([n, x, y, on]) => { const b = newBall(n, x, y); b.on = !!on; return b; }) };
+  AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = []; ON.tgt = null;
+  showScreen('game'); renderHud();
+  requestAnimationFrame(() => { layout(); drawSpinMini(); if (st.over) gameOver(st.over.win, st.over.why); else startTurn(); });
+  toast(`Online vs ${G.players[1 - me].name} · ${G.turn === me ? 'you break' : G.players[G.turn].name + ' breaks'}`, 'good');
+}
+function onSnap(sn, code) {
+  if (!sn.exists) { if (G && G.mode === 'online' && G.code === code && !G.over) { toast('The online game was closed', 'bad'); showScreen('menu'); } return; }
+  const d = sn.data(); ON.d = d;
+  if (d.status === 'waiting') return;   // still waiting for the friend (the invite card is up)
+  if (!d.uids.includes(ON.uid)) return;
+  // a new game (first start, a rematch, or coming back to it)
+  if (!G || G.mode !== 'online' || G.code !== code || G.g !== d.g || $('game').hidden) { if (d.status === 'playing') onBuild(d); else if (d.st.over) { onCardClose(); toast('That game is already over', ''); onDetach(); } return; }
+  onProcess();
+}
+// act on the latest server copy: their shot, their result, their aim, a rematch
+function onProcess() {
+  const d = ON.d; if (!d || !G || G.mode !== 'online' || G.g !== d.g) return;
+  const other = 1 - G.me;
+  if (d.left != null && d.left !== G.me && !G.over) { G.forfeit = true; gameOver(G.me, `${G.players[other].name} left the game`); return; }
+  // their shot: play it here the same way
+  const sh = d.shot;
+  if (sh && sh.n > G.n && sh.by !== G.me && (G.phase === 'aim' || G.phase === 'waitst')) {
+    G.n = sh.n; const c = G.balls[0]; c.x = sh.cue[0]; c.y = sh.cue[1]; c.on = true; c.dirty = true;
+    AIM = sh.ang; SPIN = sh.spin || { x: 0, y: 0 }; G.call8 = sh.call8; G.botAim = true; drawSpinMini();
+    G.before = cloneBalls(G.balls); G.ev = newEv(); G.phase = 'moving'; G.ballInHand = false; G.badPlace = false; G.remoteShot = true;
+    strikeAnim = { t: performance.now(), pull: sh.pull || 0.5 }; setControls(); sound('cue', sh.sp / VMAX);
+    setTimeout(() => { strikeAnim = null; RNG = mulberry(sh.seed); strike(G.balls, sh.ang, sh.sp, sh.spin || { x: 0, y: 0 }); G.shots++; }, 90);
+    return;
+  }
+  if (G.phase === 'waitst') onRemoteShotDone();
+  // their aim, live
+  const a = d.aim;
+  if (a && a.by !== G.me && a.n === G.n && G.turn !== G.me && G.phase === 'aim') {
+    ON.tgt = a; G.botAim = true; G.call8 = a.c;
+    if (G.ballInHand && a.x != null) { const c = G.balls[0]; c.x = a.x; c.y = a.y; c.on = true; c.dirty = true; }
+  }
+  // rematch: when both want one, the host deals a new rack
+  if (G.over && d.rematch && d.rematch[0] && d.rematch[1] && G.me === 0 && d.g === G.g) {
+    const breaker = 1 - d.breaker;
+    onWrite({ g: d.g + 1, breaker, status: 'playing', shot: null, aim: null, rematch: [false, false], left: null, st: { n: 0, g: d.g + 1, balls: packBalls(rack()), turn: breaker, gr: [null, null], bih: 1, brk: 1, over: null, msgs: [] } });
+  }
+}
+// my shot goes out as soon as it's taken, so the other screen plays it at the same time
+function onShotOut(o) {
+  G.n++; G.shotMine = true; ON.tgt = null;
+  const c = G.balls[0]; c.x = +c.x.toFixed(5); c.y = +c.y.toFixed(5);
+  onWrite({ shot: { n: G.n, by: G.me, ang: o.ang, sp: o.sp, spin: o.spin, seed: o.seed, pull: o.pull, cue: [+c.x.toFixed(5), +c.y.toFixed(5)], call8: G.call8 == null ? null : G.call8 }, aim: null });
+}
+// ...and when it's finished, the result (the shooter's table is the real one)
+function onPushState(over) {
+  G.shotMine = false;
+  const msgs = (ON.msgs || []).slice(-3); ON.msgs = null;
+  onWrite({ st: { n: G.n, g: G.g, balls: packBalls(G.balls), turn: G.turn, gr: G.players.map(p => p.group || null), bih: G.ballInHand ? 1 : 0, brk: G.isBreak ? 1 : 0, over: over || null, msgs }, status: over ? 'done' : 'playing' });
+}
+// their shot has stopped rolling here: line up with their result
+function onRemoteShotDone() {
+  const st = ON.d && ON.d.st;
+  if (!st || st.n !== G.n || st.g !== G.g) { G.phase = 'waitst'; return; }   // their result isn't here yet
+  G.remoteShot = false;
+  for (const [n, x, y, on] of st.balls) { const b = G.balls.find(q => q.n === n); if (b) { b.x = x; b.y = y; b.on = !!on; b.vx = b.vy = 0; b.dirty = true; } }
+  G.players.forEach((p, i) => p.group = st.gr[i] || null);
+  G.turn = st.turn; G.ballInHand = !!st.bih; G.isBreak = !!st.brk;
+  for (const [m, k] of st.msgs || []) toast(m, k);
+  renderHud();
+  if (st.over) gameOver(st.over.win, st.over.why); else { startTurn(); onProcess(); }
+}
+// every frame: send my aim now and then; ease their cue toward where they're aiming
+function onTick(dt) {
+  if (!G || G.over) return;
+  const now = performance.now();
+  if (G.turn === G.me && G.phase === 'aim') {
+    const c = G.balls[0], k = [AIM.toFixed(3), c.x.toFixed(3), c.y.toFixed(3), G.call8, POWER.toFixed(2)].join();
+    if (k !== ON.aimK && now - ON.aimT > 350) { ON.aimK = k; ON.aimT = now; onWrite({ aim: { by: G.me, n: G.n, a: +AIM.toFixed(4), x: G.ballInHand ? +c.x.toFixed(4) : null, y: G.ballInHand ? +c.y.toFixed(4) : null, c: G.call8 == null ? null : G.call8, pw: +POWER.toFixed(2) } }); }
+  } else if (ON.tgt && G.phase === 'aim') {
+    AIM += angDiff(ON.tgt.a, AIM) * (1 - Math.pow(0.0005, dt)); pullShow = ON.tgt.pw || 0;
+  }
+}
+function onRematch() { const r = (ON.d && ON.d.rematch) || [false, false]; r[G.me] = true; onWrite({ rematch: r }); toast(`Asked ${G.players[1 - G.me].name} for a rematch…`, ''); }
+function onLeave(forfeit) { if (!G || G.mode !== 'online') return; const code = G.code; onWrite({ left: G.me, status: 'done' }); setTimeout(() => { if (!G || G.code !== code || $('game').hidden) onDetach(); }, 1500); }
+$('onHost').onclick = () => onHost();
+$('onCode').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); e.target.value = v; if (v.length === 4) { e.target.blur(); e.target.value = ''; onJoin(v); } });
 // =====================================================================
 // FLOATING MODE + carrying a game between windows
 // =====================================================================
@@ -3579,6 +3811,7 @@ $('tutBtn').onclick = () => startTutorial();
 window.__poolSnap = () => new Promise(res => {
   const t0 = performance.now();
   const tick = () => {
+    if (G && G.mode === 'online' && !G.over && !$('game').hidden) { try { localStorage.setItem(RKEY, JSON.stringify({ t: Date.now(), online: G.code })); } catch (e) { } onDetach(); return res(true); }
     if (!G || G.over || $('game').hidden) { try { localStorage.removeItem(RKEY); } catch (e) { } return res(false); }
     if (G.phase !== 'aim') return performance.now() - t0 < 12000 ? setTimeout(tick, 150) : res(false);
     const s = { t: Date.now(), mode: G.mode, turn: G.turn, breaker: G.breaker, isBreak: G.isBreak, ballInHand: G.ballInHand, shots: G.shots,
@@ -3592,6 +3825,7 @@ function tryResume() {
   if (!/[?&]resume=1/.test(location.search)) return false;
   let s = null; try { s = JSON.parse(localStorage.getItem(RKEY) || 'null'); localStorage.removeItem(RKEY); } catch (e) { }
   try { history.replaceState(null, '', location.pathname + (FLOAT ? '?float=1' : '')); } catch (e) { }
+  if (s && s.online && Date.now() - s.t < 864e5) { onJoin(s.online); return true; }
   if (!s || Date.now() - s.t > 864e5 || !Array.isArray(s.balls) || s.balls.length !== 16 || !Array.isArray(s.players)) return false;
   const players = s.players.map(p => { const o = { name: p.name, col: p.col, group: p.group || null }; if (p.cue) o.cue = p.cue; if (p.bot) o.bot = BOTS.find(b => b.id === p.bot); return o; });
   if (players.some((p, i) => s.players[i].bot && !p.bot)) return false;
@@ -3781,7 +4015,7 @@ drawIcon($('heroBall'), 8);
 document.fonts && document.fonts.ready.then(() => { drawIcon($('heroBall'), 8); renderMenu(); });
 renderMenu();
 if (FLOAT) floatInit();
-if (!tryResume()) { showScreen('menu'); if (!SV.tutSeen && !/[?&]join=/.test(location.search)) setTimeout(tutOffer, 400); }
+if (!tryResume()) { showScreen('menu'); const jc = (location.search.match(/[?&]join=(\d{4})/) || [])[1]; if (jc) { try { history.replaceState(null, '', location.pathname + (FLOAT ? '?float=1' : '')); } catch (e) { } onJoin(jc); } else if (!SV.tutSeen) setTimeout(tutOffer, 400); }
 // re-measure whenever the table area changes size (window resize, HUD filling in, phone rotation)
 new ResizeObserver(() => { if (!$('game').hidden) { layout(); drawPower(); } }).observe($('stage'));
 requestAnimationFrame(loop);
