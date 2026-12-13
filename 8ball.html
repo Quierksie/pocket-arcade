@@ -189,6 +189,7 @@ body.mini .power > small, body.mini .spin::after { display: none; }
 body.mini .spin { width: 36px; height: 36px; }
 body.mini .fine { display: none; }
 body.mini .zoombox { flex-direction: column; gap: 3px; }
+.zoombox.zcol { flex-direction: column; }
 body.mini .zoombox button { width: 30px; height: 30px; font-size: 16px; min-width: 30px; padding: 0; }
 body.mini .camrot button { width: 30px; height: 30px; font-size: 16px; }
 body.mini .toast { font-size: 12px; padding: 6px 10px; }
@@ -991,31 +992,36 @@ function layout() {
     const pTop = top + SPIN_H + 8, room = top + th - pTop - 104, ph = room >= 60 ? room : top + th - pTop - 4;
     place(pw, x + (col - PW) / 2, pTop, ph); fn.hidden = true; $('zoomBox').hidden = room < 60;
   } else if (port) {
-    const x = left + tw + gap;
-    place(sb, x + (col - 52) / 2, top + 4);
-    const pTop = top + 4 + SPIN_H + 10, ph = Math.min(300, (top + th - pTop) * 0.62);
+    // phone upright: spin, power, fine aim, then zoom / fast-forward stacked at the bottom of the column (off the table)
+    // the column runs the full height the table could use (in 3D the table itself can be shorter)
+    const x = left + tw + gap, ZH = 120, cT = Math.min(top, OY + gap), cB = Math.max(top + th, Math.min(cT + 640, OY + st.height - gap));
+    place(sb, x + (col - 52) / 2, cT + 4);
+    const pTop = cT + 4 + SPIN_H + 10, ph = Math.min(300, (cB - pTop - ZH) * 0.66);
     place(pw, x + (col - 54) / 2, pTop, ph);
-    const fTop = pTop + ph + LABEL + 14, fH = top + th - fTop - 4;
+    const fTop = pTop + ph + LABEL + 14, fH = cB - ZH - 10 - fTop;
     fn.hidden = fH < 44; place(fn, x + (col - 30) / 2, fTop, Math.min(fH, 160));
+    place($('zoomBox'), x + (col - 38) / 2, cB - ZH + 4);
   } else if (desk) {
     const x = left + tw + gap * 2, cTop = top + 4 + SPIN_H + 14, cH = Math.min(400, top + th - cTop - LABEL - 6);
     place(sb, x + (col * 2 + gap - 52) / 2, top + 4);
     place(pw, x + (col - 54) / 2, cTop, cH);
     fn.hidden = cH < 44; place(fn, x + col + gap + (col - 30) / 2, cTop + 26, Math.min(cH - 26, 300));
   } else {
-    place(pw, left - gap - col + (col - 54) / 2, top + 4, Math.min(340, th - LABEL - 10));
-    const x = left + tw + gap, fTop = top + 4 + SPIN_H + 12, fH = top + th - fTop - 4;
-    place(sb, x + (col - 52) / 2, top + 4);
+    // phone sideways: power on the left with zoom / fast-forward under it, spin and fine aim on the right (nothing on the table)
+    const ZH = 120, lx = left - gap - col, cT = Math.min(top, OY + gap), cB = Math.max(top + th, OY + st.height - gap);
+    place(pw, lx + (col - 54) / 2, cT + 4, Math.min(340, cB - cT - LABEL - 10 - ZH - 6));
+    place($('zoomBox'), lx + (col - 38) / 2, cB - ZH + 4);
+    const x = left + tw + gap, fTop = cT + 4 + SPIN_H + 12, fH = cB - fTop - 4;
+    place(sb, x + (col - 52) / 2, cT + 4);
     fn.hidden = fH < 44; place(fn, x + (col - 30) / 2, fTop, Math.min(fH, 240));
   }
   const cr = $('camRot'); cr.hidden = !VIEW.iso; if (VIEW.iso) place(cr, left + 4, top + th - (mini ? 34 : 50));
   // zoom / fast-forward buttons: never on top of a pocket
   const zb = $('zoomBox'); if (!mini) zb.hidden = false;
   if (mini) place(zb, left + tw + gap + (col - 30) / 2, top + th - 100);
-  else if (VIEW.iso) place(zb, left + 6, top + th - 100);
+  else if (desk && VIEW.iso) place(zb, left + 6, top + th - 100);
   else if (desk) place(zb, left + tw + gap * 2, top + th - 46);
-  else if (port) place(zb, left + tw / 2 - 66, top + 3);
-  else place(zb, left + tw * 0.25 - 66, top + 3);
+  zb.classList.toggle('zcol', !mini && !desk);   // phones: a vertical stack in the side column
   // moving the floating table only slides it: no need to repaint the table art
   const lk = [cv.width, cv.height, S.toFixed(5), VIEW.iso, SV.style, SV.felt].join();
   if (!FLOAT || lk !== VIEW.lk) { tableCanvas = null; isoTex = null; if (G) G.balls.forEach(b => b.dirty = true); }
