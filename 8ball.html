@@ -72,6 +72,9 @@ h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: v
 .hud .mid { text-align: center; font-size: 12px; font-weight: 900; color: var(--soft); letter-spacing: .05em; min-width: 40px; }
 .stage { flex: 1; position: relative; min-height: 0; touch-action: none; }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* touch aiming: a magnifier on the spot the cue ball will hit, and a chip while fine aim is on */
+#loupe { position: absolute; width: 132px; height: 132px; border-radius: 50%; pointer-events: none; z-index: 6; box-shadow: 0 0 0 3px rgba(255,255,255,.85), 0 8px 22px rgba(0,0,0,.55); background: #0b1626; }
+.finechip { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 6; pointer-events: none; font: 800 13px/1 system-ui, sans-serif; color: #1d1404; background: #ffd34d; padding: 6px 12px; border-radius: 999px; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .power { position: absolute; width: 46px; display: flex; flex-direction: column; align-items: center; gap: 6px; touch-action: none; z-index: 3; }
 .ptrack { position: relative; width: 30px; flex: 1; border-radius: 15px; background: linear-gradient(90deg, #0f0b08, #2a211a 50%, #0f0b08); box-shadow: inset 0 0 0 2px #4a3a2e, 0 4px 10px rgba(0,0,0,.4); overflow: hidden; cursor: grab; }
@@ -403,6 +406,7 @@ html.falt, html.falt * { cursor: move !important; }
     <div class="stage" id="stage">
       <canvas id="gl" hidden></canvas>
       <canvas id="cv"></canvas>
+      <canvas id="loupe" width="10" height="10" hidden></canvas><div class="finechip" id="fineChip" hidden>🎯 Fine aim</div>
       <div class="camrot zoombox" id="zoomBox"><button data-z="-1" title="Zoom out (-)">−</button><button data-z="1" title="Zoom in (+)">+</button><button class="ff" id="ffBtn" title="Fast forward (F)">⏩</button></div>
       <div class="camrot" id="camRot" hidden><button data-r="-1" title="Turn the camera (Q)">⟲</button><button data-r="1" title="Turn the camera (E or →)">⟳</button><button data-t="1" title="Tilt up (R or ↑)">▲</button><button data-t="-1" title="Tilt down (V or ↓)">▼</button><button data-cv title="Cue view: look along your shot (C)">🎯</button></div>
       <div class="power" id="power" title="Drag down to pull the cue back, let go to shoot"><span class="pct" id="pct">0%</span><div class="ptrack" id="ptrack"><div class="pfill" id="pfill"></div><canvas class="pcue" id="pcue" width="44" height="300"></canvas></div><small>POWER</small></div>
@@ -2793,7 +2797,7 @@ function loop(t) {
     const want = VIEW.area.base + (SV.yawOff || 0), dif = want - VIEW.yaw;
     if (Math.abs(dif) > 1e-4) { VIEW.yaw += Math.abs(dif) < 0.002 ? dif : dif * (1 - Math.pow(0.0005, dt)); camera(); }
   }
-  if (!$('game').hidden) { frame(); tickTimer(); }
+  if (!$('game').hidden) { frame(); tickTimer(); loupeStep(); }
   requestAnimationFrame(loop);
 }
 
@@ -2884,7 +2888,8 @@ cv.addEventListener('pointerdown', e => {
   if (G.ballInHand && Math.hypot(tx - c.x, ty - c.y) < R * 2.6) { drag = { kind: 'place', id: e.pointerId }; return; }
   // click or drag on the table: the cue points where you press (mouse and touch work the same)
   // drag rotates the cue around the cue ball (farther out = finer), a tap aims straight at the spot
-  drag = { kind: 'aim', id: e.pointerId, sx, sy, moved: false, a0: AIM, f0: Math.atan2(ty - c.y, tx - c.x), tx, ty };
+  drag = { kind: 'aim', id: e.pointerId, sx, sy, moved: false, a0: AIM, f0: Math.atan2(ty - c.y, tx - c.x), tx, ty, touch: e.pointerType !== 'mouse', lx: sx, ly: sy };
+  if (drag.touch) { LOUPE.on = true; LOUPE.fx = sx; holdArm(drag, sx, sy); }
 });
 cv.addEventListener('pointermove', e => {
   if (drag && drag.kind === 'pan' && e.pointerId === drag.id) { const [x, y] = stageXY(e); VIEW.pan = { x: drag.p0.x + x - drag.sx, y: drag.p0.y + y - drag.sy }; camera(); return; }
@@ -2898,7 +2903,9 @@ cv.addEventListener('pointermove', e => {
     c.x = x; c.y = y; c.dirty = true; G.badPlace = !canPlace(G.balls, x, y, k);
   } else if (drag.kind === 'aim') {
     if (!drag.moved && Math.hypot(sx - drag.sx, sy - drag.sy) > 6) { drag.moved = true; drag.f0 = Math.atan2(ty - c.y, tx - c.x); drag.a0 = AIM; drag.sx = sx; }
-    if (drag.moved && VIEW.cueLock) AIM = drag.a0 + (sx - drag.sx) * 0.0035 * (e.shiftKey ? 0.2 : 1);
+    if (drag.touch) { LOUPE.fx = sx; if (Math.hypot(sx - drag.lx, sy - drag.ly) > 5) { drag.lx = sx; drag.ly = sy; if (!drag.fine) holdArm(drag, sx, sy); } }
+    if (drag.fine) { const f = Math.atan2(ty - c.y, tx - c.x); if (Math.hypot(sx - drag.lx, sy - drag.ly) > 2 || drag.fineMoved) drag.fineMoved = true; if (Math.hypot(tx - c.x, ty - c.y) > R * 1.5) AIM = drag.fa + Math.atan2(Math.sin(f - drag.ff), Math.cos(f - drag.ff)) * 0.14; }
+    else if (drag.moved && VIEW.cueLock) AIM = drag.a0 + (sx - drag.sx) * 0.0035 * (e.shiftKey ? 0.2 : 1);
     else if (drag.moved && Math.hypot(tx - c.x, ty - c.y) > R * 1.5) { const f = Math.atan2(ty - c.y, tx - c.x); AIM = drag.a0 + Math.atan2(Math.sin(f - drag.f0), Math.cos(f - drag.f0)); }
   } else if (drag.kind === 'pull') {
     const [rx, ry] = TD(Math.cos(AIM), Math.sin(AIM)), fq = Math.hypot(rx, ry), dx = rx / fq, dy = ry / fq;
@@ -2907,9 +2914,44 @@ cv.addEventListener('pointermove', e => {
     POWER = clamp(back / (VIEW.S * 0.55), 0, 1); pullShow = POWER; drawPower();
   }
 });
+// ---- touch aiming help: hold your finger still mid-drag to switch to fine aim; a magnifier shows the hit ----
+const LOUPE = { on: false, fx: 0 };
+function holdArm(d, sx, sy) {
+  clearTimeout(d.ht);
+  d.ht = setTimeout(() => {
+    if (drag !== d || d.fine || !G || G.phase !== 'aim') return;
+    const c = G.balls[0], [tx, ty] = TI(d.lx, d.ly);
+    d.wasMoved = d.moved; d.fine = true; d.moved = true; d.fa = AIM; d.ff = Math.atan2(ty - c.y, tx - c.x);
+    $('fineChip').hidden = false; try { navigator.vibrate && navigator.vibrate(12); } catch (e) { }
+    if (!SV.fineTold) { SV.fineTold = 1; save(); }
+  }, 420);
+}
+function loupeStep() {
+  const lp = $('loupe');
+  const show = LOUPE.on && G && G.phase === 'aim' && G.balls[0].on && !$('game').hidden;
+  if (!show) { if (!lp.hidden) lp.hidden = true; return; }
+  const st = $('stage'), cw = st.clientWidth, c = G.balls[0], g = rayGuide(G.balls, c.x, c.y, AIM), [px, py] = T(g.x, g.y);
+  const S = 132, Z = 3, dpr = window.devicePixelRatio || 1;
+  if (lp.width !== Math.round(S * dpr)) { lp.width = lp.height = Math.round(S * dpr); }
+  lp.style.left = (LOUPE.fx < cw / 2 ? cw - S - 10 : 10) + 'px'; lp.style.top = '10px'; lp.hidden = false;
+  const lc = lp.getContext('2d'), half = S / Z / 2;
+  lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, lp.width, lp.height);
+  lc.save(); lc.beginPath(); lc.arc(lp.width / 2, lp.height / 2, lp.width / 2, 0, 7); lc.clip();
+  lc.fillStyle = '#0b1626'; lc.fillRect(0, 0, lp.width, lp.height);
+  if (G3.on && G3.r && G3.scene && G3.cam) { try { G3.r.render(G3.scene, G3.cam); } catch (e) { } }   // the 3D view only redraws when something changes: draw it now so it can be copied
+  for (const src of [G3.on ? $('gl') : null, cv]) {
+    if (!src || !src.width || !src.clientWidth) continue;
+    const k = src.width / src.clientWidth;
+    try { lc.drawImage(src, (px - half) * k, (py - half) * k, half * 2 * k, half * 2 * k, 0, 0, lp.width, lp.height); } catch (e) { }
+  }
+  lc.restore();
+  lc.strokeStyle = 'rgba(255,255,255,.7)'; lc.lineWidth = 1.2 * dpr; const m = lp.width / 2, r = 7 * dpr;
+  lc.beginPath(); lc.moveTo(m - r * 2, m); lc.lineTo(m - r, m); lc.moveTo(m + r, m); lc.lineTo(m + r * 2, m); lc.moveTo(m, m - r * 2); lc.lineTo(m, m - r); lc.moveTo(m, m + r); lc.lineTo(m, m + r * 2); lc.stroke();
+}
 const endPtr = e => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
+  if (d.kind === 'aim') { clearTimeout(d.ht); LOUPE.on = false; $('fineChip').hidden = true; if (d.fine && (d.wasMoved || d.fineMoved)) return; if (d.fine) d.moved = false; }
   if (d.kind === 'rot') { save(); return; }
   if (d.kind === 'pan') { tableCanvas = null; cv.style.cursor = ''; return; }
   if (d.kind === 'aim' && !d.moved) { const c = G.balls[0]; if (Math.hypot(d.tx - c.x, d.ty - c.y) > R) AIM = Math.atan2(d.ty - c.y, d.tx - c.x); }
@@ -3028,9 +3070,9 @@ cv.addEventListener('contextmenu', e => { if (VIEW.iso) e.preventDefault(); });
 // fine aim strip
 (function fineAim() {
   const f = $('fine'); let fd = null;
-  f.addEventListener('pointerdown', e => { if (!G || G.phase !== 'aim' || curBot()) return; e.preventDefault(); aimLock = true; fd = { y: e.clientY, a: AIM, id: e.pointerId }; try { f.setPointerCapture(e.pointerId); } catch (err) { } });
+  f.addEventListener('pointerdown', e => { if (!G || G.phase !== 'aim' || curBot()) return; e.preventDefault(); aimLock = true; fd = { y: e.clientY, a: AIM, id: e.pointerId }; if (e.pointerType !== 'mouse') { LOUPE.on = true; const r = $('stage').getBoundingClientRect(); LOUPE.fx = e.clientX - r.left; } try { f.setPointerCapture(e.pointerId); } catch (err) { } });
   f.addEventListener('pointermove', e => { if (!fd || e.pointerId !== fd.id) return; AIM = fd.a + (e.clientY - fd.y) * 0.04 * Math.PI / 180; f.style.backgroundPosition = `0 ${e.clientY - fd.y}px`; });
-  const up = () => { fd = null; }; f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up);
+  const up = () => { fd = null; LOUPE.on = false; }; f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up);
 })();
 document.addEventListener('keydown', e => {
   if (!G || $('game').hidden || G.phase !== 'aim' || curBot() || document.querySelector('.ov')) return;
@@ -3671,7 +3713,7 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 // phones and tablets get touch wording, computers get mouse + keyboard wording
 const TOUCH = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
 const TUT_STEPS = [
-  { t: 'Aim', h: 'Drag on the table to turn your cue.<br>Keyboard: <kbd>A</kbd> / <kbd>D</kbd> (hold <kbd>Shift</kbd> for tiny turns).', th: 'Drag your finger on the table to turn the cue.', done: s => Math.abs(angDiff(AIM, s.a0)) > 0.3 },
+  { t: 'Aim', h: 'Drag on the table to turn your cue.<br>Keyboard: <kbd>A</kbd> / <kbd>D</kbd> (hold <kbd>Shift</kbd> for tiny turns).', th: 'Drag your finger on the table to turn the cue. The bubble in the corner zooms in on where you\'ll hit.<br>For tiny turns, stop and hold your finger still until 🎯 Fine aim shows, then keep dragging.', done: s => Math.abs(angDiff(AIM, s.a0)) > 0.3 },
   { t: 'Shoot', h: 'Pull the power bar down and let go. Further = harder.<br>Keyboard: <kbd>W</kbd> / <kbd>S</kbd> sets the power, <kbd>Space</kbd> shoots. Or hold <kbd>Space</kbd> and let go.', th: 'Pull the power bar down and let go. Further = harder.', done: s => s.shots > 0 },
   { t: 'Move round the table', iso: 1, h: 'Right-drag (or <kbd>Ctrl</kbd> + drag) to spin and tilt the table.<br>Keyboard: the arrow keys. <kbd>Shift</kbd> + arrows slides the view.', th: 'Drag two fingers sideways (or twist them) to spin the table, up and down to tilt it. The ⟲ ⟳ ▲ ▼ buttons work too.', done: s => Math.abs((SV.yawOff || 0) - s.y0) + Math.abs(curPitch() - s.p0) > 0.5 },
   { t: 'Zoom', h: '<kbd>Ctrl</kbd> + scroll, pinch on a trackpad, or the − / + buttons.<br>Keyboard: <kbd>+</kbd> / <kbd>−</kbd>.', th: 'Pinch with two fingers to zoom, or tap − and +.', done: s => (SV.zoom || 1) !== s.z0 },
