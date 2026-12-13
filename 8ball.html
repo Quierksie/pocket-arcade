@@ -2163,6 +2163,7 @@ function frame() {
     });
   }
   // cue stick
+  if (!G3.on) drawBlood();
   if ((showAim || strikeAnim) && G.balls[0].on) { if (G3.on) renderPowerCue(); else drawCue(); }
 }
 function rayGuide(bs, sx, sy, ang) {
@@ -2381,17 +2382,18 @@ const CUE_DEFS = {
       c.strokeStyle = 'rgba(255,140,150,.55)'; c.lineWidth = Math.max(0.8, B * 0.12); c.beginPath();   // the bright edge of the surface
       for (let i = 0; i <= N; i++) { const q = -1 + 2 * i / N, rip = LIQ.rip * Math.sin(q * 3.2 + LIQ.t * 11) * 0.01, t = clamp(sC - q * tw + rip, 0.285, 0.548), [x, y] = at(t); i ? c.lineTo(x - px * bw * q, y - py * bw * q) : c.moveTo(x - px * bw * q, y - py * bw * q); } c.stroke();
       c.fillStyle = 'rgba(255,225,228,.8)'; for (const bb of LIQ.bub) { const [x, y] = at(bb.t); c.beginPath(); c.arc(x + px * bw * bb.s, y + py * bw * bb.s, Math.max(0.7, bw * bb.r), 0, 7); c.fill(); } }   // bubbles
-    quad(0.55, 0.585, B * 0.9, B * 0.9, '#2e3238', null);                                          // rubber stopper
-    for (const t of [0.56, 0.575]) quad(t, t + 0.004, B * 0.92, B * 0.92, '#14161a', null);
-    quad(0.585, 0.75, B * 0.4, B * 0.4, 'rgba(255,255,255,.85)', null);                             // rod inside the barrel
-    quad(0.585, 0.72, B, B, 'rgba(215,235,250,.28)', null); quad(0.27, 0.72, B, B, null, 'rgba(255,255,255,.9)');   // barrel glass (clear over the blood)
+    const o = LIQ.pl * 0.15;   // the plunger: pulled back while you charge the shot
+    quad(0.55 + o, 0.585 + o, B * 0.9, B * 0.9, '#2e3238', null);                                  // rubber stopper
+    for (const t of [0.56, 0.575]) quad(t + o, t + o + 0.004, B * 0.92, B * 0.92, '#14161a', null);
+    quad(0.585 + o, 0.75, B * 0.4, B * 0.4, 'rgba(255,255,255,.85)', null);                         // rod inside the barrel
+    quad(0.585 + o, 0.72, B, B, 'rgba(215,235,250,.28)', null); quad(0.27, 0.72, B, B, null, 'rgba(255,255,255,.9)');   // barrel glass (clear over the blood)
     const [g1, h1] = at(0.27), [g2, h2] = at(0.72); c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = Math.max(1, B * 0.18); c.beginPath(); c.moveTo(g1 + px * B * 0.55, h1 + py * B * 0.55); c.lineTo(g2 + px * B * 0.55, h2 + py * B * 0.55); c.stroke();
     c.strokeStyle = 'rgba(40,60,80,.75)'; c.lineWidth = Math.max(0.6, lw * 0.7);                     // measuring marks
     for (let i = 0; i <= 20; i++) { const t = 0.3 + i * 0.02, [x, y] = at(t), m = i % 5 ? 0.45 : 0.8; c.beginPath(); c.moveTo(x - px * B, y - py * B); c.lineTo(x - px * B * (1 - m), y - py * B * (1 - m)); c.stroke(); }
     quad(0.72, 0.745, B * 2.1, B * 2.1, '#eef4f8', 'rgba(120,140,160,.8)');                         // finger flange
-    quad(0.745, 0.965, B * 0.45, B * 0.45, '#f4f7fa', 'rgba(120,140,160,.8)');                      // plunger rod
-    const [r1, s1] = at(0.75), [r2, s2] = at(0.96); c.strokeStyle = 'rgba(120,140,160,.6)'; c.lineWidth = lw; c.beginPath(); c.moveTo(r1, s1); c.lineTo(r2, s2); c.stroke();
-    quad(0.965, 0.995, B * 1.5, B * 1.5, '#eef4f8', 'rgba(120,140,160,.8)');                        // thumb press
+    quad(0.745, 0.965 + o, B * 0.45, B * 0.45, '#f4f7fa', 'rgba(120,140,160,.8)');                  // plunger rod
+    const [r1, s1] = at(0.75), [r2, s2] = at(0.96 + o); c.strokeStyle = 'rgba(120,140,160,.6)'; c.lineWidth = lw; c.beginPath(); c.moveTo(r1, s1); c.lineTo(r2, s2); c.stroke();
+    quad(0.965 + o, 0.995 + o, B * 1.5, B * 1.5, '#eef4f8', 'rgba(120,140,160,.8)');                // thumb press
   } },
   bearcue: { grad: [[0, '#e0a03a'], [1, '#6a3810']], bands: [[0.72, 0.75, '#6a3a10']].concat(stripes(0.82, 0.96, 4, '#7a4614', 0.3)), ferrule: '#fff6dc', tip: '#c9822f', shine: .35, drips: '#f0a52e',
     deco: [{ k: 'charm', t: 0.6, r: 2.4, side: 1, kind: 'bee' }, { k: 'bearhead', t: 0.99, r: 2.5 }] },
@@ -2593,13 +2595,18 @@ function paintCue(c, tipX, tipY, dx, dy, len, w0, w1, style, ds) {
 }
 // ---- syringe liquid: a sloshing surface driven by how the cue moves (pull back, strike, swinging the aim) ----
 // u: how far the surface has surged along the barrel (+ toward the plunger), phi: how far it tips across, plus ripples and bubbles
-const LIQ = { u: 0, uv: 0, phi: 0, pv: 0, rip: 0, t: 0, bub: [], aim: null, om: 0, x: 0, xv: 0 };
-const liqSurface = () => clamp(0.49 + LIQ.u * 0.28, 0.33, 0.545);
+const LIQ = { u: 0, uv: 0, phi: 0, pv: 0, rip: 0, t: 0, bub: [], aim: null, om: 0, x: 0, xv: 0, pl: 0, fill: 1, st: 0, drops: [], splats: [] };
+const liqSurface = () => clamp(0.27 + 0.22 * LIQ.fill + LIQ.u * 0.28, 0.3, 0.545);
+const isSyringe = () => curCue() === 'syringe';
 function liquidStep(dt) {
-  if (!G || dt <= 0 || curCue() !== 'syringe') { LIQ.aim = null; return; }
+  if (dt > 0) bloodStep(Math.min(dt, 0.04));
+  if (!G || dt <= 0 || curCue() !== 'syringe') { LIQ.aim = null; LIQ.pl = 0; return; }
   dt = Math.min(dt, 0.04); LIQ.t += dt;
   let pull = pullShow; if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
-  const x = pull * 0.28;   // how far back the cue is (m)
+  // the shot: the plunger slams home and blood spurts out of the needle
+  if (strikeAnim && strikeAnim.t !== LIQ.st) { LIQ.st = strikeAnim.t; spurt(strikeAnim.pull); }
+  LIQ.pl = pull; if (G.phase === 'aim' && LIQ.fill < 1) LIQ.fill = Math.min(1, LIQ.fill + dt * 0.4);   // refills between shots
+  const x = pull * 0.15 * 0.95;   // how far back the plunger is (m)
   if (LIQ.aim == null) { LIQ.aim = AIM; LIQ.x = x; LIQ.xv = 0; LIQ.om = 0; }
   const om = clamp(angDiff(AIM, LIQ.aim) / dt, -40, 40), al = clamp((om - LIQ.om) / dt, -900, 900), xv = (x - LIQ.x) / dt, xa = clamp((xv - LIQ.xv) / dt, -400, 400);
   LIQ.aim = AIM; LIQ.om = om; LIQ.x = x; LIQ.xv = xv;
@@ -2613,13 +2620,42 @@ function liquidStep(dt) {
   const sC = liqSurface();
   LIQ.bub = LIQ.bub.filter(bb => { bb.v += (0.35 - ax * 0.004) * dt; bb.t += bb.v * dt * 0.6; bb.s = clamp(bb.s + LIQ.pv * dt * 0.05, -0.8, 0.8); return bb.t < sC - 0.004 && bb.t > 0.28; });
 }
+// ---- blood: drops spurt from the needle, fly, land on the cloth as splats that fade ----
+function spurt(power) {
+  const c = G && G.balls[0]; if (!c) return;
+  const a = AIM, gap = R * 1.25, tx = c.x - Math.cos(a) * gap, ty = c.y - Math.sin(a) * gap, n = Math.round(14 + 34 * power);
+  for (let i = 0; i < n; i++) {
+    const sp = 1.2 + Math.random() * (2 + 4 * power), da = (Math.random() - 0.5) * (0.35 - 0.15 * power);
+    LIQ.drops.push({ x: tx, y: ty, z: R * 1.05, vx: Math.cos(a + da) * sp, vy: Math.sin(a + da) * sp, vz: 0.2 + Math.random() * 1.2, r: 0.002 + Math.random() * 0.004 });
+  }
+  LIQ.fill = Math.max(0.35, LIQ.fill - 0.25 - 0.3 * power); LIQ.uv -= 3; LIQ.rip = 1;
+}
+function bloodStep(dt) {
+  if (!LIQ.drops.length && !LIQ.splats.length) return;
+  const now = performance.now();
+  LIQ.drops = LIQ.drops.filter(d => {
+    d.vz -= 9.8 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+    if (d.x < -0.05 || d.x > L + 0.05 || d.y < -0.05 || d.y > W + 0.05) return false;
+    if (d.z <= 0) { if (LIQ.splats.length < 160) LIQ.splats.push({ x: d.x, y: d.y, r: d.r * (1.6 + Math.random()), a: Math.random() * 3, t: now }); return false; }
+    return true;
+  });
+  LIQ.splats = LIQ.splats.filter(sp => now - sp.t < 4500);
+  if (G3.on) G3.rk = '';
+}
+function drawBlood() {
+  if (!LIQ.drops.length && !LIQ.splats.length) return;
+  const S = VIEW.S, now = performance.now(), hz = VIEW.hz || 0;
+  for (const sp of LIQ.splats) { const [x, y] = T(sp.x, sp.y), f = clamp(1 - (now - sp.t - 2500) / 2000, 0, 1); ctx.globalAlpha = 0.85 * f; ctx.fillStyle = '#6a0610'; ctx.beginPath(); ctx.ellipse(x, y, sp.r * S, sp.r * S * (VIEW.k || 1), sp.a, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1; ctx.fillStyle = '#b0101e';
+  for (const d of LIQ.drops) { const [x, y] = T(d.x, d.y); ctx.beginPath(); ctx.arc(x, y - d.z * S * hz, Math.max(1, d.r * S), 0, 7); ctx.fill(); }
+}
 function drawCue() {
   const c = G.balls[0], [cx, cy] = TB2(c.x, c.y), [rx, ry] = TD(Math.cos(AIM), Math.sin(AIM)), fq = Math.hypot(rx, ry), dx = rx / fq, dy = ry / fq, S = VIEW.S;
   let pull = pullShow;
   if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
   const cs = curCue(), shaped = !!(CUE_DEFS[cs] && CUE_DEFS[cs].deco);
   renderPowerCue();
-  const gap = R * S * (VIEW.hz ? 1.25 : 1.25 * fq) + pull * 0.28 * S * fq, len = (CUE_DEFS[cs] && CUE_DEFS[cs].draw && CUE_DEFS[cs].set ? 0.72 : shaped ? 0.95 : 1.2) * S * (VIEW.hz ? Math.max(0.6, fq) : 1);
+  const gap = R * S * (VIEW.hz ? 1.25 : 1.25 * fq) + (cs === 'syringe' ? 0 : pull * 0.28 * S * fq), len = (CUE_DEFS[cs] && CUE_DEFS[cs].draw && CUE_DEFS[cs].set ? 0.72 : shaped ? 0.95 : 1.2) * S * (VIEW.hz ? Math.max(0.6, fq) : 1);
   const tipX = cx - dx * gap, tipY = cy - dy * gap, endX = tipX - dx * len, endY = tipY - dy * len;
   const px = -dy, py = dx, w0 = 0.008 * S, w1 = 0.018 * S;
   // soft shadow
@@ -2637,7 +2673,7 @@ const BOT_CUES = { chalky: 'trident', kate: 'phoenix', bo: 'kraken', vex: 'wrait
 // the cue of whoever is shooting: in pass & play each player picks any cue, bots have theirs, otherwise yours (or the one you're trying)
 function curCue() {
   const pl = G && G.players[G.turn];
-  const id = pl && pl.cue ? pl.cue : pl && pl.bot ? BOT_CUES[pl.bot.id] : TRY_CUE || SV.cue;
+  const id = TRY_CUE && pl && !pl.bot ? TRY_CUE : pl && pl.cue ? pl.cue : pl && pl.bot ? BOT_CUES[pl.bot.id] : TRY_CUE || SV.cue;
   return CUE_DEFS[id] || CUE_STYLES.some(t => t[0] === id) ? id : 'classic';
 }
 function newGame(players, breaker, mode) {
@@ -3408,7 +3444,7 @@ $('setBtn').onclick = () => {
       <button class="rowbtn" data-a="cust" style="margin-top:12px">Customize table, balls, cue &amp; cloth<i>›</i></button>
       <div class="lbl">Shot timer</div><div class="seg">${[[0, 'Off'], [30, '30s'], [60, '60s']].map(([v, n]) => `<button data-tm="${v}" class="${SV.timer === v ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="lbl">Camera</div><div class="seg"><button data-cam="top" class="${SV.view !== 'iso' ? 'on' : ''}">Flat</button><button data-cam="iso" class="${SV.view === 'iso' ? 'on' : ''}">3D</button></div>${SV.view === 'iso' ? '<p style="font-size:12.5px;margin:6px 0 0;text-align:left">Right-drag or Ctrl + drag to spin and tilt · Ctrl + Shift + drag to slide the view · Ctrl + scroll to zoom · C or 🎯 for cue view, Alt + C to lock it · No mouse? Arrow keys move the camera, A/D aim, W/S power, Space shoots</p>' : ''}
-      ${SV.view === 'iso' ? `<div class="lbl">Ball return window</div><div class="seg">${[['near', 'Front'], ['far', 'Back'], ['head', 'Left end'], ['foot', 'Right end'], ['off', 'Off']].map(([v, n]) => `<button data-ret="${v}" class="${(SV.ret || 'near') === v ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
+      ${SV.view === 'iso' ? `<div class="lbl">Ball return windows <span style="opacity:.6;font-weight:600">(pick any)</span></div><div class="seg">${RET_SIDES.map(([v, n]) => `<button data-ret="${v}" class="${retSides().includes(v) ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
       <div class="lbl">Aim guide</div><div class="seg"><button data-g="std" class="${SV.guide !== 'off' ? 'on' : ''}">Short</button><button data-g="off" class="${SV.guide === 'off' ? 'on' : ''}">Off</button></div>
       <div class="lbl">Sound</div><div class="seg"><button data-s="1" class="${SV.sound ? 'on' : ''}">On</button><button data-s="0" class="${!SV.sound ? 'on' : ''}">Off</button></div>
       <div class="lbl">On screen</div>${hideGrid()}
@@ -3421,7 +3457,7 @@ $('setBtn').onclick = () => {
     if (t.dataset.a === 'cust') { ov.remove(); openCustomize(); return; }
     if (t.dataset.hide) { setPiece(t.dataset.hide, !pieceOff(t.dataset.hide)); draw(); return; }
     if (t.dataset.sz) { setSize(t.dataset.sz, pieceScale(t.dataset.sz) + 0.1 * +t.dataset.d); draw(); return; }
-    if (t.dataset.ret) { SV.ret = t.dataset.ret; G3.rk = ''; }
+    if (t.dataset.ret) { const cur = retSides(), k = t.dataset.ret; SV.ret = cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k]; G3.rk = ''; }
     if (t.dataset.g) SV.guide = t.dataset.g;
     if (t.dataset.cam) { SV.view = t.dataset.cam === 'iso' ? 'iso' : 'top'; VIEW.yaw = null; if (G) layout(); }
     if (t.dataset.tm != null) { SV.timer = +t.dataset.tm; if (G) { G.clock = performance.now(); G.clockUsed = 0; renderHud(); } }
@@ -3434,6 +3470,9 @@ $('setBtn').onclick = () => {
   draw(); document.body.append(ov);
 };
 
+// which ball return windows are on (any of the four sides, or none)
+const RET_SIDES = [['near', 'Front'], ['far', 'Back'], ['head', 'Left end'], ['foot', 'Right end']];
+function retSides() { const v = SV.ret == null ? ['near'] : Array.isArray(SV.ret) ? SV.ret : SV.ret === 'off' ? [] : [SV.ret]; return RET_SIDES.map(q => q[0]).filter(k => v.includes(k)); }
 // =====================================================================
 // CUSTOMIZE: every option shown as a little preview
 // =====================================================================
@@ -3660,24 +3699,26 @@ function g3Build() {
   const bedShape = rr(new T3.Shape(), 0.1);
   for (const P of POCKETS) { const h = new T3.Path(); h.absarc(P.x, P.y, P.r, 0, Math.PI * 2, true); bedShape.holes.push(h); }
   // the body is three layers so the ball-return slot can be cut into the long side, below the pocket wells
-  const side = ['near', 'far', 'head', 'foot', 'off'].includes(SV.ret) ? SV.ret : 'near', alongX = side === 'near' || side === 'far', half = alongX ? 0.58 : Math.min(0.58, (y1 - y0) / 2 - 0.12);
-  const mid = alongX ? L / 2 : W / 2, SLOT = { side, a: mid - half, b: mid + half, d: 0.094, top: -0.096, bot: -0.178 };
-  const inSlot = (x, z) => side === 'off' ? false : side === 'near' ? z < y1 - 0.0005 && z > y1 - SLOT.d - 0.002 && x > SLOT.a - 0.002 && x < SLOT.b + 0.002
-    : side === 'far' ? z > y0 + 0.0005 && z < y0 + SLOT.d + 0.002 && x > SLOT.a - 0.002 && x < SLOT.b + 0.002
-    : side === 'foot' ? x < x1 - 0.0005 && x > x1 - SLOT.d - 0.002 && z > SLOT.a - 0.002 && z < SLOT.b + 0.002
-    : x > x0 + 0.0005 && x < x0 + SLOT.d + 0.002 && z > SLOT.a - 0.002 && z < SLOT.b + 0.002;
+  // ball return windows: any of the four sides (several at once is fine), each cut into the body below the pocket wells
+  const SIDES = retSides(), SLOTS = SIDES.map(side => { const alongX = side === 'near' || side === 'far', half = alongX ? 0.58 : Math.min(0.58, (y1 - y0) / 2 - 0.12), mid = alongX ? L / 2 : W / 2; return { side, alongX, a: mid - half, b: mid + half }; });
+  const SLOT = { d: 0.094, top: -0.096, bot: -0.178 };
+  const inSlot = (x, z) => SLOTS.some(({ side, a, b }) => side === 'near' ? z < y1 - 0.0005 && z > y1 - SLOT.d - 0.002 && x > a - 0.002 && x < b + 0.002
+    : side === 'far' ? z > y0 + 0.0005 && z < y0 + SLOT.d + 0.002 && x > a - 0.002 && x < b + 0.002
+    : side === 'foot' ? x < x1 - 0.0005 && x > x1 - SLOT.d - 0.002 && z > a - 0.002 && z < b + 0.002
+    : x > x0 + 0.0005 && x < x0 + SLOT.d + 0.002 && z > a - 0.002 && z < b + 0.002);
   const bedG = flat(new T3.ExtrudeGeometry(bedShape, { depth: -SLOT.top, bevelEnabled: false, curveSegments: 28 }), 0); paintWalls(bedG, 'bed');
   const bed = new T3.Mesh(bedG, [capMat, sideMat]); bed.castShadow = true; sc.add(bed);
   const slotShape = new T3.Shape(), r0 = 0.1;
-  const sS = slotShape, A_ = SLOT.a, B_ = SLOT.b, D_ = SLOT.d;
+  const sS = slotShape, D_ = SLOT.d, SL = k => SLOTS.find(q => q.side === k);
+  let A_ = 0, B_ = 0; const on = k => { const q = SL(k); if (q) { A_ = q.a; B_ = q.b; } return !!q; };
   sS.moveTo(x0 + r0, y0);
-  if (side === 'far') { sS.lineTo(A_, y0); sS.lineTo(A_, y0 + D_); sS.lineTo(B_, y0 + D_); sS.lineTo(B_, y0); }
+  if (on('far')) { sS.lineTo(A_, y0); sS.lineTo(A_, y0 + D_); sS.lineTo(B_, y0 + D_); sS.lineTo(B_, y0); }
   sS.lineTo(x1 - r0, y0); sS.quadraticCurveTo(x1, y0, x1, y0 + r0);
-  if (side === 'foot') { sS.lineTo(x1, A_); sS.lineTo(x1 - D_, A_); sS.lineTo(x1 - D_, B_); sS.lineTo(x1, B_); }
+  if (on('foot')) { sS.lineTo(x1, A_); sS.lineTo(x1 - D_, A_); sS.lineTo(x1 - D_, B_); sS.lineTo(x1, B_); }
   sS.lineTo(x1, y1 - r0); sS.quadraticCurveTo(x1, y1, x1 - r0, y1);
-  if (side === 'near') { sS.lineTo(B_, y1); sS.lineTo(B_, y1 - D_); sS.lineTo(A_, y1 - D_); sS.lineTo(A_, y1); }
+  if (on('near')) { sS.lineTo(B_, y1); sS.lineTo(B_, y1 - D_); sS.lineTo(A_, y1 - D_); sS.lineTo(A_, y1); }
   sS.lineTo(x0 + r0, y1); sS.quadraticCurveTo(x0, y1, x0, y1 - r0);
-  if (side === 'head') { sS.lineTo(x0, B_); sS.lineTo(x0 + D_, B_); sS.lineTo(x0 + D_, A_); sS.lineTo(x0, A_); }
+  if (on('head')) { sS.lineTo(x0, B_); sS.lineTo(x0 + D_, B_); sS.lineTo(x0 + D_, A_); sS.lineTo(x0, A_); }
   sS.lineTo(x0, y0 + r0); sS.quadraticCurveTo(x0, y0, x0 + r0, y0);
   const woodCap = new T3.MeshLambertMaterial({ color: woodSide.clone().multiplyScalar(0.8) });
   const midG = flat(new T3.ExtrudeGeometry(slotShape, { depth: SLOT.top - SLOT.bot, bevelEnabled: false, curveSegments: 28 }), SLOT.top);
@@ -3741,16 +3782,16 @@ function g3Build() {
   // a skirt under the rails so the legs meet a frame, not the bed edge
   const skirtG = new T3.BoxGeometry(x1 - x0 - 0.12, 0.06, y1 - y0 - 0.12); const skirt = new T3.Mesh(skirtG, legMat); skirt.position.set((x0 + x1) / 2, -BED - 0.03, (y0 + y1) / 2); skirt.castShadow = true; sc.add(skirt);
   // the ball return, like a bar table: potted balls roll into the slot and line up behind glass set just inside it
-  G3.CH = null;
-  if (side !== 'off') {
-    const cl = SLOT.b - SLOT.a, hh = SLOT.top - SLOT.bot, my = (SLOT.top + SLOT.bot) / 2;
+  G3.CH = [];
+  for (const { side, alongX, a: sa, b: sb } of SLOTS) {
+    const cl = sb - sa, hh = SLOT.top - SLOT.bot, my = (SLOT.top + SLOT.bot) / 2;
     // per side: the outer face, which way it faces, and where the slot's length runs
     const face = { near: [y1, 1, 0], far: [y0, -1, Math.PI], foot: [x1, 1, Math.PI / 2], head: [x0, -1, -Math.PI / 2] }[side], [F, sg, rot] = face;
-    const put = (m, inset) => { m.rotation.y = rot; const o = F - sg * inset; if (alongX) m.position.set((SLOT.a + SLOT.b) / 2, m.position.y, o); else m.position.set(o, m.position.y, (SLOT.a + SLOT.b) / 2); sc.add(m); };
+    const put = (m, inset) => { m.rotation.y = rot; const o = F - sg * inset; if (alongX) m.position.set((sa + sb) / 2, m.position.y, o); else m.position.set(o, m.position.y, (sa + sb) / 2); sc.add(m); };
     const back = new T3.Mesh(new T3.PlaneGeometry(cl, hh), new T3.MeshLambertMaterial({ color: '#121215' })); back.position.y = my; put(back, SLOT.d - 0.001);
     const gl = new T3.Mesh(new T3.PlaneGeometry(cl, hh), new T3.MeshStandardMaterial({ color: '#d6ecff', transparent: true, opacity: 0.13, roughness: 0.04, metalness: 0.1, depthWrite: false })); gl.position.y = my; gl.renderOrder = 4; put(gl, 0.011);
     const glint = new T3.Mesh(new T3.PlaneGeometry(cl * 0.94, hh * 0.1), new T3.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, depthWrite: false })); glint.position.y = SLOT.top - hh * 0.2; glint.renderOrder = 4; put(glint, 0.0104);
-    G3.CH = { alongX, x0: SLOT.a, x1: SLOT.b, y: SLOT.bot + R + 0.001, fixed: F - sg * (0.011 + R + 0.004), r: R, sp: Math.min(R * 2.04, (cl - R * 2.2) / 14) };
+    G3.CH.push({ alongX, x0: sa, x1: sb, y: SLOT.bot + R + 0.001, fixed: F - sg * (0.011 + R + 0.004), r: R, sp: Math.min(R * 2.04, (cl - R * 2.2) / 14) });
   }
   // light from above like a lamp over the table
   sc.add(new T3.HemisphereLight(0xffffff, 0x3a3a44, 1.5));
@@ -3777,9 +3818,57 @@ const CUE_LEN = cs => CUE_DEFS[cs] && CUE_DEFS[cs].draw && CUE_DEFS[cs].set ? 0.
 // - the shaft is turned like a real cue (round, tapered, rounded tip), coloured from the middle of the artwork
 // - everything that sticks out (cross bars, wings, thorns, crowns...) is cut out of the artwork and given real thickness
 // - cues whose artwork has no plain shaft (the crosses: a square wooden beam) are made solid all the way through
+// the syringe gets a real model: glass barrel with blood inside, metal needle, rubber stopper, a plunger that moves
+function g3Syringe() {
+  const T3 = THREE, len = CUE_LEN('syringe'), X = t => t * len, B = 0.0225, grp = new T3.Group(); grp.matrixAutoUpdate = false;
+  const along = (g, t0) => { g.rotateZ(-Math.PI / 2); g.translate(X(t0), 0, 0); return g; };   // cylinders: their axis along the cue, starting at t0
+  const cyl = (r0, r1, t0, t1, mat, seg = 24, open = false) => { const g = along(new T3.CylinderGeometry(r1, r0, X(t1) - X(t0), seg, 1, open), 0); g.translate((X(t1) - X(t0)) / 2, 0, 0); const m = new T3.Mesh(g, mat); m.position.x = X(t0); grp.add(m); return m; };
+  const metal = new T3.MeshStandardMaterial({ color: '#c9cfd6', metalness: 0.9, roughness: 0.22 }), white = new T3.MeshStandardMaterial({ color: '#f2f6f9', roughness: 0.35 }),
+    clearW = new T3.MeshStandardMaterial({ color: '#eaf4fb', roughness: 0.15, transparent: true, opacity: 0.75 }), rubber = new T3.MeshStandardMaterial({ color: '#2a2d33', roughness: 0.6 }),
+    ring = new T3.MeshStandardMaterial({ color: '#121418', roughness: 0.6 }), blood = new T3.MeshStandardMaterial({ color: '#9a0a16', roughness: 0.25, emissive: '#2a0003' });
+  cyl(0.0004, 0.0013, 0, 0.012, metal, 12); cyl(0.0013, 0.0013, 0.012, 0.2, metal, 12);           // needle and its point
+  cyl(0.006, 0.011, 0.2, 0.245, clearW); cyl(0.011, B, 0.245, 0.27, clearW);                     // hub and nose
+  const flange = new T3.Mesh(new T3.BoxGeometry(X(0.025), 0.012, B * 4.2), white); flange.position.set(X(0.7325), 0, 0); grp.add(flange);
+  // blood: a cylinder from the nose to the surface; its far end is tipped and moved every frame
+  const bg = along(new T3.CylinderGeometry(1, 1, 1, 28, 1, false), 0); bg.translate(0.5, 0, 0); const bm = new T3.Mesh(bg, blood); bm.position.x = X(0.272); bm.scale.set(1, B * 0.88, B * 0.88); grp.add(bm);
+  const bp = bg.attributes.position, b0 = Float32Array.from(bp.array);
+  // the moving plunger: stopper with its rings, rod, thumb press
+  const plg = new T3.Group(); grp.add(plg);
+  const pc = (r0, r1, t0, t1, mat) => { const g = along(new T3.CylinderGeometry(r1, r0, X(t1) - X(t0), 24, 1), 0); g.translate((X(t1) - X(t0)) / 2 + X(t0), 0, 0); plg.add(new T3.Mesh(g, mat)); };
+  pc(B * 0.9, B * 0.9, 0.55, 0.585, rubber); pc(B * 0.93, B * 0.93, 0.558, 0.563, ring); pc(B * 0.93, B * 0.93, 0.572, 0.577, ring);
+  { const rod = new T3.Mesh(new T3.BoxGeometry(X(0.38), B * 0.9, B * 0.18), white); rod.position.x = X(0.775); plg.add(rod); const rod2 = new T3.Mesh(new T3.BoxGeometry(X(0.38), B * 0.18, B * 0.9), white); rod2.position.x = X(0.775); plg.add(rod2); }   // a cross-shaped rod like the real thing
+  pc(B * 1.5, B * 1.5, 0.965, 0.995, white);
+  // bubbles
+  const bub = []; for (let i = 0; i < 9; i++) { const m = new T3.Mesh(new T3.SphereGeometry(1, 10, 8), new T3.MeshStandardMaterial({ color: '#ffd9dd', roughness: 0.2, transparent: true, opacity: 0.85 })); m.visible = false; grp.add(m); bub.push(m); }
+  // the glass barrel (see-through, drawn last) with its measuring marks
+  const mk = document.createElement('canvas'); mk.width = 512; mk.height = 64; const mx = mk.getContext('2d'); mx.strokeStyle = 'rgba(30,50,70,.85)'; mx.lineWidth = 2;
+  for (let i = 0; i <= 20; i++) { const x = 20 + i * (472 / 20), h = i % 5 ? 14 : 26; mx.beginPath(); mx.moveTo(x, 0); mx.lineTo(x, h); mx.stroke(); }
+  const mt = new T3.CanvasTexture(mk); mt.colorSpace = T3.SRGBColorSpace;
+  const glass = new T3.MeshStandardMaterial({ color: '#dff0ff', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: T3.DoubleSide });
+  const gm = cyl(B, B, 0.27, 0.72, glass, 32, true); gm.renderOrder = 5;
+  const gl2 = new T3.MeshBasicMaterial({ map: mt, transparent: true, depthWrite: false, side: T3.DoubleSide }); const g2 = along(new T3.CylinderGeometry(B * 1.004, B * 1.004, X(0.42), 32, 1, true), 0); g2.translate(X(0.21) + X(0.29), 0, 0);
+  const marks = new T3.Mesh(g2, gl2); marks.renderOrder = 6; grp.add(marks);
+  const glint = new T3.Mesh(along(new T3.CylinderGeometry(B * 1.01, B * 1.01, X(0.42), 32, 1, true, -0.25, 0.22), 0).translate(X(0.21) + X(0.29), 0, 0), new T3.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, depthWrite: false, side: T3.DoubleSide }));
+  glint.renderOrder = 6; grp.add(glint);
+  grp.userData.syr = { bm, bp, b0, plg, bub, B, len, key: '' };
+  grp.traverse(o => { o.frustumCulled = false; });
+  return grp;
+}
+function g3SyringeUpdate(mdl) {
+  const q = mdl.userData.syr, len = q.len, sC = liqSurface(), key = [sC.toFixed(4), LIQ.phi.toFixed(3), LIQ.pl.toFixed(3), LIQ.rip.toFixed(2), LIQ.bub.map(b => b.t.toFixed(3)).join()].join('|');
+  if (key === q.key) return key; q.key = key;
+  const L0 = (sC - 0.272) * len, tw = Math.tan(LIQ.phi) * q.B * 0.88 / Math.max(L0, 0.01);
+  q.bm.scale.x = Math.max(0.005, L0);
+  const a = q.bp.array; for (let i = 0; i < a.length; i += 3) { if (q.b0[i] > 0.5) { const z = q.b0[i + 2], y = q.b0[i + 1]; a[i] = 1 + z * tw + LIQ.rip * 0.02 * Math.sin(z * 3 + y * 2 + LIQ.t * 11); } }
+  q.bp.needsUpdate = true; q.bm.geometry.computeVertexNormals();
+  q.plg.position.x = LIQ.pl * 0.15 * len;
+  q.bub.forEach((m, i) => { const b = LIQ.bub[i]; m.visible = !!b; if (b) { const r = q.B * 0.88 * b.r * 1.4; m.scale.set(r, r, r); m.position.set(b.t * len, q.B * 0.45, b.s * q.B * 0.7); } });
+  return key;
+}
 function g3CueModel(cs) {
   G3.cueModels = G3.cueModels || {};
   if (G3.cueModels[cs]) return G3.cueModels[cs];
+  if (cs === 'syringe') return (G3.cueModels[cs] = g3Syringe());
   const T3 = THREE, def = CUE_DEFS[cs] || CUE_DEFS.classic, len = CUE_LEN(cs);
   const LP = 1400, H = 300, pad = 16, CW = LP + pad * 2, MID = H / 2, m = len / LP;
   const cvs = document.createElement('canvas'); cvs.width = CW; cvs.height = H;
@@ -3842,12 +3931,13 @@ function g3Cue(show) {
   if (!show) return 'nocue';
   const mdl = g3CueModel(cs); if (mdl.parent !== G3.scene) G3.scene.add(mdl);
   let pull = pullShow; if (strikeAnim) { const k = clamp((performance.now() - strikeAnim.t) / 90, 0, 1); pull = strikeAnim.pull * (1 - k); }
-  const c = G.balls[0], E = 0.1, gap = R * 1.25 + pull * 0.28;
+  const c = G.balls[0], E = 0.1, gap = R * 1.25 + (cs === 'syringe' ? 0 : pull * 0.28);
   const u = new T3.Vector3(-Math.cos(AIM) * Math.cos(E), Math.sin(E), -Math.sin(AIM) * Math.cos(E));   // tip -> butt, tilted up at the butt
   const tip = new T3.Vector3(c.x - Math.cos(AIM) * gap, R + gap * Math.sin(E), c.y - Math.sin(AIM) * gap);
   const n = new T3.Vector3(0, 1, 0).addScaledVector(u, -u.y).normalize(), z = new T3.Vector3().crossVectors(u, n);
   mdl.matrix.makeBasis(u, n, z).setPosition(tip); mdl.matrixWorldNeedsUpdate = true;
   let lk = '';
+  if (mdl.userData.syr) lk = g3SyringeUpdate(mdl);
   const lq = mdl.userData.liq;
   if (lq) {   // syringe: blood up to the sloshing surface, air after it; the surface tips across the barrel (around its sides) and ripples
     const sC = liqSurface(), tw = Math.tan(LIQ.phi) * lq.hw / CUE_LEN(cs), W2 = lq.tc.width;
@@ -3871,7 +3961,7 @@ function g3Cue(show) {
 }
 function g3Render() {
   if (!G3.on || !G3.r) return;
-  const T3 = THREE, key = SV.style + SV.felt + (TPAD[SV.style] || '') + (SV.ret || 'near');
+  const T3 = THREE, key = SV.style + SV.felt + (TPAD[SV.style] || '') + retSides().join();
   if (!G3.scene || G3.key !== key) { g3Build(); G3.key = key; G3.rk = ''; }
   const M = VIEW.M, S = VIEW.S, k = VIEW.k || 1, hz = VIEW.hz || 0, d = VIEW.dpr, rpx = R * S, now = performance.now();
   // camera: the game's own table -> screen mapping, made 3D (up goes up the screen by hz, depth toward you)
@@ -3889,18 +3979,21 @@ function g3Render() {
     }
   }
   // ...then it rolls down inside the table and into the glass ball return on the side, lining up in the order they went in
-  if (G && G3.CH) {
-    const CH = G3.CH, ret = G.ret || (G.ret = []);
+  const extra = [];   // [ball, position] for the 2nd, 3rd... windows (copies of the ball)
+  if (G && G3.CH && G3.CH.length) {
+    const ret = G.ret || (G.ret = []);
     for (const s of sinking) if (s.b.n && !ret.some(q => q.b === s.b)) ret.push({ b: s.b, t: s.t });
     for (const b of G.balls) if (b.n && !b.on && !ret.some(q => q.b === b)) ret.push({ b, t: 0 });   // already in (resumed or joined game)
     for (let i = ret.length - 1; i >= 0; i--) if (ret[i].b.on) ret.splice(i, 1);
     ret.forEach((q, i) => {
       if (at.has(q.b)) return;   // still dropping into its pocket
-      const slot = CH.x0 + CH.r * 1.1 + i * CH.sp, ent = CH.x1 - CH.r * 1.1;
-      const dur = Math.max(0.2, (ent - slot) / 1.05) * 1000, u = q.t ? (now - (q.t + 900)) / dur : 1;
-      if (u < 0) return;         // rolling through the table, out of sight
-      const e = 1 - Math.pow(1 - Math.min(1, u), 2.2);
-      const along = ent + (slot - ent) * e; at.set(q.b, CH.alongX ? [along, CH.y, CH.fixed, 1] : [CH.fixed, CH.y, along, 1]);
+      G3.CH.forEach((CH, w) => {
+        const slot = CH.x0 + CH.r * 1.1 + i * CH.sp, ent = CH.x1 - CH.r * 1.1;
+        const dur = Math.max(0.2, (ent - slot) / 1.05) * 1000, u = q.t ? (now - (q.t + 900)) / dur : 1;
+        if (u < 0) return;         // rolling through the table, out of sight
+        const e = 1 - Math.pow(1 - Math.min(1, u), 2.2), along = ent + (slot - ent) * e, pos = CH.alongX ? [along, CH.y, CH.fixed, 1] : [CH.fixed, CH.y, along, 1];
+        if (w === 0) at.set(q.b, pos); else extra.push([q.b, w, pos]);
+      });
     });
   }
   let rk = M.map(v => v.toFixed(2)).join() + k.toFixed(4) + VIEW.w + VIEW.h;
@@ -3913,8 +4006,31 @@ function g3Render() {
     o.sh.visible = p[1] > R * 0.6; o.sh.position.set(p[0] + 0.012, 0.0015, p[2] + 0.02);
     rk += '|' + p[0].toFixed(4) + ',' + p[1].toFixed(4) + ',' + p[2].toFixed(4) + ',' + b.ver;
   }
+  // the same balls in the other ball return windows
+  G3.extra = G3.extra || new Map(); const used = new Set();
+  for (const [b, w, p] of extra) {
+    const o = G3.balls.get(b); if (!o) continue; const key = b.n + '|' + w; used.add(key);
+    let sp = G3.extra.get(key); if (!sp || sp.parent !== G3.scene) { sp = new T3.Sprite(o.sp.material); sp.frustumCulled = false; sp.renderOrder = 2; G3.scene.add(sp); G3.extra.set(key, sp); }
+    if (sp.material !== o.sp.material) sp.material = o.sp.material;
+    sp.visible = true; sp.position.set(p[0], p[1], p[2]); sp.scale.copy(o.sp.scale);
+    rk += '|' + w + ':' + p[0].toFixed(4) + ',' + p[2].toFixed(4);
+  }
+  for (const [key, sp] of G3.extra) if (!used.has(key)) sp.visible = false;
   const showAim = G && G.phase === 'aim' && G.balls[0].on && (!curBot() || G.botAim);
   rk += '|' + g3Cue(G && (showAim || strikeAnim) && G.balls[0].on);
+  // syringe blood: flying drops and splats on the cloth
+  if (LIQ.drops.length || LIQ.splats.length || (G3.bl && (G3.bl.d.count || G3.bl.s.count))) {
+    if (!G3.bl || G3.bl.d.parent !== G3.scene) {
+      const dM = new T3.InstancedMesh(new T3.SphereGeometry(1, 8, 6), new T3.MeshStandardMaterial({ color: '#a50c18', roughness: 0.3, emissive: '#2a0003' }), 120);
+      const sM = new T3.InstancedMesh(new T3.CircleGeometry(1, 14).rotateX(-Math.PI / 2), new T3.MeshBasicMaterial({ color: '#7d0a14', transparent: true, opacity: 0.9, depthWrite: false }), 160);
+      dM.frustumCulled = sM.frustumCulled = false; sM.renderOrder = 1; G3.scene.add(dM, sM); G3.bl = { d: dM, s: sM, m: new T3.Matrix4() };
+    }
+    const bl = G3.bl, m4 = bl.m, nowB = performance.now();
+    bl.d.count = Math.min(120, LIQ.drops.length); LIQ.drops.slice(0, 120).forEach((d2, i) => { m4.makeScale(d2.r, d2.r, d2.r).setPosition(d2.x, d2.z, d2.y); bl.d.setMatrixAt(i, m4); });
+    bl.s.count = Math.min(160, LIQ.splats.length); LIQ.splats.slice(0, 160).forEach((sp, i) => { const f = clamp(1 - (nowB - sp.t - 2500) / 2000, 0, 1), r = sp.r * 1.8 * (0.4 + 0.6 * Math.min(1, (nowB - sp.t) / 120)) * (0.3 + 0.7 * f); m4.makeScale(r, 1, r * 0.8).setPosition(sp.x, 0.0012, sp.y); bl.s.setMatrixAt(i, m4); });
+    bl.d.instanceMatrix.needsUpdate = bl.s.instanceMatrix.needsUpdate = true;
+    rk += '|bl' + nowB.toFixed(0);
+  }
   if (rk === G3.rk) return;   // nothing moved: the last picture is still right
   G3.rk = rk;
   G3.r.render(G3.scene, cam);
@@ -4018,7 +4134,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 130;
+const BUILD = 131;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
