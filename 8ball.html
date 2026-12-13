@@ -538,7 +538,8 @@ const cbOwned = id => { const it = CB_SHOP.find(c => c[0] === id); return !!it &
 if (!SV.ballsV) { SV.ballsV = 1; SV.balls = 'match'; }   // one time: balls now follow the table theme (still changeable)
 if (SV.balls !== 'match' && !(SV.balls.startsWith('t:') && TB[SV.balls.slice(2)]) && !BALL_STYLES.some(t => t[0] === SV.balls)) SV.balls = BALL_STYLES.some(t => t[0] === SV.style) ? SV.style : 'pro'; // ball look, picked separately
 const STY = () => SV.style;
-const save = () => { if (FLOAT) { FS.view = SV.view; fsave(); } try { localStorage.setItem(KEY, JSON.stringify(FLOAT ? { ...SV, view: FLOAT.realView } : SV)); } catch (e) { } };
+const save = () => { if (FLOAT) { FS.view = SV.view; fsave(); } try { const o = MY_LOOK ? { ...SV, ...MY_LOOK } : SV; localStorage.setItem(KEY, JSON.stringify(FLOAT ? { ...o, view: FLOAT.realView } : o)); } catch (e) { } };
+let MY_LOOK = null;   // online: my own table/cloth/balls/cue ball, kept here while the other player's are showing
 
 // =====================================================================
 // TABLE GEOMETRY (metres). Play area is [0,L] x [0,W] measured to the cushion noses.
@@ -2579,8 +2580,24 @@ function newGame(players, breaker, mode) {
   AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = [];
   showScreen('game'); renderHud(); requestAnimationFrame(() => { layout(); drawSpinMini(); startTurn(); });
 }
+// ---- online: whoever's turn it is, the table, cloth, balls and cue ball are their own picks ----
+const LOOK_KEYS = ['style', 'felt', 'balls', 'cueSkin'];
+const myLook = () => Object.fromEntries(LOOK_KEYS.map(k => [k, (MY_LOOK || SV)[k]]));
+const lookOk = { style: v => TABLE_STYLES.some(t => t[0] === v), felt: v => !!FELTS[v], cueSkin: v => CB_SHOP.some(c => c[0] === v),
+  balls: v => v === 'match' || (typeof v === 'string' && v.startsWith('t:') && !!TB[v.slice(2)]) || BALL_STYLES.some(t => t[0] === v) };
+function showLook(lk) {   // lk = someone's picks, or null for mine
+  const mine = myLook(); if (lk && !MY_LOOK) MY_LOOK = mine;
+  const want = {}; for (const k of LOOK_KEYS) want[k] = lk && lookOk[k](lk[k]) ? lk[k] : mine[k];
+  const ch = LOOK_KEYS.filter(k => SV[k] !== want[k]); Object.assign(SV, want);
+  if (!lk) MY_LOOK = null;
+  if (!ch.length) return;
+  if (ch.includes('style') || ch.includes('felt')) tableCanvas = null;
+  if (ch.includes('style') && G && !$('game').hidden) layout();
+  if (G) { G.balls.forEach(b => b.dirty = true); renderHud(); }
+}
 function startTurn() {
   if (G.mode === 'online' && G.shotMine) onPushState(null);
+  if (G.mode === 'online') showLook(G.turn === G.me ? null : G.players[G.turn].look);
   if (G.over) return;
   const pl = G.players[G.turn];
   G.phase = 'aim'; G.botAim = false; G.call8 = null;
@@ -3136,7 +3153,7 @@ function showScreen(k) {
   document.body.classList.toggle('ingame', k === 'game');
   $('title').textContent = '8 Ball';
   $('back').textContent = k === 'game' ? '‹ Menu' : '‹ Arcade';
-  if (k === 'menu') { renderMenu(); renderPals(); document.querySelectorAll('.ov:not(.invpop)').forEach(o => o.remove()); if (TUT) tutEnd(); }
+  if (k === 'menu') { if (MY_LOOK) showLook(null); renderMenu(); renderPals(); document.querySelectorAll('.ov:not(.invpop)').forEach(o => o.remove()); if (TUT) tutEnd(); }
   if (FLOAT) floatScreen(k);
 }
 $('miniMenu').onclick = () => menuToggle();
@@ -3363,6 +3380,7 @@ function buyCue(id) {
 }
 function openCustomize(tab) {
   if (anyOv()) return;
+  if (MY_LOOK) showLook(null);   // customizing always shows (and changes) your own picks
   const ov = document.createElement('div'); ov.className = 'ov';
   let cur = tab || 'table', pick = null, pickB = null;
   TRY_CUE = null;
@@ -3784,7 +3802,7 @@ async function onHost(to) {
   onCard('<h3>Online game</h3><p class="wait">Setting up<i>…</i></p>', (e, ov) => { if (e.target.closest('[data-o=cancel]')) { onCardClose(); onDetach(); } });
   try {
     await onReady();
-    const me = { uid: ON.uid, name: myOnlineName(), cue: TRY_CUE || SV.cue }, breaker = Math.random() < .5 ? 0 : 1;
+    const me = { uid: ON.uid, name: myOnlineName(), look: myLook(), cue: TRY_CUE || SV.cue }, breaker = Math.random() < .5 ? 0 : 1;
     let code = null;
     for (let t = 0; t < 12 && !code; t++) {
       const c = String(1000 + Math.floor(Math.random() * 9000)), ref = onRef(c);
@@ -3823,7 +3841,7 @@ async function onJoin(code) {
   onCard(`<h3>Joining game ${esc(code)}</h3><p class="wait">Connecting<i>…</i></p><div class="btns" style="grid-template-columns:1fr"><button class="btn alt" data-o="cancel">Cancel</button></div>`, e => { if (e.target.closest('[data-o=cancel]')) { onCardClose(); onDetach(); } });
   try {
     await onReady();
-    const ref = onRef(code), me = { uid: ON.uid, name: myOnlineName(), cue: TRY_CUE || SV.cue };
+    const ref = onRef(code), me = { uid: ON.uid, name: myOnlineName(), look: myLook(), cue: TRY_CUE || SV.cue };
     await ON.db.runTransaction(async tx => {
       const sn = await tx.get(ref); if (!sn.exists) throw { code: 'nogame' };
       const d = sn.data();
@@ -3846,7 +3864,7 @@ function onBuild(d) {
   const me = d.uids.indexOf(ON.uid), st = d.st;
   onCardClose(); document.querySelectorAll('.ov').forEach(o => o.remove());
   G = { mode: 'online', code: d.code, me, g: d.g, n: st.n, breaker: d.breaker, shots: 0, over: null, phase: 'aim', turn: st.turn, isBreak: !!st.brk, ballInHand: !!st.bih,
-    players: [0, 1].map(i => { const p = d.p[i] || { name: 'Friend' }, o = { name: p.name, col: i ? '#5aa9e6' : '#e9b949', cue: p.cue || 'classic', group: st.gr[i] || null }; if (i !== me) o.bot = { id: 'remote', remote: true, name: p.name }; return o; }),
+    players: [0, 1].map(i => { const p = d.p[i] || { name: 'Friend' }, o = { name: p.name, col: i ? '#5aa9e6' : '#e9b949', cue: p.cue || 'classic', look: i === me ? null : (p.look || null), group: st.gr[i] || null }; if (i !== me) o.bot = { id: 'remote', remote: true, name: p.name }; return o; }),
     balls: unpackBalls(st.balls).map(([n, x, y, on]) => { const b = newBall(n, x, y); b.on = !!on; return b; }) };
   AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = []; ON.tgt = null;
   const ou = d.uids[1 - me]; if (ou) { SV.onPals = [{ uid: ou, name: (d.p[1 - me] || {}).name || 'Friend', at: Date.now() }, ...(SV.onPals || []).filter(q => q.uid !== ou)].slice(0, 6); save(); onInviteWatch(); }
