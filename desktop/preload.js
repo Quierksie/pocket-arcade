@@ -7,4 +7,7 @@ contextBridge.exposeInMainWorld('pocketDesktop', {
   floatHit: on => ipcRenderer.send('float-hit', !!on),
   floatExit: carried => ipcRenderer.send('float-exit', !!carried),
   floatLayer: k => ipcRenderer.send('float-layer', k === 'desk' ? 'desk' : 'top'),
+  hideKeyGet: () => ipcRenderer.invoke('hide-key-get'),
+  hideKeySet: k => ipcRenderer.invoke('hide-key-set', String(k)),
+  hideNow: () => ipcRenderer.send('hide-now'),
 });

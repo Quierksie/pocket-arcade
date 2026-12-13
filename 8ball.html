@@ -3125,6 +3125,7 @@ function openPause() {
     <button class="rowbtn" data-p="cust">Customize<i>›</i></button>
     <button class="rowbtn" data-p="rules">How to play<i>›</i></button>
     ${!FLOAT && window.pocketDesktop && pocketDesktop.openFloat ? `<button class="rowbtn" data-p="float">🪟 Float on your desktop<i>›</i></button>` : ''}
+    ${window.pocketDesktop && pocketDesktop.hideKeyGet ? `<button class="rowbtn" data-p="hidekey" title="Hides Arcade instantly, even while another game has focus. Click to pick a different key.">🙈 Hide key: <b class="hkl">…</b><i>›</i></button>` : ''}
     <div class="pgrid" style="grid-template-columns:1fr 1fr"><button class="btn alt" data-p="menu">8 Ball menu</button><a class="btn alt" href="./" style="text-align:center;text-decoration:none">Arcade</a></div></div>`;
   const close = () => { ov.remove(); PAUSED = false; };
   ov.onclick = e => {
@@ -3142,8 +3143,22 @@ function openPause() {
     else if (k === 'cust') { close(); openCustomize(); }
     else if (k === 'rules') { close(); $('rulesBtn').click(); }
     else if (k === 'float') { close(); pocketDesktop.openFloat(); }
+    else if (k === 'hidekey') hideKeyNext(a);
   };
   document.body.append(ov);
+  const hk = ov.querySelector('[data-p=hidekey]'); if (hk) pocketDesktop.hideKeyGet().then(r => hideKeyShow(hk, r)).catch(() => hk.remove());
+}
+// ---- hide key (Arcade app): one key hides the whole thing, even mid-game in something else ----
+function hideKeyShow(btn, r) { const l = btn && btn.querySelector('.hkl'); if (l && r) l.textContent = r.label + (r.ok ? '' : ' (taken)'); }
+async function hideKeyNext(btn) {
+  try {
+    const cur = await pocketDesktop.hideKeyGet(); if (!cur) return;
+    const keys = cur.keys.map(k => k.key), next = keys[(keys.indexOf(cur.key) + 1) % keys.length];
+    const r = await pocketDesktop.hideKeySet(next); hideKeyShow(btn, r);
+    if (r.key === 'off') toast('Hide key off', '');
+    else if (!r.ok) toast(`${r.label} is taken by another app. Click again for a different key.`, 'bad');
+    else toast(`Press ${r.label} anywhere, even in another game, to hide or bring back Arcade`, 'good');
+  } catch (e) { }
 }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;

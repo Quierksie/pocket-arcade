@@ -1,7 +1,7 @@
 // Pocket Arcade desktop app: opens the live site in its own window.
 // Resizable, remembers its size/position/last page, can be pinned on top of other windows,
 // and can be cropped down to just the part you want (✂ Crop) or to just the board (Board only).
-const { app, BrowserWindow, WebContentsView, Menu, shell, screen, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, WebContentsView, Menu, shell, screen, ipcMain, dialog, globalShortcut, Notification } = require('electron');
 let autoUpdater = null;
 try { ({ autoUpdater } = require('electron-updater')); } catch {}
 const fs = require('fs');
@@ -276,6 +276,41 @@ function floatIpc() {
   ipcMain.on('float-exit', (e, carried) => { if (!fromFloat(e)) return; floatCarry = !!carried; fwin.close(); });
 }
 
+// ---------- 🙈 Hide key: one key hides Arcade (even while another game has focus); press it again to bring it back ----------
+// While hidden the page is muted and its animation stops, so a game against the bot just waits for you.
+const HIDE_KEYS = ['Alt+`', 'Ctrl+Shift+Space', 'F8', 'F9', 'Insert', 'Home', 'Pause', 'off'];
+const hideLabel = k => k === 'off' ? 'Off' : k.replace(/\+/g, ' + ');
+let hideOk = true;
+const hideKey = () => HIDE_KEYS.includes(st.hideKey) ? st.hideKey : 'Alt+`';
+function hideTarget() { return fwin && !fwin.isDestroyed() ? fwin : (win && !win.isDestroyed() ? win : null); }
+function hideToggle() {
+  const w = hideTarget(); if (!w) return;
+  const shown = w.isVisible() && !(w.isMinimized && w.isMinimized());
+  if (shown) {
+    w.webContents.setAudioMuted(true); if (w === win && wc) wc.setAudioMuted(true);
+    w.hide();
+    if (!st.hideHinted && Notification.isSupported()) { st.hideHinted = true; saveState(); try { new Notification({ title: 'Arcade is hidden', body: `Press ${hideLabel(hideKey())} to bring it back.`, silent: true }).show(); } catch (e) { } }
+  } else {
+    w.webContents.setAudioMuted(false); if (w === win && wc) wc.setAudioMuted(false);
+    if (w === win && win.isMinimized()) win.restore();
+    w.show(); if (w === fwin) applyLayer(); w.focus();
+  }
+}
+function setHideKey(k) {
+  if (!HIDE_KEYS.includes(k)) k = 'Alt+`';
+  try { globalShortcut.unregisterAll(); } catch (e) { }
+  st.hideKey = k; hideOk = true;
+  if (k !== 'off') { try { hideOk = globalShortcut.register(k, hideToggle); } catch (e) { hideOk = false; } }
+  saveState(); buildMenu();
+  return { key: k, label: hideLabel(k), ok: hideOk };
+}
+function hideIpc() {
+  const okSender = e => (wc && e.sender === wc) || fromFloat(e);
+  ipcMain.handle('hide-key-get', e => okSender(e) ? { key: hideKey(), label: hideLabel(hideKey()), ok: hideOk, keys: HIDE_KEYS.map(k => ({ key: k, label: hideLabel(k) })) } : null);
+  ipcMain.handle('hide-key-set', (e, k) => okSender(e) ? setHideKey(String(k)) : null);
+  ipcMain.on('hide-now', e => { if (okSender(e)) hideToggle(); });
+}
+
 // ---------- pin, title, sizes, menu ----------
 function setPin(on) { win.setAlwaysOnTop(on, 'floating'); buildMenu(); refreshTitle(); saveState(); }
 const togglePin = () => setPin(!win.isAlwaysOnTop());
@@ -334,6 +369,8 @@ function buildMenu() {
       { label: 'Tablet size', click: () => resizeTo('tablet') },
       { label: 'Big', click: () => resizeTo('big') },
       { label: 'Full screen', ...k('F11'), click: () => { if (!mode) win.setFullScreen(!win.isFullScreen()); } },
+      { label: 'Hide key (hides Arcade, even in other games)', submenu: HIDE_KEYS.map(h => ({ label: hideLabel(h) + (h === hideKey() && !hideOk ? '  (taken by another app)' : ''), type: 'radio', checked: h === hideKey(), click: () => setHideKey(h) })) },
+      { label: 'Hide now', click: hideToggle },
       { type: 'separator' },
       { label: 'Zoom in', ...k('CmdOrCtrl+='), click: () => zoomBy(0.5) },
       { label: 'Zoom out', ...k('CmdOrCtrl+-'), click: () => zoomBy(-0.5) },
@@ -391,8 +428,8 @@ function createWindow() {
 if (process.env.PA_TEST) global.__pa = () => ({ win, view, wc, mode, crop, pre, fwin, floatLayer });
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (fwin && !fwin.isDestroyed()) { fwin.show(); fwin.focus(); return; } if (!win) { createWindow(); return; } if (!win.isVisible()) win.show(); if (win.isMinimized()) win.restore(); win.focus(); });
-  app.whenReady().then(() => { floatIpc(); createWindow(); setupUpdates(); });
-  app.on('will-quit', () => { try { if (deskHelper) deskHelper.kill(); } catch (e) { } });
+  app.on('second-instance', () => { if (fwin && !fwin.isDestroyed()) { fwin.webContents.setAudioMuted(false); fwin.show(); applyLayer(); fwin.focus(); return; } if (!win) { createWindow(); return; } if (wc) wc.setAudioMuted(false); if (!win.isVisible()) win.show(); if (win.isMinimized()) win.restore(); win.focus(); });
+  app.whenReady().then(() => { floatIpc(); hideIpc(); createWindow(); setHideKey(hideKey()); setupUpdates(); });
+  app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) { } try { if (deskHelper) deskHelper.kill(); } catch (e) { } });
   app.on('window-all-closed', () => app.quit());
 }

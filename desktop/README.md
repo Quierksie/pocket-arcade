@@ -21,3 +21,4 @@ Local: `npm install`, then `npm start` to try it, `npm run dist` to build.
 - v1.2.4: (Hive bee overlay — removed in 1.2.5)
 - v1.2.5: Removed the Hive bee game and its desktop overlay.
 - v1.2.6: 🪟 Float in the menu bar (or ☰ in 8 Ball → Float on your desktop): 8 Ball sits on your desktop in a see-through window and brings the game you're playing with it. Only the table and its controls take clicks. Hold Alt and drag the table or any control to move it, Alt + scroll on the table to resize it. The toolbar has 👁 Pieces (hide any control, switch the 3D view), 📌 On top / 🖥 On desktop (behind your windows), and ✕ to go back to the app window with your game.
+- v1.2.7: 🙈 Hide key: press Alt + ` (works even while another game, like Rainbow Six, has focus) to hide Arcade instantly, sound muted and the game paused; press it again to bring it back. Pick a different key in Window → Hide key, or ☰ in 8 Ball → Hide key.
