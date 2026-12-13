@@ -3584,8 +3584,22 @@ function g3Build() {
   // bed: cloth on top, solid body below, pocket holes straight through
   const bedShape = rr(new T3.Shape(), 0.1);
   for (const P of POCKETS) { const h = new T3.Path(); h.absarc(P.x, P.y, P.r, 0, Math.PI * 2, true); bedShape.holes.push(h); }
-  const bedG = flat(new T3.ExtrudeGeometry(bedShape, { depth: BED, bevelEnabled: false, curveSegments: 28 }), 0); paintWalls(bedG, 'bed');
+  // the body is three layers so the ball-return slot can be cut into the long side, below the pocket wells
+  const SLOT = { a: L / 2 - 0.58, b: L / 2 + 0.58, d: 0.094, top: -0.096, bot: -0.178 };
+  const bedG = flat(new T3.ExtrudeGeometry(bedShape, { depth: -SLOT.top, bevelEnabled: false, curveSegments: 28 }), 0); paintWalls(bedG, 'bed');
   const bed = new T3.Mesh(bedG, [capMat, sideMat]); bed.castShadow = true; sc.add(bed);
+  const slotShape = new T3.Shape(), r0 = 0.1;
+  slotShape.moveTo(x0 + r0, y0); slotShape.lineTo(x1 - r0, y0); slotShape.quadraticCurveTo(x1, y0, x1, y0 + r0); slotShape.lineTo(x1, y1 - r0); slotShape.quadraticCurveTo(x1, y1, x1 - r0, y1);
+  slotShape.lineTo(SLOT.b, y1); slotShape.lineTo(SLOT.b, y1 - SLOT.d); slotShape.lineTo(SLOT.a, y1 - SLOT.d); slotShape.lineTo(SLOT.a, y1);
+  slotShape.lineTo(x0 + r0, y1); slotShape.quadraticCurveTo(x0, y1, x0, y1 - r0); slotShape.lineTo(x0, y0 + r0); slotShape.quadraticCurveTo(x0, y0, x0 + r0, y0);
+  const woodCap = new T3.MeshLambertMaterial({ color: woodSide.clone().multiplyScalar(0.8) });
+  const midG = flat(new T3.ExtrudeGeometry(slotShape, { depth: SLOT.top - SLOT.bot, bevelEnabled: false, curveSegments: 28 }), SLOT.top);
+  { const p = midG.attributes.position, col = new Float32Array(p.count * 3), cut = woodSide.clone().multiplyScalar(0.55);   // the cut wood inside the slot is darker
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), c = z < y1 - 0.0005 && z > y1 - SLOT.d - 0.002 && x > SLOT.a - 0.002 && x < SLOT.b + 0.002 ? cut : woodSide; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    midG.setAttribute('color', new T3.BufferAttribute(col, 3)); }
+  sc.add(new T3.Mesh(midG, [woodCap, sideMat]));
+  const lowG = flat(new T3.ExtrudeGeometry(rr(new T3.Shape(), 0.1), { depth: BED + SLOT.bot, bevelEnabled: false, curveSegments: 28 }), SLOT.bot); paintWalls(lowG, 'bed');
+  sc.add(new T3.Mesh(lowG, [woodCap, sideMat]));
   // the rail frame, raised; its hole is the cushion area joined with the pockets. The cushions are raised on their own,
   // so the mouth between two cushion tips stays down at cloth level, leading into the pocket
   // exact outline: the back of the cushions, and the far side of each pocket circle
@@ -3628,10 +3642,10 @@ function g3Build() {
   }
   // inside each hole: a smooth dark wall down to the bottom
   const linMat = new T3.MeshPhongMaterial({ color: '#19191c', specular: '#3a3a40', shininess: 30, side: T3.DoubleSide });
-  for (const P of POCKETS) { const w = new T3.Mesh(new T3.CylinderGeometry(P.r - 0.003, P.r - 0.003, 0.142, 48, 1, true), linMat); w.position.set(P.x, -0.071, P.y); sc.add(w); }
+  for (const P of POCKETS) { const w = new T3.Mesh(new T3.CylinderGeometry(P.r - 0.003, P.r - 0.003, 0.09, 48, 1, true), linMat); w.position.set(P.x, -0.045, P.y); sc.add(w); }
   // pocket bottoms, deep inside the holes
   const botMat = new T3.MeshBasicMaterial({ color: '#060608' });
-  for (const P of POCKETS) { const g = new T3.CircleGeometry(P.r, 28); g.rotateX(-Math.PI / 2); const m = new T3.Mesh(g, botMat); m.position.set(P.x, -0.14, P.y); sc.add(m); }
+  for (const P of POCKETS) { const g = new T3.CircleGeometry(P.r, 28); g.rotateX(-Math.PI / 2); const m = new T3.Mesh(g, botMat); m.position.set(P.x, -0.088, P.y); sc.add(m); }
   // short leg stubs (cut off just under the frame: the table floats)
   const legMat = new T3.MeshLambertMaterial({ color: legCol }), legH = -BED - FLOOR;
   for (const lx of [x0 + 0.17, x1 - 0.17]) for (const lz of [y0 + 0.15, y1 - 0.15]) {
@@ -3639,6 +3653,16 @@ function g3Build() {
   }
   // a skirt under the rails so the legs meet a frame, not the bed edge
   const skirtG = new T3.BoxGeometry(x1 - x0 - 0.12, 0.06, y1 - y0 - 0.12); const skirt = new T3.Mesh(skirtG, legMat); skirt.position.set((x0 + x1) / 2, -BED - 0.03, (y0 + y1) / 2); skirt.castShadow = true; sc.add(skirt);
+  // the ball return, like a bar table: potted balls roll into the slot and line up behind glass set just inside it
+  {
+    const cl = SLOT.b - SLOT.a, hh = SLOT.top - SLOT.bot, my = (SLOT.top + SLOT.bot) / 2, gz = y1 - 0.011;
+    const back = new T3.Mesh(new T3.PlaneGeometry(cl, hh), new T3.MeshLambertMaterial({ color: '#121215' })); back.position.set(L / 2, my, y1 - SLOT.d + 0.001); sc.add(back);
+    const gl = new T3.Mesh(new T3.PlaneGeometry(cl, hh), new T3.MeshStandardMaterial({ color: '#d6ecff', transparent: true, opacity: 0.13, roughness: 0.04, metalness: 0.1, depthWrite: false }));
+    gl.position.set(L / 2, my, gz); gl.renderOrder = 4; sc.add(gl);
+    const glint = new T3.Mesh(new T3.PlaneGeometry(cl * 0.94, hh * 0.1), new T3.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, depthWrite: false }));
+    glint.position.set(L / 2, SLOT.top - hh * 0.2, gz + 0.0006); glint.renderOrder = 4; sc.add(glint);
+    G3.CH = { x0: SLOT.a, x1: SLOT.b, y: SLOT.bot + R + 0.001, z: gz - R - 0.004, r: R };
+  }
   // light from above like a lamp over the table
   sc.add(new T3.HemisphereLight(0xffffff, 0x3a3a44, 1.5));
   const dl = new T3.DirectionalLight(0xffffff, 2.4); dl.position.set(cx - 0.9, 3.4, cy + 1.3); dl.target.position.set(cx, FLOOR, cy); sc.add(dl, dl.target);
@@ -3751,8 +3775,23 @@ function g3Render() {
     for (const b of G.balls) if (b.on) at.set(b, [b.x, R, b.y, 1]);
     for (const s of sinking) {
       const t = (now - s.t) / 520, P = POCKETS[s.p], h = Math.min(1, t * 2.4), dn = clamp((t - 0.2) / 0.8, 0, 1);
-      at.set(s.b, [s.x + (P.x - s.x) * h, R - dn * dn * (R + 0.12), s.y + (P.y - s.y) * h, 1 - dn * 0.8]);
+      at.set(s.b, [s.x + (P.x - s.x) * h, R - dn * dn * (R + 0.075), s.y + (P.y - s.y) * h, 1 - dn * 0.8]);
     }
+  }
+  // ...then it rolls down inside the table and into the glass ball return on the side, lining up in the order they went in
+  if (G && G3.CH) {
+    const CH = G3.CH, ret = G.ret || (G.ret = []);
+    for (const s of sinking) if (s.b.n && !ret.some(q => q.b === s.b)) ret.push({ b: s.b, t: s.t });
+    for (const b of G.balls) if (b.n && !b.on && !ret.some(q => q.b === b)) ret.push({ b, t: 0 });   // already in (resumed or joined game)
+    for (let i = ret.length - 1; i >= 0; i--) if (ret[i].b.on) ret.splice(i, 1);
+    ret.forEach((q, i) => {
+      if (at.has(q.b)) return;   // still dropping into its pocket
+      const slot = CH.x0 + CH.r * 1.1 + i * CH.r * 2.04, ent = CH.x1 - CH.r * 1.1;
+      const dur = Math.max(0.2, (ent - slot) / 1.05) * 1000, u = q.t ? (now - (q.t + 900)) / dur : 1;
+      if (u < 0) return;         // rolling through the table, out of sight
+      const e = 1 - Math.pow(1 - Math.min(1, u), 2.2);
+      at.set(q.b, [ent + (slot - ent) * e, CH.y, CH.z, 1]);
+    });
   }
   let rk = M.map(v => v.toFixed(2)).join() + k.toFixed(4) + VIEW.w + VIEW.h;
   for (const [b, o] of G3.balls) if (!at.has(b)) { o.sp.visible = o.sh.visible = false; }
@@ -3869,7 +3908,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 126;
+const BUILD = 127;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
