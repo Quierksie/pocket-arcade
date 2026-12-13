@@ -2769,7 +2769,7 @@ function renderHud() {
 }
 let toastT = 0;
 function toast(msg, kind) {
-  if (ON.msgs) ON.msgs.push([msg, kind || '']);
+  if (ON.msgs) ON.msgs.push({ m: msg, k: kind || '' });
   const t = $('toast'); t.innerHTML = `<i>${kind === 'bad' ? '!' : kind === 'good' ? '★' : '●'}</i><span>${esc(msg)}</span>`; t.className = 'toast on ' + (kind || '');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
 }
@@ -3706,7 +3706,9 @@ async function onReady() {
 }
 const onWrite = data => (ON.q = ON.q.then(() => onRef(G.code).update(Object.assign(data, { updated: onTs() }))).catch(e => toast(onErr(e), 'bad')));
 // positions go out rounded, and the sender keeps the rounded numbers too, so both screens start every shot from exactly the same table
-const packBalls = bs => bs.map(b => { b.x = +b.x.toFixed(5); b.y = +b.y.toFixed(5); return [b.n, b.x, b.y, b.on ? 1 : 0]; });
+// Firestore can't store lists inside lists, so it's one flat list: n, x, y, on, n, x, y, on, ...
+const packBalls = bs => bs.flatMap(b => { b.x = +b.x.toFixed(5); b.y = +b.y.toFixed(5); return [b.n, b.x, b.y, b.on ? 1 : 0]; });
+const unpackBalls = a => { const out = []; for (let i = 0; i + 3 < a.length; i += 4) out.push([a[i], a[i + 1], a[i + 2], a[i + 3]]); return out; };
 function onCard(html, onclick) {
   if (ON.card) ON.card.remove();
   const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="card inv">${html}</div>`; ov.onclick = e => onclick && onclick(e, ov);
@@ -3780,7 +3782,7 @@ function onBuild(d) {
   onCardClose(); document.querySelectorAll('.ov').forEach(o => o.remove());
   G = { mode: 'online', code: d.code, me, g: d.g, n: st.n, breaker: d.breaker, shots: 0, over: null, phase: 'aim', turn: st.turn, isBreak: !!st.brk, ballInHand: !!st.bih,
     players: [0, 1].map(i => { const p = d.p[i] || { name: 'Friend' }, o = { name: p.name, col: i ? '#5aa9e6' : '#e9b949', cue: p.cue || 'classic', group: st.gr[i] || null }; if (i !== me) o.bot = { id: 'remote', remote: true, name: p.name }; return o; }),
-    balls: st.balls.map(([n, x, y, on]) => { const b = newBall(n, x, y); b.on = !!on; return b; }) };
+    balls: unpackBalls(st.balls).map(([n, x, y, on]) => { const b = newBall(n, x, y); b.on = !!on; return b; }) };
   AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = []; ON.tgt = null;
   showScreen('game'); renderHud();
   requestAnimationFrame(() => { layout(); drawSpinMini(); if (st.over) gameOver(st.over.win, st.over.why); else startTurn(); });
@@ -3840,10 +3842,10 @@ function onRemoteShotDone() {
   const st = ON.d && ON.d.st;
   if (!st || st.n !== G.n || st.g !== G.g) { G.phase = 'waitst'; return; }   // their result isn't here yet
   G.remoteShot = false;
-  for (const [n, x, y, on] of st.balls) { const b = G.balls.find(q => q.n === n); if (b) { b.x = x; b.y = y; b.on = !!on; b.vx = b.vy = 0; b.dirty = true; } }
+  for (const [n, x, y, on] of unpackBalls(st.balls)) { const b = G.balls.find(q => q.n === n); if (b) { b.x = x; b.y = y; b.on = !!on; b.vx = b.vy = 0; b.dirty = true; } }
   G.players.forEach((p, i) => p.group = st.gr[i] || null);
   G.turn = st.turn; G.ballInHand = !!st.bih; G.isBreak = !!st.brk;
-  for (const [m, k] of st.msgs || []) toast(m, k);
+  for (const { m, k } of st.msgs || []) toast(m, k);
   renderHud();
   if (st.over) gameOver(st.over.win, st.over.why); else { startTurn(); onProcess(); }
 }
