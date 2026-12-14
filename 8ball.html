@@ -635,9 +635,9 @@ const FOOT = { x: L * 0.75, y: W / 2 }, HEAD = { x: L * 0.25, y: W / 2 };
 // PHYSICS
 // =====================================================================
 const DT_LIVE = 1 / 720, DT = DT_LIVE;
-const E_BALL = 0.95, E_CUSH = 0.78, DECEL = 0.13, SLIDE = 1.9, STOP = 0.01, DT_PLAN = 1 / 360;
+const E_BALL = 0.95, E_CUSH = 0.78, DECEL = 0.16, SLIDE = 1.9, STOP = 0.01, DT_PLAN = 1 / 360;
 const VMAX = 7.0;                       // fastest shot, m/s
-const speedFor = p => 0.25 + (VMAX - 0.25) * Math.pow(p, 1.25);
+const speedFor = p => 0.2 + (VMAX - 0.2) * p * p;   // gentle at the low end (a quarter of the bar rolls about half a table), full power unchanged for breaks
 const COLORS = [[250, 248, 242], [255, 196, 46], [52, 108, 220], [236, 74, 66], [134, 84, 196], [255, 140, 52], [38, 160, 100], [160, 56, 60], [40, 38, 46]];
 const colOf = n => COLORS[n === 8 ? 8 : n > 8 ? n - 8 : n];
 const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
@@ -4196,7 +4196,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 133;
+const BUILD = 134;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
