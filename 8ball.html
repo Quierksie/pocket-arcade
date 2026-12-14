@@ -376,6 +376,26 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 5px; border-radius: 5p
 .inv .wait i { display: inline-block; animation: blink 1.2s infinite; font-style: normal; }
 @keyframes blink { 50% { opacity: .2; } }
 .foff { display: none !important; }
+/* online chat: 💬 at the end of the player cards, a panel at the bottom-left of the table, new messages peek in when it's closed */
+body.online .hud { position: relative; padding-right: 54px; }
+.chatbtn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22); background: rgba(10,30,60,.85); color: #fff; font-size: 19px; cursor: pointer; display: grid; place-items: center; }
+.chatbtn b { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #e8443a; font: 800 11px/18px system-ui, sans-serif; }
+.chatbox { position: absolute; left: 8px; bottom: 8px; z-index: 7; width: min(330px, calc(100% - 16px)); background: rgba(8,18,34,.9); border: 1px solid rgba(255,255,255,.16); border-radius: 14px; padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); color: #fff; font: 14px/1.35 system-ui, sans-serif; }
+.chatlog { max-height: min(220px, 32vh); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 2px; }
+.chatlog .m { max-width: 88%; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,.1); word-wrap: break-word; }
+.chatlog .m.me { align-self: flex-end; background: #2f6fd6; }
+.chatlog .m small { display: block; font-size: 11px; opacity: .65; font-weight: 700; }
+.chatlog .empty { opacity: .55; font-size: 13px; padding: 6px; }
+.chatq { display: flex; gap: 5px; overflow-x: auto; padding: 6px 0; }
+.chatq button { flex: none; font: 700 13px/1 system-ui, sans-serif; padding: 7px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
+.chatin { display: flex; gap: 6px; }
+.chatin input { flex: 1; min-width: 0; font: 15px system-ui, sans-serif; padding: 9px 11px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.3); color: #fff; }
+.chatin button { font: 800 13px system-ui, sans-serif; padding: 0 12px; border-radius: 10px; border: 0; background: #ffd34d; color: #1d1404; cursor: pointer; }
+.chatin button[type=button] { background: rgba(255,255,255,.14); color: #fff; }
+.chatpeek { position: absolute; left: 8px; bottom: 8px; z-index: 6; display: flex; flex-direction: column; gap: 4px; pointer-events: none; max-width: min(300px, 80%); }
+.chatpeek .m { background: rgba(8,18,34,.88); color: #fff; padding: 7px 11px; border-radius: 12px; font: 14px/1.3 system-ui, sans-serif; box-shadow: 0 6px 16px rgba(0,0,0,.4); animation: peek .25s ease-out; }
+.chatpeek .m b { color: #ffd34d; } @keyframes peek { from { transform: translateY(8px); opacity: 0; } }
+body.hide-chat #chatBtn, body.hide-chat #chatPeek { display: none !important; }
 body.ingame.hide-top header, body.hide-hud #game .hud, body.hide-power #power, body.hide-spin #spinBtn, body.hide-fine #fine, body.hide-zoom #zoomBox, body.hide-cam #camRot, body.hide-msg #toast { display: none !important; }
 .hidegrid { display: grid; grid-template-columns: 1fr; gap: 5px; }
 .hidegrid .hrow { display: flex; gap: 6px; align-items: center; } .hidegrid .hrow > button { flex: 1; }
@@ -429,10 +449,12 @@ html.falt, html.falt * { cursor: move !important; }
   </section>
 
   <section id="game" hidden>
-    <div class="hud"><button class="minimenu" id="miniMenu" title="Menu (Esc)">☰</button><div class="pl" id="pl0"></div><div class="mid" id="hudMid"></div><div class="pl" id="pl1"></div></div>
+    <div class="hud"><button class="minimenu" id="miniMenu" title="Menu (Esc)">☰</button><div class="pl" id="pl0"></div><div class="mid" id="hudMid"></div><div class="pl" id="pl1"></div><button class="chatbtn" id="chatBtn" title="Chat (Enter)" hidden>💬<b id="chatN" hidden></b></button></div>
     <div class="stage" id="stage">
       <canvas id="gl" hidden></canvas>
       <canvas id="cv"></canvas>
+      <div class="chatbox" id="chatBox" hidden><div class="chatlog" id="chatLog"></div><div class="chatq" id="chatQ"></div><form class="chatin" id="chatForm"><input id="chatIn" maxlength="160" placeholder="Say something…" autocomplete="off"><button type="submit">Send</button><button type="button" id="chatX" aria-label="Close chat">✕</button></form></div>
+      <div class="chatpeek" id="chatPeek"></div>
       <canvas id="loupe" width="10" height="10" hidden></canvas><div class="finechip" id="fineChip" hidden>🎯 Fine aim</div>
       <div class="camrot zoombox" id="zoomBox"><button data-z="-1" title="Zoom out (-)">−</button><button data-z="1" title="Zoom in (+)">+</button><button class="ff" id="ffBtn" title="Fast forward (F)">⏩</button></div>
       <div class="camrot" id="camRot" hidden><button data-r="-1" title="Turn the camera (Q)">⟲</button><button data-r="1" title="Turn the camera (E or →)">⟳</button><button data-t="1" title="Tilt up (R or ↑)">▲</button><button data-t="-1" title="Tilt down (V or ↓)">▼</button><button data-cv title="Cue view: look along your shot (C)">🎯</button></div>
@@ -3280,6 +3302,7 @@ function sound(kind, v = 0.5) {
     else if (kind === 'rail') { const vol = clamp(v / 4, 0.03, 0.6); tone(170, 90, 0.08, vol); noise(0.04, 600, 1, vol * 0.4); }
     else if (kind === 'pot') { const vol = clamp(0.3 + v / 4, 0.3, 0.8); tone(140, 60, 0.18, vol); noise(0.12, 900, 0.8, vol * 0.5); }
     else if (kind === 'cue') { const vol = clamp(0.15 + v, 0.15, 0.9); noise(0.025, 2000, 1.5, vol); tone(900, 500, 0.03, vol * 0.2, 'triangle'); }
+    else if (kind === 'msg') { tone(880, 1320, 0.07, 0.16); setTimeout(() => { try { tone(1320, 1500, 0.06, 0.12); } catch (e) { } }, 80); }
     else if (kind === 'win') { [523, 659, 784, 1047].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t + i * .1); g.gain.linearRampToValueAtTime(.18, t + i * .1 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .1 + .4); o.connect(g); g.connect(out); o.start(t + i * .1); o.stop(t + i * .1 + .45); }); }
     else if (kind === 'lose') { [392, 330, 262].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t + i * .14); g.gain.linearRampToValueAtTime(.15, t + i * .14 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .14 + .45); o.connect(g); g.connect(out); o.start(t + i * .14); o.stop(t + i * .14 + .5); }); }
   } catch (e) { }
@@ -3293,7 +3316,7 @@ function showScreen(k) {
   document.body.classList.toggle('ingame', k === 'game');
   $('title').textContent = '8 Ball';
   $('back').textContent = k === 'game' ? '‹ Menu' : '‹ Arcade';
-  if (k === 'menu') { if (MY_LOOK) showLook(null); renderMenu(); renderPals(); document.querySelectorAll('.ov:not(.invpop)').forEach(o => o.remove()); if (TUT) tutEnd(); }
+  if (k === 'menu') { if (typeof chatStop === 'function' && CHAT.unsub) onDetach(); else if (typeof chatShow === 'function') chatShow(); if (MY_LOOK) showLook(null); renderMenu(); renderPals(); document.querySelectorAll('.ov:not(.invpop)').forEach(o => o.remove()); if (TUT) tutEnd(); }
   if (FLOAT) floatScreen(k);
 }
 $('miniMenu').onclick = () => menuToggle();
@@ -3308,7 +3331,7 @@ function closeTopOv() {
   return true;
 }
 // ---- everything that isn't the table can be hidden (Settings → On screen); Esc or a two-finger tap still opens the menu ----
-const PIECES = [['top', 'Top bar'], ['hud', 'Player cards'], ['power', 'Power bar'], ['spin', 'Spin'], ['fine', 'Fine aim wheel'], ['zoom', 'Zoom & ⏩'], ['cam', 'Camera buttons'], ['msg', 'Messages']];
+const PIECES = [['top', 'Top bar'], ['hud', 'Player cards'], ['power', 'Power bar'], ['spin', 'Spin'], ['fine', 'Fine aim wheel'], ['zoom', 'Zoom & ⏩'], ['cam', 'Camera buttons'], ['msg', 'Messages'], ['chat', 'Chat (online)']];
 const pieceOff = k => FLOAT ? !!(FS.off || {})[k] : !!(SV.hide || {})[k];
 function applyHide() { if (FLOAT) return; for (const [k] of PIECES) document.body.classList.toggle('hide-' + k, !!(SV.hide || {})[k]); }
 function setPiece(k, off) {
@@ -3317,7 +3340,7 @@ function setPiece(k, off) {
 }
 // sizes: every piece can be made smaller or bigger (Settings → On screen, or Alt + scroll over it on a computer)
 const pieceScale = k => clamp(+((FLOAT ? FS.size : SV.size) || {})[k] || 1, 0.5, 2.5);
-const pieceNode = k => ({ top: document.querySelector('header'), hud: $('game').querySelector('.hud'), power: $('power'), spin: $('spinBtn'), fine: $('fine'), zoom: $('zoomBox'), cam: $('camRot'), msg: $('toast') })[k];
+const pieceNode = k => ({ top: document.querySelector('header'), hud: $('game').querySelector('.hud'), power: $('power'), spin: $('spinBtn'), fine: $('fine'), zoom: $('zoomBox'), cam: $('camRot'), msg: $('toast'), chat: $('chatBtn') })[k];
 function applySizes() {
   for (const [k] of PIECES) {
     const el = pieceNode(k); if (!el) continue; const sc = pieceScale(k), flow = !FLOAT && (k === 'top' || k === 'hud');
@@ -4173,7 +4196,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 132;
+const BUILD = 133;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -4282,8 +4305,57 @@ function onListen(code) {
   onDetach();
   ON.code = code;
   ON.unsub = onRef(code).onSnapshot(sn => onSnap(sn, code), e => toast(onErr(e), 'bad'));
+  chatListen(code);
 }
-function onDetach() { if (ON.unsub) { ON.unsub(); ON.unsub = null; } }
+function onDetach() { if (ON.unsub) { ON.unsub(); ON.unsub = null; } chatStop(); }
+// ---- chat with the other player: 💬 (or Enter) opens it; quick replies are one tap ----
+const CHAT = { unsub: null, msgs: [], seen: 0, open: false, code: null };
+const QUICK = ['gg', 'Nice shot!', 'Unlucky', 'Oops 😅', 'Your turn', 'Rematch?', '😂', '🔥', '👏'];
+function chatListen(code) {
+  chatStop(); CHAT.code = code; CHAT.msgs = []; CHAT.seen = 0; chatShow();
+  CHAT.unsub = onRef(code).collection('chat').orderBy('ms').limitToLast(40).onSnapshot(qs => {
+    const before = CHAT.msgs.length, fresh = [];
+    CHAT.all = qs.docs.map(d => d.data()); CHAT.msgs = CHAT.all.filter(m => (m.ms || 0) >= (CHAT.since || 0)).sort((a, b) => (a.ms || 0) - (b.ms || 0));
+    if (CHAT.ready) for (const m of CHAT.msgs.slice(before > 0 ? 0 : 0)) if (m.by !== ON.uid && (m.ms || 0) > (CHAT.lastMs || 0)) fresh.push(m);
+    CHAT.lastMs = Math.max(CHAT.lastMs || 0, ...CHAT.msgs.map(m => m.ms || 0)); CHAT.ready = true;
+    if (CHAT.open) CHAT.seen = CHAT.msgs.length; else for (const m of fresh) chatPeek(m);
+    if (fresh.length) sound('msg');
+    chatDraw();
+  }, () => { });
+}
+function chatStop() { if (CHAT.unsub) { CHAT.unsub(); CHAT.unsub = null; } CHAT.ready = false; CHAT.lastMs = 0; chatToggle(false); chatShow(); }
+function chatShow() { const on = !!(G && G.mode === 'online' && CHAT.unsub); document.body.classList.toggle('online', on); $('chatBtn').hidden = !on; if (!on) $('chatPeek').innerHTML = ''; }
+function chatDraw() {
+  const n = CHAT.open ? 0 : CHAT.msgs.filter(m => m.by !== ON.uid).length - CHAT.msgs.slice(0, CHAT.seen).filter(m => m.by !== ON.uid).length;
+  $('chatN').hidden = n <= 0; $('chatN').textContent = n > 9 ? '9+' : n;
+  if (!CHAT.open) return;
+  const log = $('chatLog'); log.innerHTML = CHAT.msgs.length ? CHAT.msgs.map(m => `<div class="m${m.by === ON.uid ? ' me' : ''}">${m.by === ON.uid ? '' : `<small>${esc(m.name || 'Friend')}</small>`}${esc(m.text)}</div>`).join('') : '<div class="empty">Say hi 👋 Quick replies are one tap.</div>';
+  log.scrollTop = log.scrollHeight;
+}
+function chatPeek(m) {
+  const pk = $('chatPeek'), el = document.createElement('div'); el.className = 'm'; el.innerHTML = `<b>${esc(m.name || 'Friend')}:</b> ${esc(m.text)}`;
+  pk.append(el); while (pk.children.length > 3) pk.firstChild.remove(); setTimeout(() => el.remove(), 6000);
+}
+function chatToggle(open) {
+  CHAT.open = open == null ? !CHAT.open : !!open; $('chatBox').hidden = !CHAT.open; $('chatPeek').hidden = CHAT.open;
+  if (CHAT.open) { CHAT.seen = CHAT.msgs.length; chatDraw(); if (!TOUCH) setTimeout(() => $('chatIn').focus(), 0); } else { $('chatIn').blur(); chatDraw(); }
+}
+async function chatSend(text) {
+  text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 160); if (!text || !CHAT.code) return;
+  const now = Date.now(); if (now - (CHAT.last || 0) < 600) return; CHAT.last = now;   // no spamming
+  try { await onRef(CHAT.code).collection('chat').add({ by: ON.uid, name: myOnlineName(), text, ms: now, at: onTs() }); } catch (e) { toast(onErr(e), 'bad'); }
+}
+$('chatQ').innerHTML = QUICK.map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('');
+$('chatQ').onclick = e => { const b = e.target.closest('[data-q]'); if (b) chatSend(b.dataset.q); };
+$('chatBtn').onclick = () => chatToggle();
+$('chatX').onclick = () => chatToggle(false);
+$('chatForm').onsubmit = e => { e.preventDefault(); const i = $('chatIn'); chatSend(i.value); i.value = ''; };
+$('chatIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') chatToggle(false); });   // typing never moves the cue
+$('chatIn').addEventListener('keyup', e => e.stopPropagation());
+document.addEventListener('keydown', e => {   // Enter opens the chat in an online game
+  if (e.key !== 'Enter' || !G || G.mode !== 'online' || !CHAT.unsub || $('game').hidden || document.querySelector('.ov') || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+  e.preventDefault(); chatToggle(true);
+});
 // build the table from the server's state
 function onBuild(d) {
   const me = d.uids.indexOf(ON.uid), st = d.st;
@@ -4293,6 +4365,8 @@ function onBuild(d) {
     balls: unpackBalls(st.balls).map(([n, x, y, on]) => { const b = newBall(n, x, y); b.on = !!on; return b; }) };
   AIM = 0; POWER = 0; SPIN = { x: 0, y: 0 }; pullShow = 0; sinking = []; ON.tgt = null;
   try { sessionStorage.setItem('pool.online', d.code); } catch (e) { }
+  { const cr = d.created && d.created.toMillis ? d.created.toMillis() - 5000 : 0; if (cr !== CHAT.since) { CHAT.since = cr; if (CHAT.all) { CHAT.msgs = CHAT.all.filter(m => (m.ms || 0) >= cr).sort((a, b) => (a.ms || 0) - (b.ms || 0)); CHAT.seen = Math.min(CHAT.seen, CHAT.msgs.length); } } }   // a reused game number: only this match's messages
+  setTimeout(() => { chatShow(); chatDraw(); }, 0);
   if (JSON.stringify(d['look' + me] || null) !== JSON.stringify(myLook())) setTimeout(() => onWrite({ ['look' + me]: myLook() }), 0);
   const ou = d.uids[1 - me]; if (ou) { SV.onPals = [{ uid: ou, name: (d.p[1 - me] || {}).name || 'Friend', acct: !!(d.p[1 - me] || {}).acct, at: Date.now() }, ...(SV.onPals || []).filter(q => q.uid !== ou)].slice(0, 6); save(); onInviteWatch(); }
   showScreen('game'); renderHud();
@@ -4625,8 +4699,8 @@ function tryResume() {
   showScreen('game'); renderHud(); requestAnimationFrame(() => { layout(); drawSpinMini(); startTurn(); });
   return true;
 }
-const FPIECES = [['hud', 'Player cards'], ['power', 'Power / strike'], ['spin', 'Spin'], ['fine', 'Fine aim wheel'], ['zoom', 'Zoom & fast-forward'], ['cam', 'Turn camera (3D)'], ['msg', 'Messages']];
-const fel = k => ({ msg: $('toast'), menu: $('menu'), hud: $('game').querySelector('.hud'), power: $('power'), spin: $('spinBtn'), fine: $('fine'), zoom: $('zoomBox'), cam: $('camRot'), bar: $('fbar') })[k];
+const FPIECES = [['hud', 'Player cards'], ['power', 'Power / strike'], ['spin', 'Spin'], ['fine', 'Fine aim wheel'], ['zoom', 'Zoom & fast-forward'], ['cam', 'Turn camera (3D)'], ['msg', 'Messages'], ['chat', 'Chat (online)']];
+const fel = k => ({ chat: $('chatBtn'), msg: $('toast'), menu: $('menu'), hud: $('game').querySelector('.hud'), power: $('power'), spin: $('spinBtn'), fine: $('fine'), zoom: $('zoomBox'), cam: $('camRot'), bar: $('fbar') })[k];
 let fHit = null, fDown = 0;
 // where the table goes (its box also holds the controls that haven't been moved on their own)
 function floatBox() {
