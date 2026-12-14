@@ -2447,7 +2447,7 @@ const CUE_DEFS = {
   sweetheart: { grad: [[0, '#ffd6e8'], [1, '#ff6fa8']], bands: [[0.72, 0.74, '#ffffff']], ferrule: '#ffffff', tip: '#ff3d7f', shine: .4,
     deco: [{ k: 'heart', t: 0.25, r: 1.2, off: 1.7, col: '#ff3d7f' }, { k: 'heart', t: 0.42, r: 1.2, off: -1.7, col: '#ff9bd2' }, { k: 'heart', t: 0.6, r: 1.3, off: 1.7, col: '#ff3d7f' }, { k: 'heart', t: 1.03, r: 2.8, col: '#ff3d7f', edge: '#a8104a' }] },
   moon: { grad: [[0, '#3a4a9a'], [1, '#0a1030']], bands: [[0.72, 0.74, '#ffe9a0']], ferrule: '#e8ecff', tip: '#ffe9a0', shine: .2, sparkle: '#ffffff',
-    deco: [{ k: 'star', t: 0.3, r: 1.1, off: 1.8, col: '#ffe9a0' }, { k: 'star', t: 0.5, r: 0.9, off: -1.8, col: '#ffe9a0' }, { k: 'star', t: 0.68, r: 1.2, off: 1.8, col: '#ffe9a0' }, { k: 'moon', t: 1.06, r: 2.8, col: '#ffe9a0', glow: '#fff3b8' }] },
+    deco: [{ k: 'star', t: 0.006, r: 2.8, col: '#ffe9a0', col2: '#ffffff', glow: '#fff3b8' }, { k: 'star', t: 0.3, r: 1.1, off: 1.8, col: '#ffe9a0' }, { k: 'star', t: 0.5, r: 0.9, off: -1.8, col: '#ffe9a0' }, { k: 'star', t: 0.68, r: 1.2, off: 1.8, col: '#ffe9a0' }, { k: 'moon', t: 1.06, r: 2.8, col: '#ffe9a0', glow: '#fff3b8' }] },
   phoenix: { grad: [[0, '#ffe14d'], [0.45, '#ff6a1a'], [1, '#7a0a10']], bands: [[0.72, 0.75, '#ffe14d']], ferrule: '#fff3c0', tip: '#ff6a1a', shine: .25, glow: '#ff6a1a',
     deco: [{ k: 'flames', t: 0.76, r: 3.2, side: 0, col: '#ff6a1a', col2: '#ffe14d', under: 1 }, { k: 'flames', t: 0.99, r: 2.2, side: 0, col: '#ff4b1f', col2: '#ffd34d', under: 1 }] },
   lollipop: { bands: [[0.03, 0.995, '#ffffff']].concat(stripes(0.06, 0.9, 10, '#ffc2dc', 0.35)), ferrule: '#ffffff', tip: '#ff6fa8', shine: .3,
@@ -3933,6 +3933,7 @@ function g3CueModel(cs) {
   for (let X = 0; X < CW; X++) { if (A(X, MID) < 60) continue; let u = 0, d = 0; while (MID - u - 1 >= 0 && A(X, MID - u - 1) >= 60) u++; while (MID + d + 1 < H && A(X, MID + d + 1) >= 60) d++; raw[X] = Math.max(u, d) + 0.5; }
   const hw = new Float32Array(CW), WIN = 34;
   for (let X = 0; X < CW; X++) { const a = []; for (let k = Math.max(0, X - WIN); k <= Math.min(CW - 1, X + WIN); k++) a.push(raw[k]); a.sort((p, q) => p - q); hw[X] = a[a.length >> 1]; }
+  if (!(def.draw)) for (let X = 0; X < CW; X++) if (hw[X] > 0.5) hw[X] = Math.min(hw[X], (w0 + (w1 - w0) * clamp((X - pad) / LP, 0, 1)) * 1.2 + 1);   // a normal cue's shaft keeps its taper: ornaments on it (like a star tip) stay separate pieces
   let Xs = -1, Xe = -1, cover = 0; for (let X = 0; X < CW; X++) if (hw[X] > 0.5) { if (Xs < 0) Xs = X; Xe = X; }
   for (let X = Xs; X <= Xe; X++) if (raw[X] > 0.5) cover++;
   const solid = def.set === 'cross' || Xs < 0 || cover < (Xe - Xs) * 0.85;   // no plain round shaft in this artwork
@@ -3955,7 +3956,7 @@ function g3CueModel(cs) {
     grp.add(new T3.Mesh(lg, sm));
     if (cs === 'syringe') grp.userData.liq = { tc, tx2, st, cols, ts: prof.map(([r, y]) => y / len), hw: Math.max(hw[Math.round(pad + 0.4 * LP)], 1) * m, key: '' };   // the barrel is repainted live (sloshing blood)
     // cut the shaft out of the artwork: what's left is everything sticking out of it
-    for (let X = 0; X < CW; X++) if (hw[X] > 0.5) { const h = hw[X] * 1.08 + 1.5; x.clearRect(X, MID - h, 1, h * 2); }
+    for (let X = 0; X < CW; X++) if (hw[X] > 0.5 && raw[X] <= hw[X] * 1.35) { const h = hw[X] * 1.08 + 1.5; x.clearRect(X, MID - h, 1, h * 2); }   // where an ornament sits over the shaft, keep it whole
   }
   // the rest of the artwork, given real thickness (a stack of cut-outs, so it's solid from any angle)
   const left = x.getImageData(0, 0, CW, H).data; let opaque = 0; for (let i = 3; i < left.length; i += 4 * 7) if (left[i] > 128) opaque++;
@@ -4196,7 +4197,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 134;
+const BUILD = 135;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
