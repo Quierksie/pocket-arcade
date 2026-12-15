@@ -4199,7 +4199,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 138;
+const BUILD = 139;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -4806,7 +4806,7 @@ function renderFPanel() {
     <hr><label><input type="checkbox" data-v ${SV.view === 'iso' ? 'checked' : ''}> 3D table</label>
     ${SV.view === 'iso' ? '<small style="margin-top:2px">Right-drag or Ctrl + drag to spin and tilt it, Ctrl + Shift + drag (or Shift + arrows) to slide the view, Ctrl + scroll to zoom. Alt + drag moves the table or a control on your screen. C or 🎯 looks along your shot, Alt + C locks it there.</small>' : ''}
     <button data-r>Reset positions</button>
-    <small>Hold <b style="display:inline;font-size:inherit;letter-spacing:0;color:#f3e6cf">Alt</b> and drag the table or anything else to move it. Alt + scroll on the table resizes it. Alt + X centres it (again to put it back).${FS.off.power ? '<br>⚠ With Power hidden you can\'t shoot.' : ''}</small>`;
+    <small>Hold <b style="display:inline;font-size:inherit;letter-spacing:0;color:#f3e6cf">Alt</b> and drag the table or anything else to move it. Alt + scroll on the table resizes it. Alt + X centres it, hold Alt + X to make it as big as fits (again to put it back).${FS.off.power ? '<br>⚠ With Power hidden you can\'t shoot.' : ''}</small>`;
 }
 function floatLayerBtn() { const b = $('fbar').querySelector('[data-f=layer]'); b.textContent = FS.layer === 'desk' ? '🖥 On desktop' : '📌 On top'; b.title = FS.layer === 'desk' ? 'Sits behind your windows, on the desktop. Click to keep it on top instead' : 'Stays on top of your windows. Click to put it on the desktop, behind them'; }
 async function floatExit() {
@@ -4895,21 +4895,43 @@ document.fonts && document.fonts.ready.then(() => { drawIcon($('heroBall'), 8); 
 renderMenu();
 if (FLOAT) floatInit();
 applyHide(); applySizes();
-// Alt + X: put the table in the middle of the screen; press it again to snap it back.
-// If you move the table while it's centred, that's its new spot (the next Alt + X centres it again).
+// Alt + X: tap to put the table in the middle of the screen, hold to make it as big as fits and centre it.
+// Press it again (tap or hold) to snap back. If you move or resize the table in between, that's its new spot.
 const CENTER = { from: null, to: null };
-function centerToggle() {
+function centerToggle(fit) {
   if (!G || $('game').hidden) return;
-  if (FLOAT) {
-    const FB = floatBox(), A = VIEW.area, r = cv.getBoundingClientRect(), cur = JSON.stringify(FS.tbl || null);
-    if (CENTER.to && cur === CENTER.to) { if (CENTER.from === 'null') delete FS.tbl; else FS.tbl = JSON.parse(CENTER.from); CENTER.to = null; toast('Table back where it was', ''); }
-    else { const [tx, ty] = T(L / 2, W / 2), dx = innerWidth / 2 - (r.left + tx), dy = innerHeight / 2 - (r.top + ty); CENTER.from = cur; FS.tbl = { ...FB, x: FB.x + dx, y: FB.y + dy }; CENTER.to = JSON.stringify(FS.tbl); toast('Table centred · Alt + X to put it back', ''); }
-    fsave(); layout(); return;
+  const now = () => FLOAT ? JSON.stringify(FS.tbl || null) : JSON.stringify({ pan: VIEW.pan || { x: 0, y: 0 }, zoom: SV.zoom || 1 });
+  const cur = now();
+  if (CENTER.to && cur === CENTER.to) {   // back to where it was
+    const f = JSON.parse(CENTER.from);
+    if (FLOAT) { if (f === null) delete FS.tbl; else FS.tbl = f; fsave(); layout(); }
+    else { SV.zoom = f.zoom; save(); VIEW.pan = f.pan; camera(); tableCanvas = null; G3.rk = ''; }
+    CENTER.to = null; toast('Table back where it was', ''); return;
   }
-  const cur = JSON.stringify(VIEW.pan || { x: 0, y: 0 });
-  if (CENTER.to && cur === CENTER.to) { VIEW.pan = JSON.parse(CENTER.from); CENTER.to = null; toast('Table back where it was', ''); }
-  else { CENTER.from = cur; VIEW.pan = { x: 0, y: 0 }; camera(); const A = VIEW.area, [tx, ty] = T(L / 2, W / 2); VIEW.pan = { x: A.left + A.tw / 2 - tx, y: A.top + A.th / 2 - ty }; camera(); CENTER.to = JSON.stringify(VIEW.pan); toast('Table centred · Alt + X to put it back', ''); }
-  camera(); tableCanvas = null; G3.rk = '';
+  CENTER.from = cur;
+  if (FLOAT) {
+    if (fit) {   // as big as the screen allows (a margin all round, room for the player cards above)
+      const FB = floatBox(), A = VIEW.area, k = Math.min((innerWidth - 60) / A.tw, (innerHeight - 140) / A.th);
+      FS.tbl = { ...FB, w: FB.w * k, h: FB.h * k }; layout();
+    }
+    const FB = floatBox(), r = cv.getBoundingClientRect(), [tx, ty] = T(L / 2, W / 2);
+    FS.tbl = { ...FB, x: FB.x + innerWidth / 2 - (r.left + tx), y: FB.y + (innerHeight + (fit ? 50 : 0)) / 2 - (r.top + ty) }; fsave(); layout();
+  } else {
+    if (fit) { SV.zoom = 1; save(); }   // zoom 1 is the biggest the table fits in its space
+    VIEW.pan = { x: 0, y: 0 }; camera(); const A = VIEW.area, [tx, ty] = T(L / 2, W / 2); VIEW.pan = { x: A.left + A.tw / 2 - tx, y: A.top + A.th / 2 - ty }; camera(); tableCanvas = null; G3.rk = '';
+  }
+  CENTER.to = now(); toast(fit ? 'Table as big as it fits · Alt + X to put it back' : 'Table centred · Alt + X to put it back', '');
+}
+{ let xT = null, held = false;
+  document.addEventListener('keydown', e => {
+    if (!(e.altKey && !e.ctrlKey && e.code === 'KeyX') || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+    e.preventDefault(); if (e.repeat || xT) return;
+    held = false; xT = setTimeout(() => { held = true; centerToggle(true); }, 450);
+  });
+  document.addEventListener('keyup', e => {
+    if (e.code !== 'KeyX' || !xT) return;
+    clearTimeout(xT); xT = null; if (!held) centerToggle(false);
+  });
 }
 // Alt + R: reload with the newest version, straight back into the game you're playing
 document.addEventListener('keydown', async e => {
@@ -4921,7 +4943,6 @@ document.addEventListener('keydown', async e => {
   try { sessionStorage.setItem('pool.upd', 0); } catch (er) { }
   location.replace(location.pathname + '?' + [keep ? 'resume=1' : '', FLOAT ? 'float=1' : '', 'fresh=' + Date.now()].filter(Boolean).join('&'));
 }, true);
-document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && (e.code === 'KeyX' || e.key === 'x' || e.key === 'X') && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); centerToggle(); } });
 addEventListener('wheel', e => {   // Alt + scroll over a control makes it bigger or smaller
   if (!e.altKey) return; const k = PIECES.map(p => p[0]).find(q => { const el = pieceNode(q); if (!el || el.offsetParent === null) return false; const r = el.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
   if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); setSize(k, pieceScale(k) * (e.deltaY < 0 ? 1.08 : 1 / 1.08));
