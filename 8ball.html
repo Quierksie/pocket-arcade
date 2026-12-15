@@ -3198,7 +3198,7 @@ cv.addEventListener('contextmenu', e => { if (VIEW.iso) e.preventDefault(); });
 })();
 document.addEventListener('keydown', e => {
   if (!G || $('game').hidden || G.phase !== 'aim' || curBot() || document.querySelector('.ov')) return;
-  if (VIEW.iso && (e.key === 'r' || e.key === 'R')) { SV.pitch = clamp(curPitch() + 0.06, PITCH_MIN, Math.PI / 2); camera(); save(); }
+  if (VIEW.iso && !e.altKey && (e.key === 'r' || e.key === 'R')) { SV.pitch = clamp(curPitch() + 0.06, PITCH_MIN, Math.PI / 2); camera(); save(); }
   if (VIEW.iso && (e.key === 'v' || e.key === 'V')) { SV.pitch = clamp(curPitch() - 0.06, PITCH_MIN, Math.PI / 2); camera(); save(); }
   if (VIEW.iso && (e.key === 'q' || e.key === 'Q')) { turnCam(-0.08); save(); }
   if (VIEW.iso && (e.key === 'e' || e.key === 'E')) { turnCam(0.08); save(); }
@@ -4199,7 +4199,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 137;
+const BUILD = 138;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -4911,12 +4911,23 @@ function centerToggle() {
   else { CENTER.from = cur; VIEW.pan = { x: 0, y: 0 }; camera(); const A = VIEW.area, [tx, ty] = T(L / 2, W / 2); VIEW.pan = { x: A.left + A.tw / 2 - tx, y: A.top + A.th / 2 - ty }; camera(); CENTER.to = JSON.stringify(VIEW.pan); toast('Table centred · Alt + X to put it back', ''); }
   camera(); tableCanvas = null; G3.rk = '';
 }
+// Alt + R: reload with the newest version, straight back into the game you're playing
+document.addEventListener('keydown', async e => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== 'KeyR' || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  toast('Getting the newest version…', '');
+  let keep = false; try { keep = await window.__poolSnap(); } catch (er) { }
+  try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (er) { }
+  try { sessionStorage.setItem('pool.upd', 0); } catch (er) { }
+  location.replace(location.pathname + '?' + [keep ? 'resume=1' : '', FLOAT ? 'float=1' : '', 'fresh=' + Date.now()].filter(Boolean).join('&'));
+}, true);
 document.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && (e.code === 'KeyX' || e.key === 'x' || e.key === 'X') && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); centerToggle(); } });
 addEventListener('wheel', e => {   // Alt + scroll over a control makes it bigger or smaller
   if (!e.altKey) return; const k = PIECES.map(p => p[0]).find(q => { const el = pieceNode(q); if (!el || el.offsetParent === null) return false; const r = el.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
   if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); setSize(k, pieceScale(k) * (e.deltaY < 0 ? 1.08 : 1 / 1.08));
 }, { passive: false, capture: true });
 setTimeout(() => { onInviteWatch(); if (SV.fr8) fr8Boot().catch(() => { }); }, 800);
+if (/[?&]fresh=/.test(location.search) && !/[?&]resume=1/.test(location.search)) try { history.replaceState(null, '', location.pathname + (FLOAT ? '?float=1' : '')); } catch (e) { }   // after Alt + R
 if (!tryResume()) {
   showScreen('menu');
   const jc = (location.search.match(/[?&]join=(\d{4})/) || [])[1], hq = (location.search.match(/[?&]host=(\w+)/) || [])[1];
