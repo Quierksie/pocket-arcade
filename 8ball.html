@@ -4199,7 +4199,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 139;
+const BUILD = 140;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -4933,14 +4933,18 @@ function centerToggle(fit) {
     clearTimeout(xT); xT = null; if (!held) centerToggle(false);
   });
 }
-// Alt + R: reload with the newest version, straight back into the game you're playing
-document.addEventListener('keydown', async e => {
+// Alt + R: reload with the newest version, straight back into the game you're playing (on window, first in line, so no other key handler can swallow it)
+window.addEventListener('keydown', async e => {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== 'KeyR' || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
   e.preventDefault(); e.stopImmediatePropagation();
   toast('Getting the newest version…', '');
   let keep = false; try { keep = await window.__poolSnap(); } catch (er) { }
-  try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (er) { }
-  try { sessionStorage.setItem('pool.upd', 0); } catch (er) { }
+  // skip every saved copy (the browser's and the offline one) so the reload really gets the newest files, like F5 in the app
+  try { await Promise.race([Promise.all(['8ball.html', 'arcade.js', 'sw.js', 'version.json', 'lib/three.min.js'].map(f => fetch(f, { cache: 'reload' }).catch(() => { }))), new Promise(r => setTimeout(r, 4000))]); } catch (er) { }
+  try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (er) { }
+  const upTo = (pr, ms) => Promise.race([pr, new Promise(r => setTimeout(r, ms))]);   // never wait on these for long
+  try { const reg = navigator.serviceWorker && await upTo(navigator.serviceWorker.getRegistration(), 800); if (reg) await upTo(reg.unregister(), 800); } catch (er) { }   // drop the offline copy (it comes back after the reload)
+  try { sessionStorage.setItem('pool.upd', 0); sessionStorage.setItem('pool.prevBuild', BUILD); } catch (er) { }
   location.replace(location.pathname + '?' + [keep ? 'resume=1' : '', FLOAT ? 'float=1' : '', 'fresh=' + Date.now()].filter(Boolean).join('&'));
 }, true);
 addEventListener('wheel', e => {   // Alt + scroll over a control makes it bigger or smaller
@@ -4948,6 +4952,8 @@ addEventListener('wheel', e => {   // Alt + scroll over a control makes it bigge
   if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); setSize(k, pieceScale(k) * (e.deltaY < 0 ? 1.08 : 1 / 1.08));
 }, { passive: false, capture: true });
 setTimeout(() => { onInviteWatch(); if (SV.fr8) fr8Boot().catch(() => { }); }, 800);
+{ let pb = null; try { pb = sessionStorage.getItem('pool.prevBuild'); sessionStorage.removeItem('pool.prevBuild'); } catch (e) { }
+  if (pb) setTimeout(() => toast(+pb < BUILD ? `Updated to version ${BUILD} ✓` : `Already on the newest version (${BUILD})`, 'good'), 900); }
 if (/[?&]fresh=/.test(location.search) && !/[?&]resume=1/.test(location.search)) try { history.replaceState(null, '', location.pathname + (FLOAT ? '?float=1' : '')); } catch (e) { }   // after Alt + R
 if (!tryResume()) {
   showScreen('menu');
