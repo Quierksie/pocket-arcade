@@ -2692,6 +2692,7 @@ function drawCue() {
 const curBot = () => G && G.players[G.turn].bot;
 // each bot plays with its own cue
 const BOT_CUES = { chalky: 'trident', kate: 'phoenix', bo: 'kraken', vex: 'wraith' };
+const BOT_CB = { chalky: 'smiley', kate: 'lava', bo: 'eyeball', vex: 'skull' };   // each bot's own cue ball, shown on its turn
 // the cue of whoever is shooting: in pass & play each player picks any cue, bots have theirs, otherwise yours (or the one you're trying)
 function curCue() {
   const pl = G && G.players[G.turn];
@@ -2721,6 +2722,7 @@ function showLook(lk) {   // lk = someone's picks, or null for mine
 function startTurn() {
   if (G.mode === 'online' && G.shotMine) onPushState(null);
   if (G.mode === 'online') showLook(G.turn === G.me ? null : G.players[G.turn].look);
+  else if (G.players.some(p => p.bot)) { const bt = curBot(); showLook(bt && BOT_CB[bt.id] ? { ...myLook(), cueSkin: BOT_CB[bt.id] } : null); }
   if (G.over) return;
   const pl = G.players[G.turn];
   G.phase = 'aim'; G.botAim = false; G.call8 = null;
@@ -4197,7 +4199,7 @@ const loadJs = src => new Promise((ok, no) => { const sc = document.createElemen
 const joinLink = code => location.origin + location.pathname + '?join=' + code;
 const onRef = code => ON.db.collection('pool').doc(code);
 // online games need both players on the same version: before hosting or joining, reload if a newer 8 Ball is out
-const BUILD = 135;
+const BUILD = 136;
 async function newerOut() { try { if (Date.now() - (+sessionStorage.getItem('pool.upd') || 0) < 60e3) return false; } catch (e) { } try { const j = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); return +j.b > BUILD; } catch (e) { return false; } }
 function reloadFor(q) { try { sessionStorage.setItem('pool.upd', Date.now()); } catch (e) { } onCard('<h3>Updating 8 Ball</h3><p class="wait">Getting the newest version<i>…</i></p>'); location.replace(location.pathname + '?' + q + (FLOAT ? '&float=1' : '')); }
 const onTs = () => firebase.firestore.FieldValue.serverTimestamp();
